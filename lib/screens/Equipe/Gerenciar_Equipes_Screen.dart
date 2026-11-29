@@ -393,7 +393,7 @@ class _ProjetoEquipeState extends State<_ProjetoEquipe> {
           // Soltando uma pessoa: fundo laranja claro e faixa laranja à
           // esquerda (a linha fica dentro do painel, sem borda própria).
           decoration: BoxDecoration(
-            color: soltando ? const Color(0xFFFFF4EC) : null,
+            color: soltando ? CoresIdv.laranjaSuave : null,
             border: Border(
               left: BorderSide(
                 color: soltando ? StyleProjetos.laranja : Colors.transparent,
@@ -446,6 +446,10 @@ class _ProjetoEquipeState extends State<_ProjetoEquipe> {
                           fundo: membros.isEmpty
                               ? StyleProjetos.tinta(0x14)
                               : const Color(0xFFA9B4F0),
+                          // "Sem equipe" sobre fundo translúcido: texto na
+                          // cor do tema (no escuro, o azul-escuro sumia).
+                          corTexto:
+                              membros.isEmpty ? StyleProjetos.textoSecundario : null,
                         ),
                         const SizedBox(width: 6),
                         AnimatedRotation(

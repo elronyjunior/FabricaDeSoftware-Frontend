@@ -862,7 +862,8 @@ class _BotaoStatus extends StatelessWidget {
   Widget build(BuildContext context) {
     final corTexto = marcado ? cor : StyleProjetos.textoSecundario;
     return Material(
-      color: marcado ? cor.withOpacity(0.1) : Colors.white,
+      // Sem marcação: cinza translúcido (como o marcado, só que neutro).
+      color: marcado ? cor.withOpacity(0.1) : StyleProjetos.tinta(0x0D),
       shape: StadiumBorder(
         side: BorderSide(color: marcado ? cor : StyleProjetos.tinta(0x26)),
       ),

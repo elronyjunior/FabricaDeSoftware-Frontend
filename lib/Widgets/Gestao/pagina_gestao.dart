@@ -1273,7 +1273,7 @@ class _PainelFiltroGestaoState extends State<PainelFiltroGestao> {
                                 CamadaModal.fechar();
                               },
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: StyleProjetos.azulEscuro,
+                                backgroundColor: StyleProjetos.laranja,
                                 foregroundColor: Colors.white,
                                 elevation: 0,
                                 minimumSize: const Size(150, 50),
@@ -1316,7 +1316,7 @@ class _PainelFiltroGestaoState extends State<PainelFiltroGestao> {
           decoration: ShapeDecoration(
             color: marcado
                 ? StyleProjetos.laranja.withOpacity(0.08)
-                : Colors.white.withOpacity(0.5),
+                : StyleProjetos.campo,
             shape: StadiumBorder(
               side: BorderSide(
                   color: marcado

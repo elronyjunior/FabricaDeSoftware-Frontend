@@ -1,3 +1,4 @@
+import 'package:fabrica_software_app/config/tema_app.dart';
 import 'dart:ui';
 
 import 'package:fabrica_software_app/Widgets/Layout_principal/layout_principal.dart';
@@ -214,7 +215,10 @@ class _PopoverFiltrosState extends State<PopoverFiltros> {
             color: StyleProjetos.superficie,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(28),
-              side: BorderSide(color: Colors.white.withOpacity(0.9)),
+              side: BorderSide(
+                  color: TemaApp.escuro.value
+                      ? StyleProjetos.tinta(0x24)
+                      : Colors.white.withOpacity(0.9)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -346,7 +350,7 @@ class _PopoverFiltrosState extends State<PopoverFiltros> {
     return PopupMenuButton<String?>(
       tooltip: '',
       position: PopupMenuPosition.under,
-      color: Colors.white,
+      color: StyleProjetos.superficie,
       elevation: 3,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       constraints: const BoxConstraints(minWidth: 300, maxHeight: 320),
@@ -495,7 +499,7 @@ class _PopoverFiltrosState extends State<PopoverFiltros> {
           ElevatedButton.icon(
             onPressed: _filtrar,
             style: ElevatedButton.styleFrom(
-              backgroundColor: StyleProjetos.azulEscuro,
+              backgroundColor: StyleProjetos.laranja,
               foregroundColor: Colors.white,
               elevation: 0,
               minimumSize: const Size(150, 50),
@@ -526,7 +530,7 @@ class _Pilula extends StatelessWidget {
       height: 54,
       padding: const EdgeInsets.only(left: 20, right: 16),
       decoration: ShapeDecoration(
-        color: Colors.white.withOpacity(0.55),
+        color: StyleProjetos.campo,
         shape: StadiumBorder(side: BorderSide(color: _bordaPilula)),
       ),
       child: Row(
@@ -657,7 +661,7 @@ class _ChipStatus extends StatelessWidget {
           decoration: ShapeDecoration(
             color: marcado
                 ? StyleProjetos.laranja.withOpacity(0.08)
-                : Colors.white.withOpacity(0.5),
+                : StyleProjetos.campo,
             shape: StadiumBorder(
               side: BorderSide(
                   color: marcado ? StyleProjetos.laranja : _bordaPilula),
@@ -691,7 +695,7 @@ class _ChipMembro extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.only(left: 12, right: 4, top: 3, bottom: 3),
       decoration: ShapeDecoration(
-        color: Colors.white.withOpacity(0.5),
+        color: StyleProjetos.campo,
         shape: StadiumBorder(side: BorderSide(color: _bordaPilula)),
       ),
       child: Row(

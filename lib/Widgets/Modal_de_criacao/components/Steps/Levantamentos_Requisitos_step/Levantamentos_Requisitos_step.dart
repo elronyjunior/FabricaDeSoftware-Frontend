@@ -695,7 +695,7 @@ class _LevantamentoRequisitosContentState
                   icon: const Icon(Icons.add_rounded, size: 18),
                   label: const Text('Adicionar requisito'),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: CoresIdv.azul,
+                    backgroundColor: StyleProjetos.azulFundo,
                     foregroundColor: Colors.white,
                     elevation: 0,
                     minimumSize: const Size(0, 44),
@@ -916,7 +916,7 @@ class _LevantamentoRequisitosContentState
               ElevatedButton(
                 onPressed: () => _salvarEdicao(req),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: CoresIdv.azul,
+                  backgroundColor: StyleProjetos.azulFundo,
                   foregroundColor: Colors.white,
                   elevation: 0,
                   minimumSize: const Size(0, 40),

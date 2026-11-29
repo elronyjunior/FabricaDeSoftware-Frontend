@@ -339,7 +339,7 @@ class _ChatIAPanelState extends State<ChatIAPanel> {
                     )
                   : const Icon(Icons.arrow_upward_rounded, size: 22),
               style: IconButton.styleFrom(
-                backgroundColor: CoresIdv.azul,
+                backgroundColor: StyleProjetos.azulFundo,
                 disabledBackgroundColor: CoresIdv.azul.withOpacity(0.35),
                 foregroundColor: Colors.white,
                 disabledForegroundColor: Colors.white,

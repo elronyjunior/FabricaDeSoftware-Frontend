@@ -1,3 +1,4 @@
+import 'package:fabrica_software_app/screens/Gerenciar_Projetos/Styles/style_projetos.dart';
 import 'package:fabrica_software_app/Widgets/Modal_de_criacao/components/idv_formulario.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -296,7 +297,7 @@ class _ModalCriarDocIAState extends State<ModalCriarDocIA> {
               builder: (context, value, _) => LinearProgressIndicator(
                 value: value,
                 minHeight: 8,
-                backgroundColor: Colors.white,
+                backgroundColor: StyleProjetos.tinta(0x14),
                 valueColor:
                     const AlwaysStoppedAnimation<Color>(CoresIdv.laranja),
               ),

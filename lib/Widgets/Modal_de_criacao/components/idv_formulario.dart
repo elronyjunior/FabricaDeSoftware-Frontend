@@ -118,7 +118,7 @@ class SelecaoIdv<T> extends StatelessWidget {
           icon: Icon(Icons.keyboard_arrow_down_rounded,
               color: CoresIdv.textoSecundario),
           style: fonteIdv(),
-          dropdownColor: Colors.white,
+          dropdownColor: StyleProjetos.superficie,
           focusColor: Colors.transparent,
           borderRadius: BorderRadius.circular(12),
           elevation: 2,
@@ -199,9 +199,10 @@ class BotaoIa extends StatelessWidget {
     final botao = ElevatedButton(
       onPressed: carregando ? null : aoTocar,
       style: ElevatedButton.styleFrom(
-        backgroundColor: CoresIdv.azul,
+        // Laranja da IDV (antes azul-escuro, que no modo escuro ficava claro).
+        backgroundColor: StyleProjetos.laranja,
         foregroundColor: Colors.white,
-        disabledBackgroundColor: CoresIdv.azul.withOpacity(0.55),
+        disabledBackgroundColor: StyleProjetos.laranja.withOpacity(0.5),
         disabledForegroundColor: Colors.white70,
         elevation: 0,
         minimumSize: const Size(0, 48),
@@ -220,7 +221,7 @@ class BotaoIa extends StatelessWidget {
                     strokeWidth: 2, color: Colors.white))
           else
             const Icon(FontAwesomeIcons.wandMagicSparkles,
-                size: 14, color: StyleProjetos.laranjaClaro),
+                size: 14, color: Colors.white),
           const SizedBox(width: 10),
           Text(carregando ? (rotuloCarregando ?? rotulo) : rotulo),
         ],
@@ -738,7 +739,7 @@ class OpcoesIdv<T> extends StatelessWidget {
                     padding: const EdgeInsets.symmetric(horizontal: 8),
                     decoration: BoxDecoration(
                       color:
-                          opcao == valor ? CoresIdv.azul : Colors.transparent,
+                          opcao == valor ? CoresIdv.azulFundo : Colors.transparent,
                       borderRadius: BorderRadius.circular(9),
                     ),
                     child: FittedBox(

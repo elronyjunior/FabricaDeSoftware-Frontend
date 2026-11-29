@@ -1180,7 +1180,7 @@ class _Etiqueta extends StatelessWidget {
           style: fonteIdv(
               tamanho: 12,
               peso: FontWeight.w600,
-              cor: aprovado ? const Color(0xFF1E6B41) : StyleProjetos.azulEscuro)),
+              cor: aprovado ? const Color(0xFF1E6B41) : StyleProjetos.azulMarca)),
     );
   }
 }
