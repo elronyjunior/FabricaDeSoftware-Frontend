@@ -53,7 +53,9 @@ class SecaoDocumento {
       titulo: json['titulo'] as String? ?? '',
       nivel: (json['nivel'] as num?)?.toInt() ?? 1,
       conteudo: json['conteudo'] as String? ?? '',
-      itens: (json['itens'] as List<dynamic>? ?? []).map((e) => e.toString()).toList(),
+      itens: (json['itens'] as List<dynamic>? ?? [])
+          .map((e) => e.toString())
+          .toList(),
       subsecoes: (json['subsecoes'] as List<dynamic>? ?? [])
           .map((s) => SecaoDocumento.fromJson(s as Map<String, dynamic>))
           .toList(),
@@ -69,26 +71,45 @@ class SecaoDocumento {
       };
 }
 
-class TabelaDocumento {
-  final String? titulo;
-  final List<String> cabecalhos;
-  final List<List<String>> linhas;
+int _sequenciaTabela = 0;
 
-  TabelaDocumento({this.titulo, List<String>? cabecalhos, List<List<String>>? linhas})
-      : cabecalhos = cabecalhos ?? [],
+/// Id curto e estável da tabela (as referências no texto apontam para ele,
+/// não para o número, que muda quando uma tabela sai).
+String novoIdTabela() =>
+    't${DateTime.now().microsecondsSinceEpoch.toRadixString(36)}${(_sequenciaTabela++).toRadixString(36)}';
+
+class TabelaDocumento {
+  // Mutável (como as seções): o editor altera células, linhas e colunas.
+  final String id;
+  String? titulo;
+  List<String> cabecalhos;
+  List<List<String>> linhas;
+
+  TabelaDocumento(
+      {String? id,
+      this.titulo,
+      List<String>? cabecalhos,
+      List<List<String>>? linhas})
+      : id = (id == null || id.isEmpty) ? novoIdTabela() : id,
+        cabecalhos = cabecalhos ?? [],
         linhas = linhas ?? [];
 
   factory TabelaDocumento.fromJson(Map<String, dynamic> json) {
     return TabelaDocumento(
+      id: json['id']?.toString(),
       titulo: json['titulo'] as String?,
-      cabecalhos: (json['cabecalhos'] as List<dynamic>? ?? []).map((e) => e.toString()).toList(),
+      cabecalhos: (json['cabecalhos'] as List<dynamic>? ?? [])
+          .map((e) => e.toString())
+          .toList(),
       linhas: (json['linhas'] as List<dynamic>? ?? [])
-          .map((linha) => (linha as List<dynamic>).map((e) => e.toString()).toList())
+          .map((linha) =>
+              (linha as List<dynamic>).map((e) => e.toString()).toList())
           .toList(),
     );
   }
 
   Map<String, dynamic> toJson() => {
+        'id': id,
         'titulo': titulo,
         'cabecalhos': cabecalhos,
         'linhas': linhas,
@@ -107,6 +128,39 @@ class DocumentoConteudo {
 
   int _proximoLocalId = 0;
   final Map<int, SecaoDocumento> _registro = {};
+
+  // ------------------------------------------------ Referências a tabelas
+  // No JSON, a referência é {{tabela:ID}}; na tela e no PDF aparece como
+  // "[Tabela N]", com o número atual. Assim, remover uma tabela renumera as
+  // outras sem quebrar as referências.
+  static final _token = RegExp(r'\{\{tabela:([^}]+)\}\}');
+  static final _exibida = RegExp(r'\[Tabela (\d+)\]');
+
+  /// Número da tabela (1, 2, ...) ou null se não existe mais.
+  int? numeroTabela(String id) {
+    final i = tabelas.indexWhere((t) => t.id == id);
+    return i < 0 ? null : i + 1;
+  }
+
+  /// {{tabela:ID}} -> [Tabela N] (ou [Tabela removida]).
+  String paraExibicao(String texto) {
+    if (!texto.contains('{{tabela:')) return texto;
+    return texto.replaceAllMapped(_token, (m) {
+      final n = numeroTabela(m.group(1)!);
+      return n == null ? '[Tabela removida]' : '[Tabela $n]';
+    });
+  }
+
+  /// [Tabela N] -> {{tabela:ID}} (número que não existe fica como texto).
+  String paraModelo(String texto) {
+    if (!texto.contains('[Tabela ')) return texto;
+    return texto.replaceAllMapped(_exibida, (m) {
+      final n = int.parse(m.group(1)!);
+      return n >= 1 && n <= tabelas.length
+          ? '{{tabela:${tabelas[n - 1].id}}}'
+          : m.group(0)!;
+    });
+  }
 
   DocumentoConteudo({
     this.titulo = 'Documento',
@@ -128,7 +182,8 @@ class DocumentoConteudo {
       titulo: json['titulo'] as String? ?? 'Documento',
       tipoDocumento: json['tipo_documento'] as String?,
       versao: json['versao'] as String?,
-      metadata: DocumentoMetadata.fromJson((json['metadata'] as Map<String, dynamic>?) ?? {}),
+      metadata: DocumentoMetadata.fromJson(
+          (json['metadata'] as Map<String, dynamic>?) ?? {}),
       sumarioExecutivo: json['sumario_executivo'] as String?,
       secoes: (json['secoes'] as List<dynamic>? ?? [])
           .map((s) => SecaoDocumento.fromJson(s as Map<String, dynamic>))
@@ -168,7 +223,8 @@ class DocumentoConteudo {
     }
   }
 
-  void _anotarSecao(SecaoDocumento secao, int? parentLocalId, int profundidade) {
+  void _anotarSecao(
+      SecaoDocumento secao, int? parentLocalId, int profundidade) {
     if (secao.localId == -1) {
       secao.localId = _proximoLocalId;
       _proximoLocalId += 1;
@@ -184,7 +240,8 @@ class DocumentoConteudo {
   SecaoDocumento? buscarPorLocalId(int localId) => _registro[localId];
 
   Map<int, int> get profundidadePorId => {
-        for (final entrada in _registro.entries) entrada.key: entrada.value.depth,
+        for (final entrada in _registro.entries)
+          entrada.key: entrada.value.depth,
       };
 
   // Caminho (índices por nível) até a seção com esse localId — usado para
@@ -263,7 +320,8 @@ class DocumentoConteudo {
     final pai = _registro[localId];
     if (pai == null) return;
 
-    pai.subsecoes.add(SecaoDocumento(nivel: pai.nivel >= 3 ? 3 : pai.nivel + 1));
+    pai.subsecoes
+        .add(SecaoDocumento(nivel: pai.nivel >= 3 ? 3 : pai.nivel + 1));
     reanotar();
   }
 
