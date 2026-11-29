@@ -65,6 +65,7 @@ class PainelIdv extends StatelessWidget {
     required this.child,
     this.ajuda,
     this.rotuloAcao,
+    this.rotuloCancelar,
     this.aoConfirmar,
     this.carregando = false,
     this.largura = 600,
@@ -85,6 +86,10 @@ class PainelIdv extends StatelessWidget {
 
   /// Texto do botão laranja ("Criar cliente", "Salvar alterações").
   final String? rotuloAcao;
+
+  /// Texto do botão de fechar quando há [rotuloAcao] (padrão: "Cancelar";
+  /// sem [rotuloAcao] é sempre "Fechar").
+  final String? rotuloCancelar;
   final VoidCallback? aoConfirmar;
 
   /// Salvando: botões travados e o laranja mostra o carregamento.
@@ -153,7 +158,7 @@ class PainelIdv extends StatelessWidget {
                       ...acoesExtras,
                       const Spacer(),
                       BotaoSecundarioIdv(
-                        rotulo: rotuloAcao == null ? 'Fechar' : 'Cancelar',
+                        rotulo: rotuloAcao == null ? 'Fechar' : (rotuloCancelar ?? 'Cancelar'),
                         aoTocar: carregando ? null : fechar,
                       ),
                       if (rotuloAcao != null) ...[

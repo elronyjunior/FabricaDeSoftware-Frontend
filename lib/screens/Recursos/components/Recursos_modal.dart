@@ -33,6 +33,10 @@ class RecursoModal extends StatefulWidget {
 }
 
 class _RecursoModalState extends State<RecursoModal> {
+  // Começa no modo pedido; "Editar" no visualizar troca para edição
+  // no próprio painel, sem fechar e abrir outro.
+  late RecursoModalMode _modo = widget.mode;
+
   late TextEditingController _nomeController;
   late TextEditingController _tipoController;
   late TextEditingController _descricaoController;
@@ -58,11 +62,11 @@ class _RecursoModalState extends State<RecursoModal> {
     super.dispose();
   }
 
-  bool get _visualizando => widget.mode == RecursoModalMode.view;
+  bool get _visualizando => _modo == RecursoModalMode.view;
 
   @override
   Widget build(BuildContext context) {
-    if (widget.mode == RecursoModalMode.delete) {
+    if (_modo == RecursoModalMode.delete) {
       return ConfirmacaoIdv(
         titulo: 'Excluir recurso',
         mensagem: '${widget.recurso!.nome} será excluído. '
@@ -73,8 +77,8 @@ class _RecursoModalState extends State<RecursoModal> {
       );
     }
 
-    final (titulo, acao) = switch (widget.mode) {
-      RecursoModalMode.view => ('Detalhes do recurso', null),
+    final (titulo, acao) = switch (_modo) {
+      RecursoModalMode.view => ('Detalhes do recurso', 'Editar recurso'),
       RecursoModalMode.edit => ('Editar recurso', 'Salvar alterações'),
       _ => ('Novo recurso', 'Criar recurso'),
     };
@@ -82,8 +86,11 @@ class _RecursoModalState extends State<RecursoModal> {
     return PainelIdv(
       titulo: titulo,
       rotuloAcao: acao,
+      rotuloCancelar: _visualizando ? 'Fechar' : null,
       carregando: _isLoading,
-      aoConfirmar: _salvar,
+      aoConfirmar: _modo == RecursoModalMode.view
+          ? () => setState(() => _modo = RecursoModalMode.edit)
+          : _salvar,
       child: Form(key: _formKey, child: _buildBody(context)),
     );
   }
@@ -205,7 +212,7 @@ class _RecursoModalState extends State<RecursoModal> {
     };
     try {
       final bool ok;
-      if (widget.mode == RecursoModalMode.edit) {
+      if (_modo == RecursoModalMode.edit) {
         ok = await provider.atualizarRecurso(widget.recurso!.id!, data);
       } else {
         data['criado_por_id'] = await AuthService.instance.userId;

@@ -32,6 +32,10 @@ class ClienteModal extends StatefulWidget {
 }
 
 class _ClienteModalState extends State<ClienteModal> {
+  // Começa no modo pedido; "Editar" no visualizar troca para edição
+  // no próprio painel, sem fechar e abrir outro.
+  late ClienteModalMode _modo = widget.mode;
+
   late TextEditingController _razaoSocialController;
   late TextEditingController _emailController;
   late TextEditingController _cnpjController;
@@ -92,13 +96,13 @@ class _ClienteModalState extends State<ClienteModal> {
     super.dispose();
   }
 
-  bool get _visualizando => widget.mode == ClienteModalMode.view;
+  bool get _visualizando => _modo == ClienteModalMode.view;
 
   @override
   Widget build(BuildContext context) {
     final fechar = () => Navigator.pop(context);
 
-    if (widget.mode == ClienteModalMode.delete) {
+    if (_modo == ClienteModalMode.delete) {
       return ConfirmacaoIdv(
         titulo: 'Excluir cliente',
         mensagem: '${widget.cliente!.razaoSocial} será excluído. '
@@ -109,8 +113,8 @@ class _ClienteModalState extends State<ClienteModal> {
       );
     }
 
-    final (titulo, acao) = switch (widget.mode) {
-      ClienteModalMode.view => ('Detalhes do cliente', null),
+    final (titulo, acao) = switch (_modo) {
+      ClienteModalMode.view => ('Detalhes do cliente', 'Editar cliente'),
       ClienteModalMode.edit => ('Editar cliente', 'Salvar alterações'),
       _ => ('Novo cliente', 'Criar cliente'),
     };
@@ -118,8 +122,11 @@ class _ClienteModalState extends State<ClienteModal> {
     return PainelIdv(
       titulo: titulo,
       rotuloAcao: acao,
+      rotuloCancelar: _visualizando ? 'Fechar' : null,
       carregando: _isClienteModalLoading,
-      aoConfirmar: () => _submitClienteForm(fechar),
+      aoConfirmar: _modo == ClienteModalMode.view
+          ? () => setState(() => _modo = ClienteModalMode.edit)
+          : () => _submitClienteForm(fechar),
       largura: 640,
       abas: const ['Dados da empresa', 'Endereço'],
       abaAtual: _aba,
@@ -244,7 +251,7 @@ class _ClienteModalState extends State<ClienteModal> {
         'endereco_id': _tempEnderecoId,
       };
       if (!mounted) return;
-      if (widget.mode == ClienteModalMode.edit) {
+      if (_modo == ClienteModalMode.edit) {
         await context
             .read<ClientesProvider>()
             .atualizarCliente(widget.cliente!.id!, data);

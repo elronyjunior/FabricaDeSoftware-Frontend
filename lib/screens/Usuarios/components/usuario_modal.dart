@@ -34,6 +34,10 @@ class UsuarioModal extends StatefulWidget {
 }
 
 class _UsuarioModalState extends State<UsuarioModal> {
+  // Começa no modo pedido; "Editar" no visualizar troca para edição
+  // no próprio painel, sem fechar e abrir outro.
+  late UsuarioModalMode _modo = widget.mode;
+
   late TextEditingController _nomeController;
   late TextEditingController _emailController;
   late TextEditingController _nivelController;
@@ -68,11 +72,11 @@ class _UsuarioModalState extends State<UsuarioModal> {
     super.dispose();
   }
 
-  bool get _visualizando => widget.mode == UsuarioModalMode.view;
+  bool get _visualizando => _modo == UsuarioModalMode.view;
 
   @override
   Widget build(BuildContext context) {
-    if (widget.mode == UsuarioModalMode.delete) {
+    if (_modo == UsuarioModalMode.delete) {
       return ConfirmacaoIdv(
         titulo: 'Excluir usuário',
         mensagem: '${widget.usuario!.nome} será excluído. '
@@ -83,8 +87,8 @@ class _UsuarioModalState extends State<UsuarioModal> {
       );
     }
 
-    final (titulo, acao) = switch (widget.mode) {
-      UsuarioModalMode.view => ('Detalhes do usuário', null),
+    final (titulo, acao) = switch (_modo) {
+      UsuarioModalMode.view => ('Detalhes do usuário', 'Editar usuário'),
       UsuarioModalMode.edit => ('Editar usuário', 'Salvar alterações'),
       _ => ('Novo usuário', 'Criar usuário'),
     };
@@ -92,14 +96,17 @@ class _UsuarioModalState extends State<UsuarioModal> {
     return PainelIdv(
       titulo: titulo,
       rotuloAcao: acao,
+      rotuloCancelar: _visualizando ? 'Fechar' : null,
       carregando: _isLoading,
-      aoConfirmar: widget.mode == UsuarioModalMode.edit ? _salvar : _criar,
+      aoConfirmar: _modo == UsuarioModalMode.view
+          ? () => setState(() => _modo = UsuarioModalMode.edit)
+          : _modo == UsuarioModalMode.edit ? _salvar : _criar,
       child: _buildBody(context),
     );
   }
 
   Widget _buildBody(BuildContext context) {
-    final isCreate = widget.mode == UsuarioModalMode.create;
+    final isCreate = _modo == UsuarioModalMode.create;
 
     final formContent = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
