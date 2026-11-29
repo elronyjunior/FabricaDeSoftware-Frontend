@@ -41,6 +41,16 @@ class _TelaEquipesState extends State<_TelaEquipes> {
   final _buscaProjetos = TextEditingController();
   final _buscaPessoas = TextEditingController();
 
+  // Filtros e ordem (como em Gestão de projetos). Projetos: por cliente e
+  // por pessoa da equipe; pessoas: por cargo (o nível do usuário).
+  static const _grupoCliente = 'Cliente';
+  static const _grupoPessoa = 'Pessoa na equipe';
+  static const _grupoCargo = 'Cargo';
+  Map<String, Set<String>> _filtroProjetos = {};
+  Set<String> _filtroCargos = {};
+  OrdemGestao _ordemProjetos = OrdemGestao.padrao;
+  OrdemGestao _ordemPessoas = OrdemGestao.padrao;
+
   @override
   void dispose() {
     _buscaProjetos.dispose();
@@ -123,6 +133,49 @@ class _TelaEquipesState extends State<_TelaEquipes> {
     );
   }
 
+  static String _nomeCliente(Projeto p) => (p.clienteNome ?? '').trim().isEmpty
+      ? 'Sem cliente'
+      : p.clienteNome!.trim();
+
+  static List<String> _ordenados(Iterable<String> valores) =>
+      valores.toSet().toList()
+        ..sort((a, b) => semAcentoGestao(a).compareTo(semAcentoGestao(b)));
+
+  void _filtrarProjetos(EquipesProvider provider) {
+    CamadaModal.abrir(
+      PainelFiltroGestao(
+        titulo: 'Filtrar projetos',
+        grupos: [
+          GrupoFiltroGestao(
+              _grupoCliente, _ordenados(provider.projetos.map(_nomeCliente))),
+          GrupoFiltroGestao(
+            _grupoPessoa,
+            _ordenados([
+              for (final p in provider.projetos)
+                for (final m in provider.membrosDoProjeto(p.id ?? -1)) m.nome,
+            ]),
+          ),
+        ],
+        selecionados: _filtroProjetos,
+        aoFiltrar: (f) => setState(() => _filtroProjetos = f),
+      ),
+    );
+  }
+
+  void _filtrarPessoas(EquipesProvider provider) {
+    CamadaModal.abrir(
+      PainelFiltroGestao(
+        titulo: 'Filtrar pessoas',
+        grupos: [
+          GrupoFiltroGestao(_grupoCargo,
+              _ordenados(provider.pessoas.map((u) => _rotuloNivel(u.nivel)))),
+        ],
+        selecionados: {_grupoCargo: _filtroCargos},
+        aoFiltrar: (f) => setState(() => _filtroCargos = f[_grupoCargo] ?? {}),
+      ),
+    );
+  }
+
   Widget _corpo(EquipesProvider provider) {
     final semDados = provider.projetos.isEmpty && provider.pessoas.isEmpty;
     if (provider.isLoading && semDados) {
@@ -146,13 +199,37 @@ class _TelaEquipesState extends State<_TelaEquipes> {
       );
     }
 
-    final projetos = provider.projetos
-        .where((p) =>
-            _contem('${p.nomeProjeto} ${p.clienteNome ?? ''}', _buscaProjetos))
-        .toList();
+    final clientes = _filtroProjetos[_grupoCliente] ?? const <String>{};
+    final pessoasEscolhidas = _filtroProjetos[_grupoPessoa] ?? const <String>{};
+    final projetos = provider.projetos.where((p) {
+      if (!_contem('${p.nomeProjeto} ${p.clienteNome ?? ''}', _buscaProjetos)) {
+        return false;
+      }
+      if (clientes.isNotEmpty && !clientes.contains(_nomeCliente(p))) {
+        return false;
+      }
+      if (pessoasEscolhidas.isNotEmpty &&
+          !provider
+              .membrosDoProjeto(p.id ?? -1)
+              .any((m) => pessoasEscolhidas.contains(m.nome))) {
+        return false;
+      }
+      return true;
+    }).toList();
+    if (_ordemProjetos != OrdemGestao.padrao) {
+      projetos.sort(
+          (a, b) => _ordemProjetos.comparar(a.nomeProjeto, b.nomeProjeto));
+    }
+
     final pessoas = provider.pessoas
-        .where((u) => _contem('${u.nome} ${u.email}', _buscaPessoas))
+        .where((u) =>
+            _contem('${u.nome} ${u.email}', _buscaPessoas) &&
+            (_filtroCargos.isEmpty ||
+                _filtroCargos.contains(_rotuloNivel(u.nivel))))
         .toList();
+    if (_ordemPessoas != OrdemGestao.padrao) {
+      pessoas.sort((a, b) => _ordemPessoas.comparar(a.nome, b.nome));
+    }
 
     final colunaProjetos = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -162,6 +239,17 @@ class _TelaEquipesState extends State<_TelaEquipes> {
             Text('Projetos', style: StyleProjetos.subtitulo),
             const SizedBox(width: 10),
             Text('${projetos.length}', style: StyleProjetos.cardRodape),
+            const SizedBox(width: 20),
+            BotaoFiltroGestao(
+              ativos: _filtroProjetos.values.fold(0, (n, v) => n + v.length),
+              aoTocar: () => _filtrarProjetos(provider),
+            ),
+            const SizedBox(width: 6),
+            BotaoOrdenarGestao(
+              ordem: _ordemProjetos,
+              aoTocar: () =>
+                  setState(() => _ordemProjetos = _ordemProjetos.proxima),
+            ),
             const Spacer(),
             SizedBox(
               width: 280,
@@ -205,6 +293,17 @@ class _TelaEquipesState extends State<_TelaEquipes> {
       total: provider.pessoas.length,
       busca: _buscaPessoas,
       aoBuscar: () => setState(() {}),
+      ferramentas: [
+        BotaoFiltroGestao(
+          ativos: _filtroCargos.length,
+          aoTocar: () => _filtrarPessoas(provider),
+        ),
+        const SizedBox(width: 6),
+        BotaoOrdenarGestao(
+          ordem: _ordemPessoas,
+          aoTocar: () => setState(() => _ordemPessoas = _ordemPessoas.proxima),
+        ),
+      ],
     );
 
     return LayoutBuilder(builder: (context, c) {
@@ -443,12 +542,16 @@ class _PainelPessoas extends StatelessWidget {
     required this.total,
     required this.busca,
     required this.aoBuscar,
+    this.ferramentas = const [],
   });
 
   final List<Usuario> pessoas;
   final int total;
   final TextEditingController busca;
   final VoidCallback aoBuscar;
+
+  /// Filtro e ordenar, à direita do título.
+  final List<Widget> ferramentas;
 
   @override
   Widget build(BuildContext context) {
@@ -458,7 +561,10 @@ class _PainelPessoas extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text('Pessoas', style: StyleProjetos.subtitulo),
+          Row(children: [
+            Expanded(child: Text('Pessoas', style: StyleProjetos.subtitulo)),
+            ...ferramentas,
+          ]),
           const SizedBox(height: 2),
           Text('Arraste até um projeto',
               style: StyleProjetos.cardRodape.copyWith(fontSize: 12.5)),
@@ -494,7 +600,7 @@ class _PainelPessoas extends StatelessWidget {
 /// "admin" -> "Admin" (o nível do usuário, como cargo).
 String _rotuloNivel(String? nivel) {
   final n = (nivel ?? '').trim();
-  if (n.isEmpty) return 'Usuário';
+  if (n.isEmpty || n.toUpperCase() == 'USUARIO') return 'Usuário';
   return n[0].toUpperCase() + n.substring(1).toLowerCase();
 }
 
@@ -553,7 +659,8 @@ class _Pessoa extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final projetos = context.watch<EquipesProvider>().projetosDoUsuario(usuario);
+    final projetos =
+        context.watch<EquipesProvider>().projetosDoUsuario(usuario);
     return MouseRegion(
       cursor: SystemMouseCursors.grab,
       child: Draggable<Usuario>(
