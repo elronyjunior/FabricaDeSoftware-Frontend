@@ -1,3 +1,5 @@
+import 'package:fabrica_software_app/config/tema_app.dart';
+import 'package:fabrica_software_app/screens/Gerenciar_Projetos/Styles/style_projetos.dart';
 import 'package:fabrica_software_app/Widgets/Layout_principal/layout_principal.dart';
 import 'package:fabrica_software_app/providers/recursos_provider.dart';
 import 'package:fabrica_software_app/providers/tecnologias_provider.dart';
@@ -32,6 +34,9 @@ void main() async {
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
+
+  // Tema salvo (claro/escuro) antes de desenhar a primeira tela.
+  await TemaApp.carregar();
 
   // Token recusado pelo servidor: sai da conta e volta ao login.
   BaseApiService.aoSessaoExpirada = tratarSessaoExpirada;
@@ -82,8 +87,17 @@ class MyApp extends StatelessWidget {
           );
         },
         title: 'Fábrica de Software',
+        // Claro ou escuro conforme TemaApp (a troca reconstrói o app todo).
         theme: ThemeData(
-          colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue),
+          brightness:
+              TemaApp.escuro.value ? Brightness.dark : Brightness.light,
+          colorScheme: ColorScheme.fromSeed(
+            seedColor: StyleProjetos.laranja,
+            brightness:
+                TemaApp.escuro.value ? Brightness.dark : Brightness.light,
+          ).copyWith(primary: StyleProjetos.laranja),
+          scaffoldBackgroundColor: StyleProjetos.fundoFim,
+          canvasColor: StyleProjetos.superficie,
           useMaterial3: true,
           // Troca de tela discreta e igual em todas as plataformas.
           pageTransitionsTheme: const PageTransitionsTheme(builders: {
