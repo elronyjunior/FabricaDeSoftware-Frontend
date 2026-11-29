@@ -1,4 +1,4 @@
-import 'package:fabrica_software_app/Widgets/Efeitos/aurora_de_luz.dart';
+import 'package:fabrica_software_app/Widgets/Efeitos/ondas_de_seda.dart';
 import 'package:fabrica_software_app/Widgets/Layout_principal/layout_principal.dart';
 import 'package:fabrica_software_app/providers/auth_provider.dart';
 import 'package:fabrica_software_app/screens/Gerenciar_Projetos/Styles/style_projetos.dart';
@@ -8,8 +8,8 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 
 // =====================================================================
-// 404: endereço que não existe no app. Fundo azul-escuro com a aurora de
-// luz laranja e azul; logado, leva ao painel de projetos; sem login, ao login.
+// 404: endereço que não existe no app. Fundo com as ondas de seda (o
+// mesmo das telas de entrada); logado, leva ao painel de projetos; sem login, ao login.
 // =====================================================================
 
 class NaoEncontradaScreen extends StatelessWidget {
@@ -56,16 +56,16 @@ class NaoEncontradaScreen extends StatelessWidget {
       backgroundColor: const Color(0xFF07081C),
       body: Stack(
         children: [
-          const Positioned.fill(child: AuroraDeLuz()),
-          // Escurece um pouco o centro para o texto ler bem por cima da aurora.
+          const Positioned.fill(child: OndasDeSeda()),
+          // Escurece um pouco o centro para o texto ler bem por cima das ondas.
           Positioned.fill(
             child: DecoratedBox(
               decoration: BoxDecoration(
                 gradient: RadialGradient(
-                  radius: 0.6,
+                  radius: 0.75,
                   colors: [
-                    const Color(0xFF07081C).withOpacity(0.55),
-                    const Color(0xFF07081C).withOpacity(0.2),
+                    const Color(0xFF07081C).withOpacity(0.85),
+                    const Color(0xFF07081C).withOpacity(0.45),
                     const Color(0xFF07081C).withOpacity(0.0),
                   ],
                   stops: const [0, 0.55, 1],

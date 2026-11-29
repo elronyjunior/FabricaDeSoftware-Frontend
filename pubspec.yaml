@@ -56,3 +56,7 @@ flutter:
   assets:
     - assets/image/
     - assets/SVG/
+
+  # Shaders (efeitos de fundo feitos na placa de vídeo)
+  shaders:
+    - shaders/ondas_de_seda.frag
