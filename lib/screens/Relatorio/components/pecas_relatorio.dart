@@ -1,3 +1,4 @@
+import 'package:fabrica_software_app/config/tema_app.dart';
 import 'package:fabrica_software_app/screens/Gerenciar_Projetos/Styles/style_projetos.dart';
 import 'package:fabrica_software_app/screens/Relatorio/dados_relatorio.dart';
 import 'package:fl_chart/fl_chart.dart';
@@ -19,7 +20,10 @@ final dataCurta = DateFormat('dd/MM/yyyy');
 String dinheiroCurto(num v) => v.abs() < 1000 ? moeda.format(v) : moedaCurta.format(v);
 
 const azulClaro = Color(0xFFA9B4F0);
-const trilho = Color(0xFFE4E6F0);
+/// Trilho das barras (cinza claro; no escuro, branco bem translúcido).
+Color get trilho => TemaApp.escuro.value
+    ? StyleProjetos.tinta(0x1F)
+    : const Color(0xFFE4E6F0);
 
 Color corDoStatus(String status) => switch (status) {
       'Concluído' => StyleProjetos.azulEscuro,
@@ -28,8 +32,9 @@ Color corDoStatus(String status) => switch (status) {
     };
 
 TextStyle _texto(double tamanho,
-        {FontWeight peso = FontWeight.w400, Color cor = StyleProjetos.texto}) =>
-    GoogleFonts.inter(fontSize: tamanho, fontWeight: peso, color: cor);
+        {FontWeight peso = FontWeight.w400, Color? cor}) =>
+    GoogleFonts.inter(
+        fontSize: tamanho, fontWeight: peso, color: cor ?? StyleProjetos.texto);
 
 /// Cartão base dos relatórios: título, subtítulo e uma ação à direita.
 class CartaoRelatorio extends StatelessWidget {
@@ -116,10 +121,10 @@ class IndicadorRelatorio extends StatelessWidget {
       decoration: destaque
           ? BoxDecoration(
               borderRadius: BorderRadius.circular(18),
-              gradient: const LinearGradient(
+              gradient: LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [StyleProjetos.azulEscuro, Color(0xFF2A2C5C)],
+                colors: [StyleProjetos.azulFundo, const Color(0xFF2A2C5C)],
               ),
               boxShadow: [
                 BoxShadow(
@@ -142,7 +147,7 @@ class IndicadorRelatorio extends StatelessWidget {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   gradient: destaque ? StyleProjetos.gradienteLaranja : null,
-                  color: destaque ? null : StyleProjetos.azulEscuro,
+                  color: destaque ? null : StyleProjetos.azulFundo,
                 ),
                 child: Icon(icone, size: 17, color: Colors.white),
               ),
@@ -214,8 +219,8 @@ class GraficoColunas extends StatelessWidget {
         gridData: FlGridData(
           drawVerticalLine: false,
           horizontalInterval: passo,
-          getDrawingHorizontalLine: (_) => const FlLine(
-              color: Color(0x1A0F1030), strokeWidth: 1, dashArray: [4, 4]),
+          getDrawingHorizontalLine: (_) => FlLine(
+              color: StyleProjetos.tinta(0x1A), strokeWidth: 1, dashArray: [4, 4]),
         ),
         titlesData: FlTitlesData(
           topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
@@ -284,7 +289,9 @@ class GraficoColunas extends StatelessWidget {
                       : null,
                   color: i == indiceMaior ? null : azulClaro,
                   backDrawRodData: BackgroundBarChartRodData(
-                      show: true, toY: teto, color: trilho.withOpacity(0.55)),
+                      show: true, toY: teto, color: TemaApp.escuro.value
+                          ? trilho
+                          : trilho.withOpacity(0.55)),
                 ),
               ],
             ),
@@ -496,12 +503,12 @@ class TabelaRelatorio extends StatelessWidget {
               ),
           ]),
         ),
-        const Divider(height: 1, color: Color(0x1F0F1030)),
+        Divider(height: 1, color: StyleProjetos.tinta(0x1F)),
         for (final linha in linhas)
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
-            decoration: const BoxDecoration(
-                border: Border(bottom: BorderSide(color: Color(0x140F1030)))),
+            decoration: BoxDecoration(
+                border: Border(bottom: BorderSide(color: StyleProjetos.tinta(0x14)))),
             child: Row(children: [
               for (var i = 0; i < linha.length; i++)
                 Expanded(
@@ -553,7 +560,7 @@ class SemDados extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.insights_outlined,
+            Icon(Icons.insights_outlined,
                 color: StyleProjetos.textoSecundario, size: 26),
             const SizedBox(height: 8),
             Text(texto, style: _texto(13, cor: StyleProjetos.textoSecundario)),
@@ -581,8 +588,8 @@ class AbasSublinhadas extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      decoration: const BoxDecoration(
-          border: Border(bottom: BorderSide(color: Color(0x330F1030)))),
+      decoration: BoxDecoration(
+          border: Border(bottom: BorderSide(color: StyleProjetos.tinta(0x33)))),
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
         child: Row(

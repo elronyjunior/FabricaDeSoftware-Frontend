@@ -1,3 +1,4 @@
+import 'package:fabrica_software_app/config/tema_app.dart';
 import 'package:fabrica_software_app/Widgets/Modal_de_criacao/components/idv_formulario.dart';
 import 'dart:async';
 
@@ -210,7 +211,7 @@ class MenuLateral extends StatelessWidget {
           aoNavegar?.call();
           navegarPara(RotasApp.menu[i]);
         },
-        onAlternarTema: () {/* TODO: alternar tema */},
+        onAlternarTema: TemaApp.alternar,
         onPerfil: () {
           aoNavegar?.call();
           navegarPara(RotasApp.perfil);
@@ -469,7 +470,7 @@ class LayoutPrincipal extends StatelessWidget {
           key: AvisosIdv.global,
           child: DecoratedBox(
           decoration:
-              const BoxDecoration(gradient: StyleProjetos.gradienteFundo),
+              BoxDecoration(gradient: StyleProjetos.gradienteFundo),
           child: Stack(
             children: [
               Positioned.fill(

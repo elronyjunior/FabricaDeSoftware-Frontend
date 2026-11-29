@@ -86,7 +86,7 @@ class _ControlePresencaScreenState extends State<ControlePresencaScreen> {
             body: DecoratedBox(
               decoration: desktop
                   ? const BoxDecoration()
-                  : const BoxDecoration(gradient: StyleProjetos.gradienteFundo),
+                  : BoxDecoration(gradient: StyleProjetos.gradienteFundo),
               child: SafeArea(
                 child: desktop
                     ? EscalaDesign(
@@ -481,7 +481,7 @@ class _Cabecalho extends StatelessWidget {
           child: IconButton(
             tooltip: 'Voltar',
             onPressed: () => Navigator.maybePop(context),
-            icon: const Icon(FontAwesomeIcons.arrowLeft,
+            icon: Icon(FontAwesomeIcons.arrowLeft,
                 color: StyleProjetos.azulEscuro),
           ),
         ),
@@ -551,7 +551,7 @@ class _StatusSalvamento extends StatelessWidget {
           const FaIcon(FontAwesomeIcons.circleCheck, size: 13, color: _verde);
       texto = 'Salvo às ${DateFormat('HH:mm').format(salvoEm!)}';
     } else {
-      icone = const FaIcon(FontAwesomeIcons.cloud,
+      icone = FaIcon(FontAwesomeIcons.cloud,
           size: 13, color: StyleProjetos.textoSecundario);
       texto = 'Salvamento automático';
     }
@@ -682,17 +682,17 @@ class _Pilula extends StatelessWidget {
             : StyleProjetos.texto;
     return Material(
       color: selecionada
-          ? StyleProjetos.azulEscuro
+          ? StyleProjetos.azulFundo
           : destaque
               ? CoresIdv.laranjaSuave
-              : Colors.white,
+              : StyleProjetos.superficie,
       shape: StadiumBorder(
         side: BorderSide(
           color: selecionada
-              ? StyleProjetos.azulEscuro
+              ? StyleProjetos.azulFundo
               : destaque
                   ? Colors.transparent
-                  : const Color(0x330F1030),
+                  : StyleProjetos.tinta(0x33),
         ),
       ),
       child: InkWell(
@@ -771,7 +771,7 @@ class _Avatar extends StatelessWidget {
             .toUpperCase();
     return CircleAvatar(
       radius: 16,
-      backgroundColor: StyleProjetos.azulEscuro,
+      backgroundColor: StyleProjetos.azulFundo,
       child: Text(iniciais,
           style:
               fonteIdv(tamanho: 12, peso: FontWeight.w600, cor: Colors.white)),
@@ -864,7 +864,7 @@ class _BotaoStatus extends StatelessWidget {
     return Material(
       color: marcado ? cor.withOpacity(0.1) : Colors.white,
       shape: StadiumBorder(
-        side: BorderSide(color: marcado ? cor : const Color(0x260F1030)),
+        side: BorderSide(color: marcado ? cor : StyleProjetos.tinta(0x26)),
       ),
       child: InkWell(
         customBorder: const StadiumBorder(),
@@ -1120,8 +1120,8 @@ class _AreaArquivo extends StatelessWidget {
             Container(
               width: 40,
               height: 40,
-              decoration: const BoxDecoration(
-                  shape: BoxShape.circle, color: StyleProjetos.azulEscuro),
+              decoration: BoxDecoration(
+                  shape: BoxShape.circle, color: StyleProjetos.azulFundo),
               alignment: Alignment.center,
               child: FaIcon(
                   arquivo == null
@@ -1217,12 +1217,12 @@ class _LinhaImportadaState extends State<_LinhaImportada> {
       });
 
   Widget _acao(IconData icone, String dica, VoidCallback aoTocar,
-          {Color cor = StyleProjetos.azulEscuro}) =>
+          {Color? cor}) =>
       IconButton(
         tooltip: dica,
         visualDensity: VisualDensity.compact,
         onPressed: aoTocar,
-        icon: FaIcon(icone, size: 15, color: cor),
+        icon: FaIcon(icone, size: 15, color: cor ?? StyleProjetos.azulEscuro),
       );
 
   Widget _campo(TextEditingController c, String dica, {bool email = false}) =>
@@ -1242,11 +1242,11 @@ class _LinhaImportadaState extends State<_LinhaImportada> {
               const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           border: OutlineInputBorder(
             borderRadius: BorderRadius.circular(10),
-            borderSide: const BorderSide(color: CoresIdv.borda),
+            borderSide: BorderSide(color: CoresIdv.borda),
           ),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(10),
-            borderSide: const BorderSide(color: CoresIdv.borda),
+            borderSide: BorderSide(color: CoresIdv.borda),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(10),
@@ -1294,7 +1294,7 @@ class _LinhaImportadaState extends State<_LinhaImportada> {
                     forte: true),
               ),
               if (widget.repetido)
-                const TagIdv(
+                TagIdv(
                     texto: 'Já na lista', cor: StyleProjetos.textoSecundario),
             ]),
           ),
@@ -1308,7 +1308,7 @@ class _LinhaImportadaState extends State<_LinhaImportada> {
     }
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 8),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
           border: Border(bottom: BorderSide(color: StyleProjetos.divisoria))),
       child: conteudo,
     );

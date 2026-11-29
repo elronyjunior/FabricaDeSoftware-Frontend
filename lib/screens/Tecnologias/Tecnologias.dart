@@ -104,7 +104,7 @@ class _CardTecnologiaState extends State<_CardTecnologia> {
         curve: Curves.easeOutCubic,
         child: Container(
           height: StyleProjetos.cardAltura,
-          decoration: StyleProjetos.superficie(),
+          decoration: StyleProjetos.superficieCard(),
           child: Material(
             color: Colors.transparent,
             borderRadius: BorderRadius.circular(StyleProjetos.cardRaio),
@@ -129,8 +129,8 @@ class _CardTecnologiaState extends State<_CardTecnologia> {
                         Container(
                           width: 44,
                           height: 44,
-                          decoration: const BoxDecoration(
-                            color: StyleProjetos.azulEscuro,
+                          decoration: BoxDecoration(
+                            color: StyleProjetos.azulFundo,
                             shape: BoxShape.circle,
                           ),
                           child: Icon(_icone, color: Colors.white, size: 24),

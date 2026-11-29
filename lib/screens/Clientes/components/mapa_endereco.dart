@@ -400,12 +400,12 @@ class _MapaEnderecoState extends State<MapaEndereco> {
             onSubmitted: _buscar,
             decoration: decoracaoCampoIdv(
               dica: 'Buscar endereço ou CEP (ex.: Av. Paulista, 1000)',
-              prefixo: const Icon(Icons.search_rounded,
+              prefixo: Icon(Icons.search_rounded,
                   size: 20, color: CoresIdv.textoSecundario),
               sufixo: IconButton(
                 tooltip: 'Buscar no mapa',
                 onPressed: _buscando ? null : () => _buscar(_busca.text),
-                icon: const Icon(Icons.arrow_forward_rounded,
+                icon: Icon(Icons.arrow_forward_rounded,
                     color: StyleProjetos.azulEscuro),
               ),
             ),
@@ -489,10 +489,10 @@ class _Carregando extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(8),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: StyleProjetos.superficie,
         borderRadius: BorderRadius.circular(10),
-        boxShadow: const [
-          BoxShadow(color: Color(0x220F1030), blurRadius: 8),
+        boxShadow: [
+          BoxShadow(color: StyleProjetos.tinta(0x22), blurRadius: 8),
         ],
       ),
       child: const SizedBox.square(

@@ -230,7 +230,7 @@ class _PaginaGestaoState<T> extends State<PaginaGestao<T>> {
       body: DecoratedBox(
         decoration: desktop
             ? const BoxDecoration()
-            : const BoxDecoration(gradient: StyleProjetos.gradienteFundo),
+            : BoxDecoration(gradient: StyleProjetos.gradienteFundo),
         child: SafeArea(
           child: desktop
               ? EscalaDesign(
@@ -261,7 +261,7 @@ class _PaginaGestaoState<T> extends State<PaginaGestao<T>> {
                 Builder(
                   builder: (ctx) => IconButton(
                     icon:
-                        const Icon(Icons.menu, color: StyleProjetos.azulEscuro),
+                        Icon(Icons.menu, color: StyleProjetos.azulEscuro),
                     onPressed: () => Scaffold.of(ctx).openDrawer(),
                   ),
                 ),
@@ -672,7 +672,7 @@ class _LinhaGestaoState extends State<_LinhaGestao> {
         decoration: BoxDecoration(
           color: _hover ? StyleProjetos.linhaHover : StyleProjetos.fundoCard,
           border:
-              const Border(bottom: BorderSide(color: StyleProjetos.divisoria)),
+              Border(bottom: BorderSide(color: StyleProjetos.divisoria)),
         ),
         child: Row(
           children: [
@@ -696,16 +696,17 @@ class _Acao extends StatelessWidget {
     required this.icone,
     required this.dica,
     required this.aoTocar,
-    this.cor = StyleProjetos.azulEscuro,
+    this.cor,
   });
 
   final IconData icone;
   final String dica;
   final VoidCallback aoTocar;
-  final Color cor;
+  final Color? cor;
 
   @override
   Widget build(BuildContext context) {
+    final cor = this.cor ?? StyleProjetos.azulEscuro;
     return Tooltip(
       message: dica,
       child: InkResponse(
@@ -751,7 +752,7 @@ class NomeComAvatar extends StatelessWidget {
   const NomeComAvatar(this.nome, {super.key});
   final String nome;
 
-  static const _degrades = [
+  static final _degrades = [
     [StyleProjetos.azulEscuro, Color(0xFF4A4E6E)],
     [Color(0xFF1E4D2B), Color(0xFF6BAA70)],
     [Color(0xFFD0507E), Color(0xFFF2B6CB)],
@@ -815,19 +816,19 @@ class EtiquetaGestao extends StatelessWidget {
   final Color? fundo;
   final Color? corTexto;
 
-  static const _paleta = [
-    (Color(0xFFA9B4F0), StyleProjetos.azulEscuro),
-    (Color(0xFF7DC08A), StyleProjetos.azulEscuro),
+  static final _paleta = [
+    (Color(0xFFA9B4F0), StyleProjetos.azulMarca),
+    (Color(0xFF7DC08A), StyleProjetos.azulMarca),
     (Color(0xFFC9456F), Colors.white),
-    (Color(0xFFFFB27A), StyleProjetos.azulEscuro),
-    (Color(0xFF7FC6D6), StyleProjetos.azulEscuro),
-    (Color(0xFFE3C46B), StyleProjetos.azulEscuro),
+    (Color(0xFFFFB27A), StyleProjetos.azulMarca),
+    (Color(0xFF7FC6D6), StyleProjetos.azulMarca),
+    (Color(0xFFE3C46B), StyleProjetos.azulMarca),
   ];
 
   @override
   Widget build(BuildContext context) {
     final (corFundo, corLetra) = fundo != null
-        ? (fundo!, corTexto ?? StyleProjetos.azulEscuro)
+        ? (fundo!, corTexto ?? StyleProjetos.azulMarca)
         : _paleta[texto.toLowerCase().codeUnits.fold<int>(0, (a, b) => a + b) %
             _paleta.length];
     return Container(
@@ -894,7 +895,7 @@ class BotaoFiltroGestao extends StatelessWidget {
       children: [
         Material(
           color: Colors.transparent,
-          shape: const StadiumBorder(
+          shape: StadiumBorder(
               side: BorderSide(color: StyleProjetos.azulEscuro)),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -976,7 +977,7 @@ class _CampoPesquisaGestaoState extends State<CampoPesquisaGestao> {
         ),
         child: Row(
           children: [
-            const Icon(Icons.search, size: 18, color: StyleProjetos.azulEscuro),
+            Icon(Icons.search, size: 18, color: StyleProjetos.azulEscuro),
             const SizedBox(width: 8),
             Expanded(
               child: TextField(
@@ -1150,8 +1151,11 @@ class _PainelFiltroGestaoState extends State<PainelFiltroGestao> {
   TextStyle _fonte(
           {double tamanho = 16,
           FontWeight peso = FontWeight.w400,
-          Color cor = StyleProjetos.texto}) =>
-      GoogleFonts.inter(fontSize: tamanho, fontWeight: peso, color: cor);
+          Color? cor}) =>
+      GoogleFonts.inter(
+          fontSize: tamanho,
+          fontWeight: peso,
+          color: cor ?? StyleProjetos.texto);
 
   @override
   Widget build(BuildContext context) {
@@ -1170,9 +1174,9 @@ class _PainelFiltroGestaoState extends State<PainelFiltroGestao> {
           child: DecoratedBox(
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(28),
-              boxShadow: const [
+              boxShadow: [
                 BoxShadow(
-                    color: Color(0x1F0F1030),
+                    color: StyleProjetos.tinta(0x1F),
                     blurRadius: 30,
                     offset: Offset(0, 12)),
               ],
@@ -1183,7 +1187,7 @@ class _PainelFiltroGestaoState extends State<PainelFiltroGestao> {
                 filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
                 child: Material(
                   // Opaco: o fundo escuro da camada não muda a cor do painel.
-                  color: const Color(0xFFF8F9FC),
+                  color: StyleProjetos.superficie,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -1205,7 +1209,7 @@ class _PainelFiltroGestaoState extends State<PainelFiltroGestao> {
                           ],
                         ),
                       ),
-                      const Divider(height: 1, color: Color(0x1F0F1030)),
+                      Divider(height: 1, color: StyleProjetos.tinta(0x1F)),
                       Expanded(
                         child: SingleChildScrollView(
                           padding: const EdgeInsets.fromLTRB(32, 26, 32, 24),
@@ -1243,7 +1247,7 @@ class _PainelFiltroGestaoState extends State<PainelFiltroGestao> {
                           ),
                         ),
                       ),
-                      const Divider(height: 1, color: Color(0x1F0F1030)),
+                      Divider(height: 1, color: StyleProjetos.tinta(0x1F)),
                       Padding(
                         padding: const EdgeInsets.fromLTRB(24, 16, 32, 18),
                         child: Row(
@@ -1317,7 +1321,7 @@ class _PainelFiltroGestaoState extends State<PainelFiltroGestao> {
               side: BorderSide(
                   color: marcado
                       ? StyleProjetos.laranja
-                      : const Color(0x590F1030)),
+                      : StyleProjetos.tinta(0x59)),
             ),
           ),
           child: Text(rotulo,

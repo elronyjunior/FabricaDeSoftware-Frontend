@@ -1,3 +1,4 @@
+import 'package:fabrica_software_app/screens/Gerenciar_Projetos/Styles/style_projetos.dart';
 import 'package:fabrica_software_app/Widgets/Gestao/pagina_gestao.dart';
 import 'package:fabrica_software_app/Widgets/Layout_principal/layout_principal.dart';
 import 'package:fabrica_software_app/models/recurso.dart';
@@ -61,7 +62,7 @@ class _RecursosState extends State<Recursos> {
             r.disponivel ? 'Disponível' : 'Indisponível',
             fundo: r.disponivel
                 ? const Color(0xFF7DC08A)
-                : const Color(0x140F1030),
+                : StyleProjetos.tinta(0x14),
           ),
           TextoCelula(
             (r.descricao ?? '').trim().isEmpty ? '—' : r.descricao!.trim(),

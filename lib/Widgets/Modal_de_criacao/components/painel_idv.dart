@@ -12,7 +12,7 @@ import 'package:google_fonts/google_fonts.dart';
 // adicionar, editar e ver (Clientes, Recursos, Tecnologias...).
 // =====================================================================
 
-const _borda = Color(0x1F0F1030);
+final _borda = StyleProjetos.tinta(0x1F);
 
 /// Tema da IDV para o conteúdo dos painéis: Inter, azul-escuro e nada com
 /// sombra.
@@ -34,7 +34,7 @@ ThemeData temaIdv(ThemeData base) {
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         shape: forma,
-        side: const BorderSide(color: Color(0x330F1030)),
+        side: BorderSide(color: StyleProjetos.tinta(0x33)),
       ),
     ),
     cardTheme:
@@ -43,7 +43,7 @@ ThemeData temaIdv(ThemeData base) {
       elevation: 0,
       pressElevation: 0,
       shadowColor: Colors.transparent,
-      side: const BorderSide(color: Color(0x240F1030)),
+      side: BorderSide(color: StyleProjetos.tinta(0x24)),
     ),
     floatingActionButtonTheme: const FloatingActionButtonThemeData(
       elevation: 0,
@@ -119,7 +119,7 @@ class PainelIdv extends StatelessWidget {
       width: larguraPainel,
       height: double.infinity,
       child: Material(
-        color: Colors.white,
+        color: StyleProjetos.superficie,
         borderRadius: BorderRadius.circular(StyleProjetos.sidebarAbertaRaio),
         clipBehavior: Clip.antiAlias,
         child: Theme(
@@ -132,7 +132,7 @@ class PainelIdv extends StatelessWidget {
                   ajuda: ajuda,
                   aoFechar: carregando ? null : fechar,
                 ),
-                const Divider(height: 1, color: _borda),
+                Divider(height: 1, color: _borda),
                 if (abas != null)
                   Padding(
                     // Faixa branca embaixo das abas (fora da rolagem), como no
@@ -150,7 +150,7 @@ class PainelIdv extends StatelessWidget {
                     child: child,
                   ),
                 ),
-                const Divider(height: 1, color: _borda),
+                Divider(height: 1, color: _borda),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(28, 16, 28, 18),
                   child: Row(
@@ -240,7 +240,7 @@ class _CabecalhoPainel extends StatelessWidget {
           IconButton(
             tooltip: 'Fechar',
             onPressed: aoFechar,
-            icon: const Icon(Icons.close, color: StyleProjetos.textoSecundario),
+            icon: Icon(Icons.close, color: StyleProjetos.textoSecundario),
           ),
         ],
       ),
@@ -266,7 +266,7 @@ class BotaoSecundarioIdv extends StatelessWidget {
   Widget build(BuildContext context) {
     final estilo = OutlinedButton.styleFrom(
       foregroundColor: StyleProjetos.texto,
-      side: const BorderSide(color: Color(0x330F1030)),
+      side: BorderSide(color: StyleProjetos.tinta(0x33)),
       shape: _pilula,
       minimumSize: const Size(120, 46),
       padding: const EdgeInsets.symmetric(horizontal: 22),
@@ -368,7 +368,7 @@ class ConfirmacaoIdv extends StatelessWidget {
   Widget build(BuildContext context) {
     final cor = perigo ? CoresIdv.vermelho : StyleProjetos.laranja;
     return Dialog(
-      backgroundColor: Colors.white,
+      backgroundColor: StyleProjetos.superficie,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(StyleProjetos.sidebarAbertaRaio)),
@@ -652,7 +652,7 @@ class AbasIdv extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(5),
       decoration: BoxDecoration(
-        color: const Color(0xFFEEF0F6),
+        color: StyleProjetos.linhaHover,
         borderRadius: BorderRadius.circular(14),
       ),
       child: LayoutBuilder(builder: (context, c) {
@@ -715,7 +715,7 @@ class _Aba extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
           alignment: Alignment.center,
           decoration: BoxDecoration(
-            color: selecionada ? StyleProjetos.azulEscuro : Colors.transparent,
+            color: selecionada ? StyleProjetos.azulFundo : Colors.transparent,
             borderRadius: BorderRadius.circular(10),
           ),
           child: Text(

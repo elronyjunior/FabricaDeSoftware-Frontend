@@ -282,11 +282,11 @@ class _PlanejamentoEdicaoState extends State<_PlanejamentoEdicao> {
                     'Preencha quando o projeto for concluído')
                 .copyWith(
               suffixIcon: _terminoCtrl.text.isEmpty
-                  ? const Icon(Icons.calendar_today_outlined,
+                  ? Icon(Icons.calendar_today_outlined,
                       color: CoresIdv.textoSecundario, size: 20)
                   : IconButton(
                       tooltip: 'Limpar término real',
-                      icon: const Icon(Icons.close,
+                      icon: Icon(Icons.close,
                           color: CoresIdv.textoSecundario, size: 20),
                       onPressed: () => _escolherTermino(null),
                     ),

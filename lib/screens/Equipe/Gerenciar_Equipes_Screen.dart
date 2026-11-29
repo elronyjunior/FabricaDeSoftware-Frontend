@@ -83,7 +83,7 @@ class _TelaEquipesState extends State<_TelaEquipes> {
       body: DecoratedBox(
         decoration: desktop
             ? const BoxDecoration()
-            : const BoxDecoration(gradient: StyleProjetos.gradienteFundo),
+            : BoxDecoration(gradient: StyleProjetos.gradienteFundo),
         child: SafeArea(
           child: desktop
               ? EscalaDesign(
@@ -112,7 +112,7 @@ class _TelaEquipesState extends State<_TelaEquipes> {
                 Builder(
                   builder: (ctx) => IconButton(
                     icon:
-                        const Icon(Icons.menu, color: StyleProjetos.azulEscuro),
+                        Icon(Icons.menu, color: StyleProjetos.azulEscuro),
                     onPressed: () => Scaffold.of(ctx).openDrawer(),
                   ),
                 ),
@@ -275,7 +275,7 @@ class _TelaEquipesState extends State<_TelaEquipes> {
                     clipBehavior: Clip.antiAlias,
                     child: ListView.separated(
                       itemCount: projetos.length,
-                      separatorBuilder: (_, __) => const Divider(
+                      separatorBuilder: (_, __) => Divider(
                           height: 1, color: StyleProjetos.divisoria),
                       itemBuilder: (context, i) => _ProjetoEquipe(
                         key: ValueKey(projetos[i].id),
@@ -444,14 +444,14 @@ class _ProjetoEquipeState extends State<_ProjetoEquipe> {
                                   ? '1 pessoa'
                                   : '${membros.length} pessoas',
                           fundo: membros.isEmpty
-                              ? const Color(0x140F1030)
+                              ? StyleProjetos.tinta(0x14)
                               : const Color(0xFFA9B4F0),
                         ),
                         const SizedBox(width: 6),
                         AnimatedRotation(
                           turns: _aberto ? 0.5 : 0,
                           duration: const Duration(milliseconds: 200),
-                          child: const Icon(Icons.keyboard_arrow_down_rounded,
+                          child: Icon(Icons.keyboard_arrow_down_rounded,
                               color: StyleProjetos.azulEscuro),
                         ),
                       ],
@@ -520,7 +520,7 @@ class _ChipMembro extends StatelessWidget {
           InkResponse(
             onTap: aoRemover,
             radius: 14,
-            child: const Padding(
+            child: Padding(
               padding: EdgeInsets.all(4),
               child: Icon(Icons.close_rounded,
                   size: 15, color: CoresIdv.textoSecundario),
@@ -618,7 +618,7 @@ class _Pessoa extends StatelessWidget {
         boxShadow: arrastando
             ? [
                 BoxShadow(
-                  color: const Color(0xFF1C1F3A).withOpacity(0.18),
+                  color: StyleProjetos.azulMarca.withOpacity(0.18),
                   blurRadius: 18,
                   offset: const Offset(0, 6),
                 ),
@@ -650,8 +650,8 @@ class _Pessoa extends StatelessWidget {
               ],
             ),
           ),
-          const Icon(Icons.drag_indicator_rounded,
-              size: 18, color: Color(0x660F1030)),
+          Icon(Icons.drag_indicator_rounded,
+              size: 18, color: StyleProjetos.tinta(0x66)),
         ],
       ),
     );
@@ -697,8 +697,8 @@ class _Avatar extends StatelessWidget {
       width: tamanho,
       height: tamanho,
       alignment: Alignment.center,
-      decoration: const BoxDecoration(
-          color: StyleProjetos.azulEscuro, shape: BoxShape.circle),
+      decoration: BoxDecoration(
+          color: StyleProjetos.azulFundo, shape: BoxShape.circle),
       child: Text(_iniciais,
           style: GoogleFonts.inter(
               fontSize: tamanho * 0.36,

@@ -12,7 +12,7 @@ int nivelClampSecao(int nivel) => nivel < 1 ? 1 : (nivel > 3 ? 3 : nivel);
 /// Texto da folha (Inter, como o resto do app).
 TextStyle estiloTextoDocumento({double tamanho = 14.5, Color? cor}) =>
     GoogleFonts.inter(
-        fontSize: tamanho, height: 1.6, color: cor ?? const Color(0xFF2A2B3D));
+        fontSize: tamanho, height: 1.6, color: cor ?? StyleProjetos.textoDocumento);
 
 TextStyle estiloTituloSecao(int nivel) {
   switch (nivelClampSecao(nivel)) {
@@ -33,14 +33,14 @@ TextStyle estiloTituloSecao(int nivel) {
           fontSize: 15.5,
           fontWeight: FontWeight.w600,
           height: 1.45,
-          color: const Color(0xFF34365A));
+          color: StyleProjetos.tituloH3);
   }
 }
 
 /// Campo sem borda: na folha, editar é só clicar no texto (como no Docs).
 InputDecoration decoracaoDocumento(String dica) => InputDecoration.collapsed(
       hintText: dica,
-      hintStyle: GoogleFonts.inter(color: const Color(0xFFB3B5C4)),
+      hintStyle: GoogleFonts.inter(color: StyleProjetos.dica),
     );
 
 // Uma seção e as subseções dela. Editando, título, texto e itens são

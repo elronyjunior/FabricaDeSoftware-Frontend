@@ -1,3 +1,4 @@
+import 'package:fabrica_software_app/config/tema_app.dart';
 import 'package:flutter/material.dart';
 import 'package:fabrica_software_app/models/revisao_documento.dart';
 import 'package:fabrica_software_app/screens/Documento/components/Secao_Widget.dart'
@@ -6,8 +7,10 @@ import 'package:fabrica_software_app/screens/Gerenciar_Projetos/Styles/style_pro
 
 const corFundoAlteracao =
     Color(0xFFFFF3E0); // laranja bem leve — novo/modificado
-const corFundoRemovido = Color(0xFFFDECEA); // vermelho bem leve — removido
-const corTextoRemovido = Color(0xFFB3261E);
+Color get corFundoRemovido =>
+    TemaApp.escuro.value ? const Color(0x40D62A1E) : const Color(0xFFFDECEA);
+Color get corTextoRemovido =>
+    TemaApp.escuro.value ? const Color(0xFFFF8A80) : const Color(0xFFB3261E);
 
 // Renderização somente-leitura da árvore de revisão ("Ver Alterações"):
 // seções novas/modificadas ganham fundo laranja leve, seções removidas

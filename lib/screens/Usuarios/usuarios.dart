@@ -34,7 +34,7 @@ class _UsuariosState extends State<Usuarios> {
       };
 
   static Widget _etiquetaConta(String tipo) => switch (tipo) {
-        'Administrador' => const EtiquetaGestao('Administrador',
+        'Administrador' => EtiquetaGestao('Administrador',
             fundo: StyleProjetos.azulEscuro, corTexto: Colors.white),
         'Master' => const EtiquetaGestao('Master', fundo: Color(0xFFA9B4F0)),
         _ => EtiquetaGestao(tipo, fundo: const Color(0xFF7DC08A)),

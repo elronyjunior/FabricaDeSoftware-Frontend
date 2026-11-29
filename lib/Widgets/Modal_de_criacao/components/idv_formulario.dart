@@ -1,4 +1,5 @@
 import 'package:fabrica_software_app/Widgets/Modal_de_criacao/components/Steps/Configuracao_Inicial_Projeto_step/components.dart';
+import 'package:fabrica_software_app/config/tema_app.dart';
 import 'package:fabrica_software_app/screens/Gerenciar_Projetos/Styles/style_projetos.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
@@ -14,15 +15,26 @@ import 'package:google_fonts/google_fonts.dart';
 class CoresIdv {
   CoresIdv._();
 
-  static const azul = StyleProjetos.azulEscuro;
+  static Color get azul => StyleProjetos.azulEscuro;
+  static Color get azulFundo => StyleProjetos.azulFundo;
   static const laranja = StyleProjetos.laranja;
-  static const texto = StyleProjetos.texto;
-  static const textoSecundario = StyleProjetos.textoSecundario;
-  static const campo = ComponentsConfiguracaoInicalProjeto.fundoCampo;
-  static const borda = ComponentsConfiguracaoInicalProjeto.bordaCampo;
+  static Color get texto => StyleProjetos.texto;
+  static Color get textoSecundario => StyleProjetos.textoSecundario;
+  static Color get campo => ComponentsConfiguracaoInicalProjeto.fundoCampo;
+  static Color get borda => ComponentsConfiguracaoInicalProjeto.bordaCampo;
+
+  /// Painéis, pop-ups e folhas (branco no claro).
+  static Color get superficie => Paleta.atual.superficie;
+  static Color get dica => Paleta.atual.dica;
+  static Color get textoDocumento => Paleta.atual.textoDocumento;
+  static Color get tituloH3 => Paleta.atual.tituloH3;
+
+  /// Azul-escuro translúcido (bordas, divisórias, véus): no escuro vira
+  /// branco translúcido. [alfa] de 0 a 255.
+  static Color tinta(int alfa) => Paleta.atual.baseTinta.withAlpha(alfa);
 
   /// Fundo de item selecionado / faixa do período no calendário.
-  static const azulSuave = Color(0x140F1030);
+  static Color get azulSuave => tinta(0x14);
   static const laranjaSuave = Color(0x1AFF5F00);
   static const verde = Color(0xFF2E8B57);
   static const vermelho = Color(0xFFD64545);
@@ -31,11 +43,14 @@ class CoresIdv {
 TextStyle fonteIdv({
   double tamanho = 14,
   FontWeight peso = FontWeight.w400,
-  Color cor = CoresIdv.texto,
+  Color? cor,
   double? altura,
 }) =>
     GoogleFonts.inter(
-        fontSize: tamanho, fontWeight: peso, color: cor, height: altura);
+        fontSize: tamanho,
+        fontWeight: peso,
+        color: cor ?? CoresIdv.texto,
+        height: altura);
 
 /// Ícone "?" que mostra uma explicação ao passar o mouse.
 class AjudaIdv extends StatelessWidget {
@@ -53,7 +68,7 @@ class AjudaIdv extends StatelessWidget {
       constraints: const BoxConstraints(maxWidth: 360),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       decoration: BoxDecoration(
-        color: CoresIdv.azul,
+        color: StyleProjetos.azulFundo,
         borderRadius: BorderRadius.circular(10),
       ),
       textStyle: fonteIdv(tamanho: 13, cor: Colors.white, altura: 1.4),
@@ -100,7 +115,7 @@ class SelecaoIdv<T> extends StatelessWidget {
           hint: Text(hint,
               style: fonteIdv(cor: CoresIdv.textoSecundario),
               overflow: TextOverflow.ellipsis),
-          icon: const Icon(Icons.keyboard_arrow_down_rounded,
+          icon: Icon(Icons.keyboard_arrow_down_rounded,
               color: CoresIdv.textoSecundario),
           style: fonteIdv(),
           dropdownColor: Colors.white,
@@ -153,7 +168,7 @@ class BuscaIdv extends StatelessWidget {
           hintStyle: fonteIdv(cor: CoresIdv.textoSecundario),
           border: InputBorder.none,
           isDense: true,
-          prefixIcon: const Icon(Icons.search_rounded,
+          prefixIcon: Icon(Icons.search_rounded,
               size: 20, color: CoresIdv.textoSecundario),
           contentPadding: const EdgeInsets.symmetric(vertical: 12),
         ),
@@ -263,7 +278,7 @@ class _Marcador extends StatelessWidget {
         color: marcado ? CoresIdv.azul : Colors.white,
         borderRadius: BorderRadius.circular(6),
         border: Border.all(
-            color: marcado ? CoresIdv.azul : const Color(0x590F1030),
+            color: marcado ? CoresIdv.azul : StyleProjetos.tinta(0x59),
             width: 1.5),
       ),
       child: marcado
@@ -282,7 +297,7 @@ class _AvatarIdv extends StatelessWidget {
   Widget build(BuildContext context) {
     return CircleAvatar(
       radius: raio,
-      backgroundColor: CoresIdv.azul,
+      backgroundColor: StyleProjetos.azulFundo,
       child: Text(
         nome.isEmpty ? '?' : nome[0].toUpperCase(),
         style: fonteIdv(
@@ -471,7 +486,7 @@ class _BuscaSelecaoIdvState extends State<BuscaSelecaoIdv> {
           hintStyle: fonteIdv(cor: CoresIdv.textoSecundario),
           border: InputBorder.none,
           isDense: true,
-          prefixIcon: const Icon(Icons.search_rounded,
+          prefixIcon: Icon(Icons.search_rounded,
               size: 20, color: CoresIdv.textoSecundario),
           suffixIcon: _aberto
               ? IconButton(
@@ -480,7 +495,7 @@ class _BuscaSelecaoIdvState extends State<BuscaSelecaoIdv> {
                     _busca.clear();
                     _fechar();
                   },
-                  icon: const Icon(Icons.close_rounded,
+                  icon: Icon(Icons.close_rounded,
                       size: 18, color: CoresIdv.textoSecundario),
                 )
               : null,
@@ -542,7 +557,7 @@ class _BuscaSelecaoIdvState extends State<BuscaSelecaoIdv> {
     return Container(
       constraints: const BoxConstraints(maxHeight: 300),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: StyleProjetos.superficie,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(color: CoresIdv.borda),
       ),
@@ -573,7 +588,7 @@ class _BuscaSelecaoIdvState extends State<BuscaSelecaoIdv> {
   Widget _aviso(String texto) => Container(
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: StyleProjetos.superficie,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(color: CoresIdv.borda),
         ),
@@ -608,7 +623,7 @@ class _BuscaSelecaoIdvState extends State<BuscaSelecaoIdv> {
             _foco.requestFocus();
           }
         },
-        hoverColor: const Color(0x0A0F1030),
+        hoverColor: StyleProjetos.tinta(0x0A),
         splashColor: Colors.transparent,
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
@@ -675,7 +690,7 @@ class _BuscaSelecaoIdvState extends State<BuscaSelecaoIdv> {
           InkWell(
             onTap: () => widget.aoAlternar(item),
             borderRadius: BorderRadius.circular(8),
-            child: const Padding(
+            child: Padding(
               padding: EdgeInsets.all(3),
               child: Icon(Icons.close_rounded,
                   size: 15, color: CoresIdv.textoSecundario),
@@ -898,13 +913,13 @@ class _CartaoAviso extends StatelessWidget {
           margin: const EdgeInsets.only(bottom: 10),
           padding: const EdgeInsets.fromLTRB(14, 12, 6, 12),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: StyleProjetos.superficie,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(color: CoresIdv.borda),
             // Única sombra do painel: o aviso flutua sobre o conteúdo.
-            boxShadow: const [
+            boxShadow: [
               BoxShadow(
-                  color: Color(0x1F0F1030),
+                  color: StyleProjetos.tinta(0x1F),
                   blurRadius: 18,
                   offset: Offset(0, 6)),
             ],
@@ -927,7 +942,7 @@ class _CartaoAviso extends StatelessWidget {
               InkWell(
                 onTap: aoFechar,
                 borderRadius: BorderRadius.circular(8),
-                child: const Padding(
+                child: Padding(
                   padding: EdgeInsets.all(4),
                   child: Icon(Icons.close_rounded,
                       size: 18, color: CoresIdv.textoSecundario),
@@ -1066,7 +1081,7 @@ class _PeriodoIdvState extends State<PeriodoIdv> {
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: StyleProjetos.superficie,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(color: CoresIdv.borda),
       ),
@@ -1403,7 +1418,7 @@ class AbaAssistenteIdv extends StatelessWidget {
     return Tooltip(
       message: 'Abrir o assistente de IA',
       child: Material(
-        color: CoresIdv.azul,
+        color: StyleProjetos.azulFundo,
         borderRadius: forma,
         child: InkWell(
           onTap: aoAbrir,
@@ -1473,7 +1488,7 @@ class _CalendarioDiaIdvState extends State<CalendarioDiaIdv> {
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 8, 14, 10),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: StyleProjetos.superficie,
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: CoresIdv.borda),
       ),
@@ -1486,7 +1501,7 @@ class _CalendarioDiaIdvState extends State<CalendarioDiaIdv> {
                 visualDensity: VisualDensity.compact,
                 onPressed: () =>
                     setState(() => _mes = DateTime(_mes.year, _mes.month - 1)),
-                icon: const Icon(Icons.chevron_left_rounded,
+                icon: Icon(Icons.chevron_left_rounded,
                     color: CoresIdv.texto),
               ),
               Expanded(
@@ -1498,7 +1513,7 @@ class _CalendarioDiaIdvState extends State<CalendarioDiaIdv> {
                 visualDensity: VisualDensity.compact,
                 onPressed: () =>
                     setState(() => _mes = DateTime(_mes.year, _mes.month + 1)),
-                icon: const Icon(Icons.chevron_right_rounded,
+                icon: Icon(Icons.chevron_right_rounded,
                     color: CoresIdv.texto),
               ),
             ],

@@ -104,7 +104,7 @@ class _ProjectCardState extends State<ProjectCard> {
         duration: Duration(milliseconds: _pressionado ? 90 : 220),
         curve: Curves.easeOutCubic,
         child: Container(
-          decoration: StyleProjetos.superficie(),
+          decoration: StyleProjetos.superficieCard(),
           child: Material(
             color: Colors.transparent,
             borderRadius: BorderRadius.circular(StyleProjetos.cardRaio),
@@ -267,8 +267,8 @@ class _IconeTipo extends StatelessWidget {
     return Container(
       width: 44,
       height: 44,
-      decoration: const BoxDecoration(
-        color: StyleProjetos.azulEscuro,
+      decoration: BoxDecoration(
+        color: StyleProjetos.azulFundo,
         shape: BoxShape.circle,
       ),
       child: Icon(icone, color: Colors.white, size: 24),
@@ -353,7 +353,8 @@ class _Avatar extends StatelessWidget {
   final String? nome;
   final int indice;
 
-  static const _cores = [StyleProjetos.azulEscuro, Color(0xFF4A4E6E)];
+  static List<Color> get _cores =>
+      [StyleProjetos.azulFundo, const Color(0xFF4A4E6E)];
 
   String get _iniciais {
     final partes =
@@ -367,9 +368,9 @@ class _Avatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (nome == null) {
-      return const CircleAvatar(
+      return CircleAvatar(
         radius: 12,
-        backgroundColor: Color(0xFFD9DBE5),
+        backgroundColor: StyleProjetos.tinta(0x26),
         child:
             Icon(Icons.person, size: 15, color: StyleProjetos.textoSecundario),
       );
@@ -382,7 +383,7 @@ class _Avatar extends StatelessWidget {
         color: _cores[indice % _cores.length],
         shape: BoxShape.circle,
         // Anel claro separa os avatares sobrepostos.
-        border: Border.all(color: const Color(0xFFEEF0F6), width: 2),
+        border: Border.all(color: StyleProjetos.linhaHover, width: 2),
       ),
       child: Text(
         _iniciais,

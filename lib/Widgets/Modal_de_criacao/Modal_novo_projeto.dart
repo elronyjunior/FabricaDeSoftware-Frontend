@@ -70,7 +70,7 @@ class ModalNovoProjeto extends StatefulWidget {
 }
 
 class _ModalNovoProjetoState extends State<ModalNovoProjeto> {
-  static const _borda = Color(0x1F0F1030);
+  static final _borda = StyleProjetos.tinta(0x1F);
 
   int _aba = 0;
 
@@ -191,7 +191,7 @@ class _ModalNovoProjetoState extends State<ModalNovoProjeto> {
     final painel = SizedBox(
       width: largura,
       child: Material(
-        color: Colors.white,
+        color: StyleProjetos.superficie,
         elevation: 0,
         borderRadius: BorderRadius.circular(StyleProjetos.sidebarAbertaRaio),
         clipBehavior: Clip.antiAlias,
@@ -204,7 +204,7 @@ class _ModalNovoProjetoState extends State<ModalNovoProjeto> {
               body: Column(
                 children: [
                   _cabecalho(),
-                  const Divider(height: 1, color: _borda),
+                  Divider(height: 1, color: _borda),
                   // Com uma aba só (edição), a barra de abas não aparece.
                   if (_etapas.length > 1)
                     Padding(
@@ -219,7 +219,7 @@ class _ModalNovoProjetoState extends State<ModalNovoProjeto> {
                       child: _corpo(),
                     ),
                   ),
-                  const Divider(height: 1, color: _borda),
+                  Divider(height: 1, color: _borda),
                   _rodape(),
                 ],
               ),
@@ -310,9 +310,9 @@ class _ModalNovoProjetoState extends State<ModalNovoProjeto> {
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(28),
-                    boxShadow: const [
+                    boxShadow: [
                       BoxShadow(
-                          color: Color(0x330F1030),
+                          color: StyleProjetos.tinta(0x33),
                           blurRadius: 24,
                           offset: Offset(0, 8)),
                     ],
@@ -368,7 +368,7 @@ class _ModalNovoProjetoState extends State<ModalNovoProjeto> {
           IconButton(
             tooltip: 'Fechar',
             onPressed: _criando ? null : _cancelar,
-            icon: const Icon(Icons.close, color: StyleProjetos.textoSecundario),
+            icon: Icon(Icons.close, color: StyleProjetos.textoSecundario),
           ),
         ],
       ),
@@ -419,7 +419,7 @@ class _ModalNovoProjetoState extends State<ModalNovoProjeto> {
             onPressed: _criando ? null : _cancelar,
             style: OutlinedButton.styleFrom(
               foregroundColor: StyleProjetos.texto,
-              side: const BorderSide(color: Color(0x330F1030)),
+              side: BorderSide(color: StyleProjetos.tinta(0x33)),
               shape: pilula,
               minimumSize: const Size(120, 46),
               padding: const EdgeInsets.symmetric(horizontal: 22),
@@ -472,7 +472,7 @@ class ChatIAPanelFilho extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.white,
+      color: StyleProjetos.superficie,
       borderRadius: BorderRadius.circular(StyleProjetos.sidebarAbertaRaio),
       clipBehavior: Clip.antiAlias,
       child: conteudo,

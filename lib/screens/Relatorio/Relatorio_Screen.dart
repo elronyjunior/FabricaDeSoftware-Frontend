@@ -88,7 +88,7 @@ class _TelaRelatoriosState extends State<_TelaRelatorios> {
       body: DecoratedBox(
         decoration: desktop
             ? const BoxDecoration()
-            : const BoxDecoration(gradient: StyleProjetos.gradienteFundo),
+            : BoxDecoration(gradient: StyleProjetos.gradienteFundo),
         child: SafeArea(
           child: desktop
               ? EscalaDesign(
@@ -118,7 +118,7 @@ class _TelaRelatoriosState extends State<_TelaRelatorios> {
               if (!desktop)
                 Builder(
                   builder: (ctx) => IconButton(
-                    icon: const Icon(Icons.menu, color: StyleProjetos.azulEscuro),
+                    icon: Icon(Icons.menu, color: StyleProjetos.azulEscuro),
                     onPressed: () => Scaffold.of(ctx).openDrawer(),
                   ),
                 ),
@@ -161,7 +161,7 @@ class _TelaRelatoriosState extends State<_TelaRelatorios> {
               child: InkResponse(
                 onTap: dados.carregando ? null : dados.carregar,
                 radius: 18,
-                child: const Padding(
+                child: Padding(
                   padding: EdgeInsets.all(4),
                   child: Icon(Icons.refresh, color: StyleProjetos.azulEscuro),
                 ),
@@ -489,7 +489,7 @@ class _AbaTestes extends StatelessWidget {
   const _AbaTestes({required this.dados});
   final DadosRelatorioProvider dados;
 
-  static const _cores = {
+  static final _cores = {
     'concluido': StyleProjetos.azulEscuro,
     'em_progresso': azulClaro,
     'pendente': Color(0xFFC9CCDA),
@@ -730,9 +730,9 @@ class _SeletorPeriodo extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.7),
+        color: StyleProjetos.superficie.withOpacity(0.7),
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: const Color(0x260F1030)),
+        border: Border.all(color: StyleProjetos.tinta(0x26)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -747,7 +747,7 @@ class _SeletorPeriodo extends StatelessWidget {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                   decoration: BoxDecoration(
-                    color: p == atual ? StyleProjetos.azulEscuro : null,
+                    color: p == atual ? StyleProjetos.azulFundo : null,
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: Text(
@@ -781,7 +781,7 @@ class _BotaoFiltro extends StatelessWidget {
       children: [
         Material(
           color: Colors.transparent,
-          shape: const StadiumBorder(
+          shape: StadiumBorder(
               side: BorderSide(color: StyleProjetos.azulEscuro)),
           clipBehavior: Clip.antiAlias,
           child: InkWell(

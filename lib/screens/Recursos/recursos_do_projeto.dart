@@ -207,7 +207,7 @@ class _Vazio extends StatelessWidget {
       ),
       child: Column(
         children: [
-          const Icon(Icons.inventory_2_outlined,
+          Icon(Icons.inventory_2_outlined,
               size: 30, color: CoresIdv.textoSecundario),
           const SizedBox(height: 10),
           Text('Este projeto ainda não usa nenhum recurso',
@@ -260,8 +260,8 @@ class _LinhaVinculo extends StatelessWidget {
           Container(
             width: 40,
             height: 40,
-            decoration: const BoxDecoration(
-                color: StyleProjetos.azulEscuro, shape: BoxShape.circle),
+            decoration: BoxDecoration(
+                color: StyleProjetos.azulFundo, shape: BoxShape.circle),
             child: const Icon(Icons.inventory_2_rounded,
                 size: 19, color: Colors.white),
           ),
@@ -304,7 +304,7 @@ class _LinhaVinculo extends StatelessWidget {
           IconButton(
             tooltip: 'Editar custo e período',
             onPressed: aoEditar,
-            icon: const Icon(FontAwesomeIcons.penToSquare,
+            icon: Icon(FontAwesomeIcons.penToSquare,
                 size: 15, color: StyleProjetos.azulEscuro),
           ),
           IconButton(

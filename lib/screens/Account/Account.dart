@@ -1,3 +1,4 @@
+import 'package:fabrica_software_app/config/tema_app.dart';
 import 'package:fabrica_software_app/Widgets/Barra_lateral/Barra_Lateral.dart';
 import 'package:fabrica_software_app/Widgets/Gestao/pagina_gestao.dart';
 import 'package:fabrica_software_app/Widgets/Layout_principal/layout_principal.dart';
@@ -113,7 +114,7 @@ class _AccountState extends State<Account> {
       body: DecoratedBox(
         decoration: desktop
             ? const BoxDecoration()
-            : const BoxDecoration(gradient: StyleProjetos.gradienteFundo),
+            : BoxDecoration(gradient: StyleProjetos.gradienteFundo),
         child: SafeArea(
           child: desktop
               ? EscalaDesign(
@@ -145,7 +146,7 @@ class _AccountState extends State<Account> {
                 Builder(
                   builder: (ctx) => IconButton(
                     tooltip: 'Abrir menu',
-                    icon: const Icon(Icons.menu,
+                    icon: Icon(Icons.menu,
                         color: StyleProjetos.azulEscuro),
                     onPressed: () => Scaffold.of(ctx).openDrawer(),
                   ),
@@ -272,7 +273,9 @@ class _Conteudo extends StatelessWidget {
     final perigo = Container(
       padding: const EdgeInsets.fromLTRB(28, 22, 22, 22),
       decoration: BoxDecoration(
-        color: const Color(0xFFFDECEA),
+        color: TemaApp.escuro.value
+            ? const Color(0x33D62A1E)
+            : const Color(0xFFFDECEA),
         borderRadius: BorderRadius.circular(18),
         border: Border.all(color: const Color(0x59D64545)),
       ),
@@ -480,7 +483,7 @@ class _CartaoPerfilState extends State<_CartaoPerfil> {
             alignment: Alignment.center,
             clipBehavior: Clip.antiAlias,
             decoration: BoxDecoration(
-              color: StyleProjetos.azulEscuro,
+              color: StyleProjetos.azulFundo,
               shape: BoxShape.circle,
               image: imagem == null
                   ? null
@@ -488,7 +491,7 @@ class _CartaoPerfilState extends State<_CartaoPerfil> {
             ),
             child: _enviando
                 ? Container(
-                    color: const Color(0x8C0F1030),
+                    color: StyleProjetos.tinta(0x8C),
                     alignment: Alignment.center,
                     child: const SizedBox(
                       width: 26,
@@ -596,7 +599,7 @@ class _LinhaDado extends StatelessWidget {
       decoration: BoxDecoration(
         border: ultima
             ? null
-            : const Border(
+            : Border(
                 bottom: BorderSide(color: StyleProjetos.divisoria)),
       ),
       child: Builder(builder: (context) {

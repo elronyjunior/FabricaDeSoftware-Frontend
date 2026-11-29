@@ -1,3 +1,4 @@
+import 'package:fabrica_software_app/config/tema_app.dart';
 import 'dart:async';
 import 'dart:ui';
 
@@ -160,10 +161,16 @@ class _SidebarFlutuanteState extends State<SidebarFlutuante>
     final gradiente = LinearGradient(
       begin: Alignment.topLeft,
       end: Alignment.bottomRight,
-      colors: [
-        Colors.white.withOpacity(lerpDouble(0.60, 0.55, t)!),
-        Colors.white.withOpacity(lerpDouble(0.35, 0.30, t)!),
-      ],
+      // Modo escuro: vidro escuro com borda clara fina (como os cards).
+      colors: TemaApp.escuro.value
+          ? [
+              const Color(0xFF0B0C24).withOpacity(lerpDouble(0.92, 0.94, t)!),
+              const Color(0xFF07081A).withOpacity(lerpDouble(0.88, 0.92, t)!),
+            ]
+          : [
+              Colors.white.withOpacity(lerpDouble(0.60, 0.55, t)!),
+              Colors.white.withOpacity(lerpDouble(0.35, 0.30, t)!),
+            ],
     );
 
     return Container(
@@ -172,7 +179,7 @@ class _SidebarFlutuanteState extends State<SidebarFlutuante>
         borderRadius: raio,
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF1C1F3A).withOpacity(0.08 + 0.06 * t),
+            color: StyleProjetos.azulMarca.withOpacity(0.08 + 0.06 * t),
             blurRadius: 14 + 16 * t,
             offset: const Offset(0, 6),
           ),
@@ -186,6 +193,9 @@ class _SidebarFlutuanteState extends State<SidebarFlutuante>
             decoration: BoxDecoration(
               gradient: gradiente,
               borderRadius: raio,
+              border: TemaApp.escuro.value
+                  ? Border.all(color: Colors.white.withOpacity(0.22))
+                  : null,
             ),
             // Material transparente: necessário para o efeito de toque
             // aparecer por cima do vidro.
@@ -413,7 +423,7 @@ class _RodapeUsuario extends StatelessWidget {
       context,
       'Perfil',
       Material(
-        color: StyleProjetos.azulEscuro,
+        color: StyleProjetos.azulFundo,
         shape: const CircleBorder(),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
@@ -479,8 +489,12 @@ class _RodapeUsuario extends StatelessWidget {
                         ),
                       ),
                       _BotaoRodape(
-                        icone: Icons.dark_mode_outlined,
-                        dica: 'Tema de preferência',
+                        icone: TemaApp.escuro.value
+                            ? Icons.light_mode_outlined
+                            : Icons.dark_mode_outlined,
+                        dica: TemaApp.escuro.value
+                            ? 'Usar modo claro'
+                            : 'Usar modo escuro',
                         onTap: onTema,
                       ),
                       _BotaoRodape(

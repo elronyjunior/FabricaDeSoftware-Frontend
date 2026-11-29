@@ -355,7 +355,7 @@ class _ProjetosDoRecursoState extends State<_ProjetosDoRecurso> {
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.account_tree_rounded,
+                    Icon(Icons.account_tree_rounded,
                         size: 18, color: StyleProjetos.azulEscuro),
                     const SizedBox(width: 10),
                     Expanded(

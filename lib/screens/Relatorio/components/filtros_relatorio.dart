@@ -192,7 +192,7 @@ class _Chip extends StatelessWidget {
           duration: const Duration(milliseconds: 150),
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
           decoration: BoxDecoration(
-            color: selecionado ? StyleProjetos.azulEscuro : CoresIdv.campo,
+            color: selecionado ? StyleProjetos.azulFundo : CoresIdv.campo,
             borderRadius: BorderRadius.circular(999),
             border: Border.all(
                 color: selecionado ? StyleProjetos.azulEscuro : CoresIdv.borda),

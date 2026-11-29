@@ -1,3 +1,4 @@
+import 'package:fabrica_software_app/config/tema_app.dart';
 import 'package:fabrica_software_app/Widgets/Barra_lateral/Barra_Lateral.dart';
 import 'package:fabrica_software_app/Widgets/Layout_principal/layout_principal.dart';
 import 'package:fabrica_software_app/Widgets/Modal_de_criacao/components/idv_formulario.dart';
@@ -353,7 +354,7 @@ class _VisualizarProjetoScreenState extends State<VisualizarProjetoScreen> {
       body: DecoratedBox(
         decoration: desktop
             ? const BoxDecoration()
-            : const BoxDecoration(gradient: StyleProjetos.gradienteFundo),
+            : BoxDecoration(gradient: StyleProjetos.gradienteFundo),
         child: SafeArea(
           child: desktop
               ? EscalaDesign(
@@ -918,7 +919,7 @@ class _Cabecalho extends StatelessWidget {
           child: IconButton(
             tooltip: 'Voltar',
             onPressed: () => Navigator.maybePop(context),
-            icon: const Icon(FontAwesomeIcons.arrowLeft,
+            icon: Icon(FontAwesomeIcons.arrowLeft,
                 color: StyleProjetos.azulEscuro),
           ),
         ),
@@ -978,7 +979,7 @@ class _Cabecalho extends StatelessWidget {
                 IconButton(
                   tooltip: 'Editar projeto',
                   onPressed: aoEditar,
-                  icon: const FaIcon(FontAwesomeIcons.penToSquare,
+                  icon: FaIcon(FontAwesomeIcons.penToSquare,
                       size: 18, color: StyleProjetos.azulEscuro),
                 ),
               const SizedBox(width: 4),
@@ -1084,7 +1085,7 @@ class _LinhaTexto extends StatelessWidget {
       decoration: BoxDecoration(
         border: ultima
             ? null
-            : const Border(bottom: BorderSide(color: StyleProjetos.divisoria)),
+            : Border(bottom: BorderSide(color: StyleProjetos.divisoria)),
       ),
       child: Row(
         children: [
@@ -1124,7 +1125,7 @@ class _Pessoa extends StatelessWidget {
       decoration: BoxDecoration(
         border: ultima
             ? null
-            : const Border(bottom: BorderSide(color: StyleProjetos.divisoria)),
+            : Border(bottom: BorderSide(color: StyleProjetos.divisoria)),
       ),
       child: Row(
         children: [
@@ -1132,8 +1133,8 @@ class _Pessoa extends StatelessWidget {
             width: 32,
             height: 32,
             alignment: Alignment.center,
-            decoration: const BoxDecoration(
-                color: StyleProjetos.azulEscuro, shape: BoxShape.circle),
+            decoration: BoxDecoration(
+                color: StyleProjetos.azulFundo, shape: BoxShape.circle),
             child: Text(_iniciais,
                 style: fonteIdv(
                     tamanho: 12, peso: FontWeight.w700, cor: Colors.white)),
@@ -1192,7 +1193,9 @@ class _AvisoFalha extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: const Color(0xFFFDECEA),
+        color: TemaApp.escuro.value
+            ? const Color(0x33D62A1E)
+            : const Color(0xFFFDECEA),
         borderRadius: BorderRadius.circular(12),
       ),
       child: Row(

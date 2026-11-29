@@ -172,7 +172,7 @@ class _Moldura extends StatelessWidget {
       body: DecoratedBox(
         decoration: desktop
             ? const BoxDecoration()
-            : const BoxDecoration(gradient: StyleProjetos.gradienteFundo),
+            : BoxDecoration(gradient: StyleProjetos.gradienteFundo),
         child: SafeArea(
           child: Padding(
             padding: desktop
@@ -217,7 +217,7 @@ class _CabecalhoDocumento extends StatelessWidget {
         IconButton(
           tooltip: 'Voltar',
           onPressed: () => Navigator.maybePop(context),
-          icon: const Icon(FontAwesomeIcons.arrowLeft,
+          icon: Icon(FontAwesomeIcons.arrowLeft,
               color: StyleProjetos.azulEscuro),
         ),
         const SizedBox(width: 6),
@@ -817,7 +817,7 @@ class _Folha extends StatelessWidget {
       constraints: BoxConstraints(minHeight: larguraPagina * 1.414),
       padding: const EdgeInsets.fromLTRB(72, 64, 72, 72),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: StyleProjetos.superficie,
         borderRadius: BorderRadius.circular(10),
         boxShadow: [
           BoxShadow(
@@ -936,7 +936,7 @@ class _Menu extends StatelessWidget {
                   child: FaIcon(itens[i].icone,
                       size: 14,
                       color: itens[i].aoTocar == null
-                          ? const Color(0x660F1030)
+                          ? StyleProjetos.tinta(0x66)
                           : StyleProjetos.azulEscuro),
                 ),
                 const SizedBox(width: 10),
@@ -944,7 +944,7 @@ class _Menu extends StatelessWidget {
                     style: fonteIdv(
                         tamanho: 13.5,
                         cor: itens[i].aoTocar == null
-                            ? const Color(0x660F1030)
+                            ? StyleProjetos.tinta(0x66)
                             : StyleProjetos.texto)),
               ]),
             ),
@@ -970,11 +970,13 @@ class _StatusDocumento extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = provider;
     Widget linha(Widget icone, String texto,
-            {Color cor = StyleProjetos.textoSecundario}) =>
+            {Color? cor}) =>
         Row(mainAxisSize: MainAxisSize.min, children: [
           icone,
           const SizedBox(width: 6),
-          Text(texto, style: fonteIdv(tamanho: 12.5, cor: cor)),
+          Text(texto,
+              style: fonteIdv(
+                  tamanho: 12.5, cor: cor ?? StyleProjetos.textoSecundario)),
         ]);
     const carregando = SizedBox(
       width: 11,
@@ -1011,18 +1013,18 @@ class _StatusDocumento extends StatelessWidget {
     if (p.isSaving || p.isDirty) return linha(carregando, 'Salvando…');
     if (p.salvoEm != null) {
       return linha(
-          const FaIcon(FontAwesomeIcons.cloud,
+          FaIcon(FontAwesomeIcons.cloud,
               size: 11, color: StyleProjetos.textoSecundario),
           'Salvo às ${DateFormat('HH:mm').format(p.salvoEm!)}');
     }
     if (!p.editMode) {
       return linha(
-          const FaIcon(FontAwesomeIcons.eye,
+          FaIcon(FontAwesomeIcons.eye,
               size: 11, color: StyleProjetos.textoSecundario),
           p.modoRevisao ? 'Vendo alterações' : 'Somente leitura');
     }
     return linha(
-        const FaIcon(FontAwesomeIcons.cloud,
+        FaIcon(FontAwesomeIcons.cloud,
             size: 11, color: StyleProjetos.textoSecundario),
         'Salvamento automático');
   }
@@ -1099,16 +1101,16 @@ class _SeletorModo extends StatelessWidget {
         height: 46,
         padding: const EdgeInsets.symmetric(horizontal: 18),
         decoration: ShapeDecoration(
-          color: Colors.white,
+          color: StyleProjetos.superficie,
           shape:
-              const StadiumBorder(side: BorderSide(color: Color(0x330F1030))),
+              StadiumBorder(side: BorderSide(color: StyleProjetos.tinta(0x33))),
         ),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           FaIcon(atual.$3, size: 14, color: StyleProjetos.laranja),
           const SizedBox(width: 10),
           Text(atual.$2, style: fonteIdv(tamanho: 14, peso: FontWeight.w600)),
           const SizedBox(width: 8),
-          const FaIcon(FontAwesomeIcons.chevronDown,
+          FaIcon(FontAwesomeIcons.chevronDown,
               size: 10, color: StyleProjetos.textoSecundario),
         ]),
       ),
@@ -1159,15 +1161,15 @@ class _BarraFerramentas extends StatelessWidget {
           width: 1,
           height: 22,
           margin: const EdgeInsets.symmetric(horizontal: 8),
-          color: const Color(0x1F0F1030),
+          color: StyleProjetos.tinta(0x1F),
         );
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: StyleProjetos.superficie,
         borderRadius: BorderRadius.circular(26),
-        border: Border.all(color: const Color(0x140F1030)),
+        border: Border.all(color: StyleProjetos.tinta(0x14)),
         boxShadow: [
           BoxShadow(
             color: StyleProjetos.azulEscuro.withOpacity(0.05),
@@ -1262,17 +1264,18 @@ class _Ferramenta extends StatelessWidget {
     required this.dica,
     required this.aoTocar,
     this.ativo = false,
-    this.cor = StyleProjetos.azulEscuro,
+    this.cor,
   });
 
   final IconData icone;
   final String dica;
   final VoidCallback? aoTocar;
   final bool ativo;
-  final Color cor;
+  final Color? cor;
 
   @override
   Widget build(BuildContext context) {
+    final cor = this.cor ?? StyleProjetos.azulEscuro;
     final habilitado = aoTocar != null;
     return Tooltip(
       message: dica,
@@ -1289,7 +1292,7 @@ class _Ferramenta extends StatelessWidget {
               child: FaIcon(icone,
                   size: 14,
                   color: !habilitado
-                      ? const Color(0x400F1030)
+                      ? StyleProjetos.tinta(0x40)
                       : ativo
                           ? StyleProjetos.laranja
                           : cor),
@@ -1311,7 +1314,7 @@ class _EstiloTitulo extends StatelessWidget {
   Widget build(BuildContext context) {
     final habilitado = aoEscolher != null;
     final rotulo = nivel == null ? 'Estilo' : 'Título $nivel';
-    final cor = habilitado ? StyleProjetos.texto : const Color(0x660F1030);
+    final cor = habilitado ? StyleProjetos.texto : StyleProjetos.tinta(0x66);
     return Tooltip(
       message: habilitado
           ? 'Estilo do título da seção'
@@ -1398,7 +1401,7 @@ class _LegendaAlteracoes extends StatelessWidget {
             decoration: BoxDecoration(
               color: cor,
               borderRadius: BorderRadius.circular(3),
-              border: Border.all(color: const Color(0x260F1030)),
+              border: Border.all(color: StyleProjetos.tinta(0x26)),
             ),
           ),
           const SizedBox(width: 6),
@@ -1563,8 +1566,8 @@ class _EstadoVazio extends StatelessWidget {
               width: 52,
               height: 52,
               alignment: Alignment.center,
-              decoration: const BoxDecoration(
-                  shape: BoxShape.circle, color: StyleProjetos.azulEscuro),
+              decoration: BoxDecoration(
+                  shape: BoxShape.circle, color: StyleProjetos.azulFundo),
               child: FaIcon(icone, size: 20, color: Colors.white),
             ),
             const SizedBox(height: 16),
@@ -1720,7 +1723,7 @@ class _DiagramaMermaid extends StatelessWidget {
             width: 900,
             padding: const EdgeInsets.all(40),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: StyleProjetos.superficie,
               borderRadius: BorderRadius.circular(10),
               boxShadow: [
                 BoxShadow(
@@ -1749,7 +1752,7 @@ class _DiagramaMermaid extends StatelessWidget {
                     height: 460,
                     width: double.infinity,
                     decoration: BoxDecoration(
-                      border: Border.all(color: const Color(0x1F0F1030)),
+                      border: Border.all(color: StyleProjetos.tinta(0x1F)),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     clipBehavior: Clip.antiAlias,
@@ -1772,7 +1775,7 @@ class _DiagramaMermaid extends StatelessWidget {
                     width: double.infinity,
                     padding: const EdgeInsets.all(16),
                     decoration: BoxDecoration(
-                      color: StyleProjetos.azulEscuro,
+                      color: StyleProjetos.azulFundo,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: SelectableText(
@@ -1802,7 +1805,7 @@ class _DialogoAlteracoesPendentes extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Dialog(
-      backgroundColor: Colors.white,
+      backgroundColor: StyleProjetos.superficie,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(StyleProjetos.sidebarAbertaRaio)),
@@ -1888,9 +1891,9 @@ class _BarraBusca extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.white,
+      color: StyleProjetos.superficie,
       elevation: 8,
-      shadowColor: const Color(0x330F1030),
+      shadowColor: StyleProjetos.tinta(0x33),
       borderRadius: BorderRadius.circular(16),
       child: Container(
         width: 380,
@@ -1905,7 +1908,7 @@ class _BarraBusca extends StatelessWidget {
                     ? 'Nenhum resultado'
                     : '${busca.atual + 1} de $total';
             return Row(children: [
-              const FaIcon(FontAwesomeIcons.magnifyingGlass,
+              FaIcon(FontAwesomeIcons.magnifyingGlass,
                   size: 13, color: StyleProjetos.textoSecundario),
               const SizedBox(width: 10),
               Expanded(
@@ -2007,7 +2010,7 @@ class _ReferenciaTabela extends StatelessWidget {
             child: FaIcon(FontAwesomeIcons.link,
                 size: 14,
                 color:
-                    ativo ? StyleProjetos.azulEscuro : const Color(0x400F1030)),
+                    ativo ? StyleProjetos.azulEscuro : StyleProjetos.tinta(0x40)),
           ),
         ),
       ),

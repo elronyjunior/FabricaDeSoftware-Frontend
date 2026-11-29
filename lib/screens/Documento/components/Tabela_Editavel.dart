@@ -128,7 +128,7 @@ class _TabelaEditavelState extends State<TabelaEditavel> {
       );
 
   Widget _icone(IconData icone, String dica, VoidCallback? aoTocar,
-          {Color cor = StyleProjetos.textoSecundario}) =>
+          {Color? cor}) =>
       Tooltip(
         message: dica,
         child: InkResponse(
@@ -138,7 +138,9 @@ class _TabelaEditavelState extends State<TabelaEditavel> {
             padding: const EdgeInsets.all(4),
             child: FaIcon(icone,
                 size: 11,
-                color: aoTocar == null ? const Color(0x400F1030) : cor),
+                color: aoTocar == null
+                    ? StyleProjetos.tinta(0x40)
+                    : (cor ?? StyleProjetos.textoSecundario)),
           ),
         ),
       );
@@ -198,7 +200,7 @@ class _TabelaEditavelState extends State<TabelaEditavel> {
             defaultVerticalAlignment: TableCellVerticalAlignment.middle,
             children: [
               TableRow(
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   color: StyleProjetos.cabecalhoTabela,
                   borderRadius: BorderRadius.vertical(top: Radius.circular(10)),
                 ),

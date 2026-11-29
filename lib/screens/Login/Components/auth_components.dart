@@ -63,7 +63,7 @@ class AuthScaffold extends StatelessWidget {
                   child: Container(
                     clipBehavior: Clip.antiAlias,
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: StyleProjetos.superficie,
                       borderRadius: BorderRadius.circular(StyleLogin.cardRaio),
                       boxShadow: [
                         BoxShadow(
@@ -182,7 +182,7 @@ class _PainelBoasVindas extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return DecoratedBox(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
@@ -305,7 +305,7 @@ class _CampoVidroState extends State<CampoVidro> {
             fillColor: CoresIdv.campo,
             hoverColor: Colors.transparent,
             hintText: widget.oculto ? '••••••' : _dica(widget.hint),
-            hintStyle: fonteIdv(tamanho: 14.5, cor: const Color(0xFFA6A8B8)),
+            hintStyle: fonteIdv(tamanho: 14.5, cor: StyleProjetos.dica),
             contentPadding:
                 const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
             prefixIcon: Icon(widget.icone,
@@ -412,7 +412,7 @@ class BotaoGoogle extends StatelessWidget {
         onPressed: onPressed,
         style: OutlinedButton.styleFrom(
           foregroundColor: StyleProjetos.texto,
-          side: const BorderSide(color: Color(0x330F1030)),
+          side: BorderSide(color: StyleProjetos.tinta(0x33)),
           shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(StyleProjetos.botaoRaio)),
           textStyle:
@@ -431,8 +431,8 @@ class DivisorOu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const linha = Expanded(
-      child: Divider(thickness: 1, height: 1, color: Color(0x1F0F1030)),
+    final linha = Expanded(
+      child: Divider(thickness: 1, height: 1, color: StyleProjetos.tinta(0x1F)),
     );
     return Row(
       children: [

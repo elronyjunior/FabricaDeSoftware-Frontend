@@ -94,7 +94,7 @@ class _GerenciarProjetosState extends State<GerenciarProjetos> {
       body: DecoratedBox(
         decoration: desktop
             ? const BoxDecoration()
-            : const BoxDecoration(gradient: StyleProjetos.gradienteFundo),
+            : BoxDecoration(gradient: StyleProjetos.gradienteFundo),
         child: SafeArea(
           child: desktop
               // Desktop: desenha na escala do Figma e amplia tudo
@@ -126,7 +126,7 @@ class _GerenciarProjetosState extends State<GerenciarProjetos> {
                 Builder(
                   builder: (ctx) => IconButton(
                     icon:
-                        const Icon(Icons.menu, color: StyleProjetos.azulEscuro),
+                        Icon(Icons.menu, color: StyleProjetos.azulEscuro),
                     onPressed: () => Scaffold.of(ctx).openDrawer(),
                   ),
                 ),

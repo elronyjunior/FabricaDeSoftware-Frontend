@@ -1,3 +1,4 @@
+import 'package:fabrica_software_app/screens/Gerenciar_Projetos/Styles/style_projetos.dart';
 import 'package:fabrica_software_app/Widgets/Modal_de_criacao/components/idv_formulario.dart';
 import 'package:fabrica_software_app/Widgets/Modal_de_criacao/components/Chat_IA_Panel.dart';
 import 'package:fabrica_software_app/Widgets/Modal_de_criacao/components/Modal_step.dart';
@@ -660,7 +661,7 @@ class _LevantamentoRequisitosContentState
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: StyleProjetos.superficie,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(color: CoresIdv.borda),
           ),
@@ -759,7 +760,7 @@ class _LevantamentoRequisitosContentState
       duration: const Duration(milliseconds: 180),
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: StyleProjetos.superficie,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
           color: editando
@@ -786,7 +787,7 @@ class _LevantamentoRequisitosContentState
 
     return InkWell(
       onTap: () => _alternarAberto(req),
-      hoverColor: const Color(0x060F1030),
+      hoverColor: StyleProjetos.tinta(0x06),
       splashColor: Colors.transparent,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
@@ -798,7 +799,7 @@ class _LevantamentoRequisitosContentState
                 AnimatedRotation(
                   turns: aberto ? 0.25 : 0,
                   duration: const Duration(milliseconds: 180),
-                  child: const Icon(Icons.chevron_right_rounded,
+                  child: Icon(Icons.chevron_right_rounded,
                       size: 20, color: CoresIdv.textoSecundario),
                 ),
                 const SizedBox(width: 6),
@@ -843,7 +844,7 @@ class _LevantamentoRequisitosContentState
                   tooltip: 'Editar',
                   onPressed: () => _editarRequisito(req),
                   visualDensity: VisualDensity.compact,
-                  icon: const Icon(Icons.edit_outlined,
+                  icon: Icon(Icons.edit_outlined,
                       size: 19, color: CoresIdv.textoSecundario),
                 ),
                 IconButton(
@@ -871,7 +872,7 @@ class _LevantamentoRequisitosContentState
                             altura: 1.5)),
                     if (req.isEdited) ...[
                       const SizedBox(height: 8),
-                      const TagIdv(
+                      TagIdv(
                           texto: 'Editado', cor: CoresIdv.textoSecundario),
                     ],
                   ],
