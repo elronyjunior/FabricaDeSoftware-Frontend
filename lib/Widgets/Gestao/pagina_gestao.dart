@@ -6,6 +6,7 @@ import 'package:fabrica_software_app/screens/Gerenciar_Projetos/Styles/style_pro
 import 'package:fabrica_software_app/screens/Gerenciar_Projetos/components/escala_design.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 // =====================================================================
@@ -32,7 +33,31 @@ class AcoesGestao {
   final VoidCallback? aoExcluir;
 }
 
-enum _Ordem { padrao, az, za }
+/// Ordem das listas de gestão: a padrão da tela, A a Z e Z a A.
+enum OrdemGestao {
+  padrao,
+  az,
+  za;
+
+  OrdemGestao get proxima => values[(index + 1) % values.length];
+
+  /// Compara dois nomes conforme a ordem (sem acento e sem caixa).
+  int comparar(String a, String b) {
+    final r = semAcentoGestao(a).compareTo(semAcentoGestao(b));
+    return this == OrdemGestao.za ? -r : r;
+  }
+}
+
+String semAcentoGestao(String texto) {
+  const de = 'áàâãäéèêëíìîïóòôõöúùûüçñ';
+  const para = 'aaaaaeeeeiiiiooooouuuucn';
+  final saida = StringBuffer();
+  for (final c in texto.trim().toLowerCase().split('')) {
+    final i = de.indexOf(c);
+    saida.write(i >= 0 ? para[i] : c);
+  }
+  return saida.toString();
+}
 
 class PaginaGestao<T> extends StatefulWidget {
   const PaginaGestao({
@@ -110,7 +135,7 @@ class _PaginaGestaoState<T> extends State<PaginaGestao<T>> {
   final _rolagem = ScrollController();
   final _busca = TextEditingController();
   int _quantidade = _lote;
-  _Ordem _ordem = _Ordem.padrao;
+  OrdemGestao _ordem = OrdemGestao.padrao;
   Set<String> _filtro = {};
   bool _rolado = false;
 
@@ -175,11 +200,11 @@ class _PaginaGestaoState<T> extends State<PaginaGestao<T>> {
       return true;
     }).toList();
 
-    if (_ordem != _Ordem.padrao) {
+    if (_ordem != OrdemGestao.padrao) {
       lista.sort((a, b) {
         final r =
             _semAcento(widget.nome(a)).compareTo(_semAcento(widget.nome(b)));
-        return _ordem == _Ordem.az ? r : -r;
+        return _ordem == OrdemGestao.az ? r : -r;
       });
     }
     return lista;
@@ -304,18 +329,12 @@ class _PaginaGestaoState<T> extends State<PaginaGestao<T>> {
     final acoes = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _BotaoFerramenta(
-          dica: switch (_ordem) {
-            _Ordem.padrao => 'Ordenar de A a Z',
-            _Ordem.az => 'Ordenar de Z a A',
-            _Ordem.za => 'Voltar à ordem padrão',
-          },
-          ativo: _ordem != _Ordem.padrao,
+        BotaoOrdenarGestao(
+          ordem: _ordem,
           aoTocar: () => setState(() {
-            _ordem = _Ordem.values[(_ordem.index + 1) % _Ordem.values.length];
+            _ordem = _ordem.proxima;
             _voltarAoTopo();
           }),
-          child: _IconeAZ(invertido: _ordem == _Ordem.za),
         ),
         const SizedBox(width: 6),
         _BotaoFerramenta(
@@ -337,7 +356,7 @@ class _PaginaGestaoState<T> extends State<PaginaGestao<T>> {
         Text(widget.tituloLista, style: StyleProjetos.subtitulo),
         if (widget.valorFiltro != null) ...[
           const SizedBox(width: 20),
-          _BotaoFiltro(ativos: _filtro.length, aoTocar: _abrirFiltro),
+          BotaoFiltroGestao(ativos: _filtro.length, aoTocar: _abrirFiltro),
         ],
       ],
     );
@@ -582,13 +601,14 @@ class _PaginaGestaoState<T> extends State<PaginaGestao<T>> {
 
   void _abrirFiltro() {
     CamadaModal.abrir(
-      _PainelFiltro(
+      PainelFiltroGestao(
         titulo: 'Filtrar ${widget.plural}',
-        rotulo: widget.rotuloFiltro ?? 'Filtro',
-        opcoes: _opcoesFiltro,
-        selecionados: _filtro,
+        grupos: [
+          GrupoFiltroGestao(widget.rotuloFiltro ?? 'Filtro', _opcoesFiltro),
+        ],
+        selecionados: {widget.rotuloFiltro ?? 'Filtro': _filtro},
         aoFiltrar: (escolhidos) => setState(() {
-          _filtro = escolhidos;
+          _filtro = escolhidos.values.expand((v) => v).toSet();
           _voltarAoTopo();
         }),
       ),
@@ -624,12 +644,15 @@ class _LinhaGestaoState extends State<_LinhaGestao> {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (a.aoVer != null)
-            _Acao(icone: Icons.visibility, dica: 'Ver', aoTocar: a.aoVer!),
+            _Acao(icone: FontAwesomeIcons.eye, dica: 'Ver', aoTocar: a.aoVer!),
           if (a.aoEditar != null)
-            _Acao(icone: Icons.edit, dica: 'Editar', aoTocar: a.aoEditar!),
+            _Acao(
+                icone: FontAwesomeIcons.penToSquare,
+                dica: 'Editar',
+                aoTocar: a.aoEditar!),
           if (a.aoExcluir != null)
             _Acao(
-                icone: Icons.delete,
+                icone: FontAwesomeIcons.trashCan,
                 dica: 'Excluir',
                 cor: const Color(0xFFD62A1E),
                 aoTocar: a.aoExcluir!),
@@ -648,8 +671,8 @@ class _LinhaGestaoState extends State<_LinhaGestao> {
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
         decoration: BoxDecoration(
           color: _hover ? StyleProjetos.linhaHover : StyleProjetos.fundoCard,
-          border: const Border(
-              bottom: BorderSide(color: StyleProjetos.divisoria)),
+          border:
+              const Border(bottom: BorderSide(color: StyleProjetos.divisoria)),
         ),
         child: Row(
           children: [
@@ -689,8 +712,10 @@ class _Acao extends StatelessWidget {
         onTap: aoTocar,
         radius: 16,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
-          child: Icon(icone, size: 20, color: cor),
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 6),
+          // Mesmos ícones (FontAwesome, contorno) e tamanho dos cards de
+          // projeto e das abas do Visualizar projeto.
+          child: FaIcon(icone, size: 16, color: cor),
         ),
       ),
     );
@@ -856,8 +881,9 @@ class BotaoNovoGestao extends StatelessWidget {
   }
 }
 
-class _BotaoFiltro extends StatelessWidget {
-  const _BotaoFiltro({required this.ativos, required this.aoTocar});
+class BotaoFiltroGestao extends StatelessWidget {
+  const BotaoFiltroGestao(
+      {super.key, required this.ativos, required this.aoTocar});
   final int ativos;
   final VoidCallback aoTocar;
 
@@ -980,6 +1006,34 @@ class _CampoPesquisaGestaoState extends State<CampoPesquisaGestao> {
   }
 }
 
+/// Botão A-Z da barra: padrão -> A a Z -> Z a A -> padrão.
+class BotaoOrdenarGestao extends StatelessWidget {
+  const BotaoOrdenarGestao({
+    super.key,
+    required this.ordem,
+    required this.aoTocar,
+    this.dicaPadrao = 'Voltar à ordem padrão',
+  });
+
+  final OrdemGestao ordem;
+  final VoidCallback aoTocar;
+  final String dicaPadrao;
+
+  @override
+  Widget build(BuildContext context) {
+    return _BotaoFerramenta(
+      dica: switch (ordem) {
+        OrdemGestao.padrao => 'Ordenar de A a Z',
+        OrdemGestao.az => 'Ordenar de Z a A',
+        OrdemGestao.za => dicaPadrao,
+      },
+      ativo: ordem != OrdemGestao.padrao,
+      aoTocar: aoTocar,
+      child: _IconeAZ(invertido: ordem == OrdemGestao.za),
+    );
+  }
+}
+
 class _BotaoFerramenta extends StatelessWidget {
   const _BotaoFerramenta({
     required this.dica,
@@ -1056,27 +1110,42 @@ class _IconeAZ extends StatelessWidget {
 // Painel de filtro (mesmo visual do filtro de projetos)
 // =====================================================================
 
-class _PainelFiltro extends StatefulWidget {
-  const _PainelFiltro({
+/// Um grupo de opções do painel de filtro ("Cliente", "Cargo"...).
+class GrupoFiltroGestao {
+  const GrupoFiltroGestao(this.rotulo, this.opcoes);
+  final String rotulo;
+  final List<String> opcoes;
+}
+
+/// Painel lateral de filtro. Cada grupo vira uma linha de chips; o
+/// resultado vem por grupo (rótulo -> escolhidos).
+class PainelFiltroGestao extends StatefulWidget {
+  const PainelFiltroGestao({
+    super.key,
     required this.titulo,
-    required this.rotulo,
-    required this.opcoes,
+    required this.grupos,
     required this.selecionados,
     required this.aoFiltrar,
   });
 
   final String titulo;
-  final String rotulo;
-  final List<String> opcoes;
-  final Set<String> selecionados;
-  final ValueChanged<Set<String>> aoFiltrar;
+  final List<GrupoFiltroGestao> grupos;
+  final Map<String, Set<String>> selecionados;
+  final ValueChanged<Map<String, Set<String>>> aoFiltrar;
 
   @override
-  State<_PainelFiltro> createState() => _PainelFiltroState();
+  State<PainelFiltroGestao> createState() => _PainelFiltroGestaoState();
 }
 
-class _PainelFiltroState extends State<_PainelFiltro> {
-  late Set<String> _escolhidos = {...widget.selecionados};
+class _PainelFiltroGestaoState extends State<PainelFiltroGestao> {
+  late Map<String, Set<String>> _escolhidos = {
+    for (final g in widget.grupos)
+      g.rotulo: {...?widget.selecionados[g.rotulo]},
+  };
+
+  Map<String, Set<String>> get _vazio => {
+        for (final g in widget.grupos) g.rotulo: <String>{},
+      };
 
   TextStyle _fonte(
           {double tamanho = 16,
@@ -1143,23 +1212,33 @@ class _PainelFiltroState extends State<_PainelFiltro> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('${widget.rotulo}:',
-                                  style: _fonte(peso: FontWeight.w500)),
-                              const SizedBox(height: 12),
-                              if (widget.opcoes.isEmpty)
-                                Text('Nenhuma opção disponível.',
-                                    style: _fonte(
-                                        tamanho: 14,
-                                        cor: StyleProjetos.textoSecundario))
-                              else
-                                Wrap(
-                                  spacing: 8,
-                                  runSpacing: 8,
-                                  children: [
-                                    for (final o in widget.opcoes)
-                                      _chip(o, _escolhidos.contains(o)),
-                                  ],
-                                ),
+                              for (var gi = 0;
+                                  gi < widget.grupos.length;
+                                  gi++) ...[
+                                if (gi > 0) const SizedBox(height: 26),
+                                Text('${widget.grupos[gi].rotulo}:',
+                                    style: _fonte(peso: FontWeight.w500)),
+                                const SizedBox(height: 12),
+                                if (widget.grupos[gi].opcoes.isEmpty)
+                                  Text('Nenhuma opção disponível.',
+                                      style: _fonte(
+                                          tamanho: 14,
+                                          cor: StyleProjetos.textoSecundario))
+                                else
+                                  Wrap(
+                                    spacing: 8,
+                                    runSpacing: 8,
+                                    children: [
+                                      for (final o in widget.grupos[gi].opcoes)
+                                        _chip(
+                                            widget.grupos[gi].rotulo,
+                                            o,
+                                            _escolhidos[
+                                                    widget.grupos[gi].rotulo]!
+                                                .contains(o)),
+                                    ],
+                                  ),
+                              ],
                             ],
                           ),
                         ),
@@ -1171,8 +1250,8 @@ class _PainelFiltroState extends State<_PainelFiltro> {
                           children: [
                             TextButton.icon(
                               onPressed: () {
-                                setState(() => _escolhidos = {});
-                                widget.aoFiltrar({});
+                                setState(() => _escolhidos = _vazio);
+                                widget.aoFiltrar(_vazio);
                               },
                               style: TextButton.styleFrom(
                                   foregroundColor:
@@ -1218,13 +1297,14 @@ class _PainelFiltroState extends State<_PainelFiltro> {
     );
   }
 
-  Widget _chip(String rotulo, bool marcado) {
+  Widget _chip(String grupo, String rotulo, bool marcado) {
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       child: GestureDetector(
         onTap: () => setState(() {
-          _escolhidos = {..._escolhidos};
-          if (!_escolhidos.remove(rotulo)) _escolhidos.add(rotulo);
+          final atual = {..._escolhidos[grupo]!};
+          if (!atual.remove(rotulo)) atual.add(rotulo);
+          _escolhidos = {..._escolhidos, grupo: atual};
         }),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 150),
