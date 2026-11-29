@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:fabrica_software_app/models/revisao_documento.dart';
-import 'package:fabrica_software_app/screens/Documento/components/Secao_Widget.dart' show estiloTituloSecao;
+import 'package:fabrica_software_app/screens/Documento/components/Secao_Widget.dart'
+    show estiloTituloSecao, estiloTextoDocumento;
+import 'package:fabrica_software_app/screens/Gerenciar_Projetos/Styles/style_projetos.dart';
 
-const corFundoAlteracao = Color(0xFFFFF3E0); // laranja bem leve — novo/modificado
+const corFundoAlteracao =
+    Color(0xFFFFF3E0); // laranja bem leve — novo/modificado
 const corFundoRemovido = Color(0xFFFDECEA); // vermelho bem leve — removido
 const corTextoRemovido = Color(0xFFB3261E);
 
@@ -16,7 +19,8 @@ class SecaoRevisaoWidget extends StatelessWidget {
   const SecaoRevisaoWidget({super.key, required this.no});
 
   bool get _removido => no.status == StatusRevisao.removido;
-  bool get _alterado => no.status == StatusRevisao.novo || no.status == StatusRevisao.modificado;
+  bool get _alterado =>
+      no.status == StatusRevisao.novo || no.status == StatusRevisao.modificado;
 
   @override
   Widget build(BuildContext context) {
@@ -27,8 +31,9 @@ class SecaoRevisaoWidget extends StatelessWidget {
     return Container(
       width: double.infinity,
       margin: const EdgeInsets.symmetric(vertical: 2),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-      decoration: BoxDecoration(color: corFundo, borderRadius: BorderRadius.circular(6)),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+          color: corFundo, borderRadius: BorderRadius.circular(10)),
       child: Padding(
         padding: EdgeInsets.only(left: (no.depth * 16).toDouble()),
         child: Column(
@@ -64,10 +69,8 @@ class SecaoRevisaoWidget extends StatelessWidget {
   Widget _buildTexto(String texto) {
     return Text(
       texto,
-      style: TextStyle(
-        fontSize: 14,
-        height: 1.4,
-        color: _removido ? corTextoRemovido : null,
+      style: estiloTextoDocumento(cor: _removido ? corTextoRemovido : null)
+          .copyWith(
         decoration: _removido ? TextDecoration.lineThrough : null,
       ),
     );
@@ -83,20 +86,34 @@ class SecaoRevisaoWidget extends StatelessWidget {
         return Container(
           width: double.infinity,
           margin: const EdgeInsets.only(bottom: 2),
-          padding: novo ? const EdgeInsets.symmetric(horizontal: 4, vertical: 1) : EdgeInsets.zero,
+          padding: novo
+              ? const EdgeInsets.symmetric(horizontal: 4, vertical: 1)
+              : EdgeInsets.zero,
           decoration: novo
-              ? BoxDecoration(color: corFundoAlteracao, borderRadius: BorderRadius.circular(4))
+              ? BoxDecoration(
+                  color: corFundoAlteracao,
+                  borderRadius: BorderRadius.circular(4))
               : null,
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('•  ', style: TextStyle(fontSize: 13)),
+              Padding(
+                padding: const EdgeInsets.only(top: 9, right: 10, left: 8),
+                child: Container(
+                  width: 5,
+                  height: 5,
+                  decoration: BoxDecoration(
+                      color:
+                          removido ? corTextoRemovido : StyleProjetos.laranja,
+                      shape: BoxShape.circle),
+                ),
+              ),
               Expanded(
                 child: Text(
                   item.texto,
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: removido ? corTextoRemovido : null,
+                  style: estiloTextoDocumento(
+                          cor: removido ? corTextoRemovido : null)
+                      .copyWith(
                     decoration: removido ? TextDecoration.lineThrough : null,
                   ),
                 ),

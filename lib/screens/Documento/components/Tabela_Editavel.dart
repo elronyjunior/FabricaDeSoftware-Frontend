@@ -1,0 +1,262 @@
+import 'package:fabrica_software_app/Widgets/Layout_principal/layout_principal.dart';
+import 'package:fabrica_software_app/Widgets/Modal_de_criacao/components/idv_formulario.dart';
+import 'package:fabrica_software_app/Widgets/Modal_de_criacao/components/painel_idv.dart';
+import 'package:fabrica_software_app/models/documento_conteudo.dart';
+import 'package:fabrica_software_app/providers/documento_editor_provider.dart';
+import 'package:fabrica_software_app/screens/Documento/components/Secao_Widget.dart';
+import 'package:fabrica_software_app/screens/Documento/components/texto_documento.dart';
+import 'package:fabrica_software_app/screens/Gerenciar_Projetos/Styles/style_projetos.dart';
+import 'package:flutter/material.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:provider/provider.dart';
+
+const _vermelho = Color(0xFFD62A1E);
+
+/// Tabela do documento, numerada ("Tabela 1") para poder ser referenciada
+/// no texto. Editando: título, cabeçalhos e células editáveis direto (como
+/// no Docs), mais linha, coluna e excluir. Visualizando: os mesmos campos,
+/// só leitura (trocar de modo não remonta a tabela).
+class TabelaEditavel extends StatefulWidget {
+  const TabelaEditavel({
+    super.key,
+    required this.tabela,
+    required this.indice,
+    required this.editando,
+  });
+
+  final TabelaDocumento tabela;
+  final int indice;
+  final bool editando;
+
+  @override
+  State<TabelaEditavel> createState() => _TabelaEditavelState();
+}
+
+class _TabelaEditavelState extends State<TabelaEditavel> {
+  late final DocumentoEditorProvider _p =
+      context.read<DocumentoEditorProvider>();
+  late final ControladorDoc _titulo;
+  List<ControladorDoc> _cabecalhos = [];
+  List<List<ControladorDoc>> _celulas = [];
+
+  String get _id => widget.tabela.id;
+
+  ControladorDoc _ctrl(
+          String texto, String campo, ValueChanged<String> aoMudar) =>
+      ControladorDoc(
+          text: texto, campo: () => campo, busca: _p.busca, aoMudar: aoMudar);
+
+  @override
+  void initState() {
+    super.initState();
+    _titulo = _ctrl(widget.tabela.titulo ?? '', 't$_id-titulo',
+        (v) => _p.atualizarTituloTabela(widget.indice, v));
+    _recriar();
+  }
+
+  // Linha ou coluna entrou/saiu (o provider avisa a folha, que redesenha):
+  // recria os campos com o texto atual.
+  void _recriar() {
+    for (final c in _cabecalhos) {
+      c.dispose();
+    }
+    for (final l in _celulas) {
+      for (final c in l) {
+        c.dispose();
+      }
+    }
+    final t = widget.tabela;
+    _cabecalhos = [
+      for (var c = 0; c < t.cabecalhos.length; c++)
+        _ctrl(t.cabecalhos[c], 't$_id-h$c',
+            (v) => _p.atualizarCelula(widget.indice, -1, c, v)),
+    ];
+    _celulas = [
+      for (var l = 0; l < t.linhas.length; l++)
+        [
+          for (var c = 0; c < t.cabecalhos.length; c++)
+            _ctrl(c < t.linhas[l].length ? t.linhas[l][c] : '', 't$_id-$l-$c',
+                (v) => _p.atualizarCelula(widget.indice, l, c, v)),
+        ],
+    ];
+  }
+
+  bool get _mudouTamanho {
+    final t = widget.tabela;
+    return _cabecalhos.length != t.cabecalhos.length ||
+        _celulas.length != t.linhas.length;
+  }
+
+  @override
+  void dispose() {
+    _titulo.dispose();
+    for (final c in _cabecalhos) {
+      c.dispose();
+    }
+    for (final l in _celulas) {
+      for (final c in l) {
+        c.dispose();
+      }
+    }
+    super.dispose();
+  }
+
+  Future<void> _excluir() async {
+    final ok = await mostrarDialogo<bool>(
+      context: context,
+      builder: (ctx) => ConfirmacaoIdv(
+        titulo: 'Excluir tabela',
+        mensagem: 'A tabela e todo o conteúdo dela serão removidos. '
+            'As referências a ela no texto passam a mostrar "[Tabela removida]".',
+        rotuloAcao: 'Excluir tabela',
+        aoConfirmar: () => Navigator.pop(ctx, true),
+      ),
+    );
+    if (ok == true) _p.removerTabela(widget.indice);
+  }
+
+  Widget _campo(ControladorDoc c, String dica, {bool cabecalho = false}) =>
+      TextField(
+        controller: c,
+        readOnly: !widget.editando,
+        maxLines: null,
+        style: cabecalho
+            ? fonteIdv(tamanho: 12.5, peso: FontWeight.w600)
+            : estiloTextoDocumento(tamanho: 12.5),
+        decoration: decoracaoDocumento(widget.editando ? dica : ''),
+        onChanged: c.aoMudar,
+      );
+
+  Widget _icone(IconData icone, String dica, VoidCallback? aoTocar,
+          {Color cor = StyleProjetos.textoSecundario}) =>
+      Tooltip(
+        message: dica,
+        child: InkResponse(
+          onTap: aoTocar,
+          radius: 14,
+          child: Padding(
+            padding: const EdgeInsets.all(4),
+            child: FaIcon(icone,
+                size: 11,
+                color: aoTocar == null ? const Color(0x400F1030) : cor),
+          ),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) {
+    if (_mudouTamanho) _recriar();
+    final t = widget.indice;
+    final editando = widget.editando;
+    final colunas = _cabecalhos.length;
+    final borda = BorderSide(color: StyleProjetos.azulEscuro.withOpacity(0.12));
+
+    return Padding(
+      key: _p.ancora('tab:$_id'),
+      padding: const EdgeInsets.only(bottom: 26),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            // Número fixo da legenda: é o que as referências "[Tabela N]" usam.
+            Padding(
+              padding: const EdgeInsets.only(top: 1, right: 8),
+              child: Text('Tabela ${t + 1} —',
+                  style: fonteIdv(
+                      tamanho: 14,
+                      peso: FontWeight.w700,
+                      cor: StyleProjetos.laranja)),
+            ),
+            Expanded(
+              child: TextField(
+                controller: _titulo,
+                readOnly: !editando,
+                maxLines: null,
+                style: fonteIdv(tamanho: 14, peso: FontWeight.w600),
+                decoration:
+                    decoracaoDocumento(editando ? 'Título da tabela' : ''),
+                onChanged: _titulo.aoMudar,
+              ),
+            ),
+            if (editando)
+              _icone(FontAwesomeIcons.trashCan, 'Excluir tabela', _excluir,
+                  cor: _vermelho),
+          ]),
+          const SizedBox(height: 10),
+          Table(
+            border: TableBorder(
+              horizontalInside: borda,
+              verticalInside: borda,
+              top: borda,
+              bottom: borda,
+              left: borda,
+              right: borda,
+              borderRadius: BorderRadius.circular(10),
+            ),
+            columnWidths:
+                editando ? {colunas: const FixedColumnWidth(34)} : null,
+            defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+            children: [
+              TableRow(
+                decoration: const BoxDecoration(
+                  color: StyleProjetos.cabecalhoTabela,
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(10)),
+                ),
+                children: [
+                  for (var c = 0; c < colunas; c++)
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(10, 8, editando ? 4 : 10, 8),
+                      child: Row(children: [
+                        Expanded(
+                            child: _campo(_cabecalhos[c], 'Coluna',
+                                cabecalho: true)),
+                        if (editando)
+                          _icone(
+                              FontAwesomeIcons.xmark,
+                              'Remover coluna',
+                              colunas > 1
+                                  ? () => _p.removerColuna(t, c)
+                                  : null),
+                      ]),
+                    ),
+                  if (editando)
+                    Center(
+                      child: _icone(FontAwesomeIcons.plus, 'Adicionar coluna',
+                          () => _p.adicionarColuna(t),
+                          cor: StyleProjetos.laranja),
+                    ),
+                ],
+              ),
+              for (var l = 0; l < _celulas.length; l++)
+                TableRow(children: [
+                  for (var c = 0; c < colunas; c++)
+                    Padding(
+                      padding: const EdgeInsets.all(10),
+                      child: _campo(_celulas[l][c], ''),
+                    ),
+                  if (editando)
+                    Center(
+                      child: _icone(FontAwesomeIcons.xmark, 'Remover linha',
+                          () => _p.removerLinha(t, l)),
+                    ),
+                ]),
+            ],
+          ),
+          if (editando) ...[
+            const SizedBox(height: 6),
+            TextButton.icon(
+              onPressed: () => _p.adicionarLinha(t),
+              style: TextButton.styleFrom(
+                foregroundColor: StyleProjetos.laranja,
+                visualDensity: VisualDensity.compact,
+                textStyle: fonteIdv(tamanho: 12.5, peso: FontWeight.w600),
+              ),
+              icon: const FaIcon(FontAwesomeIcons.plus, size: 11),
+              label: const Text('Adicionar linha'),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}

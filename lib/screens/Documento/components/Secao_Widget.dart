@@ -1,35 +1,51 @@
-import 'package:fabrica_software_app/Widgets/Modal_de_criacao/components/painel_idv.dart';
-import 'package:fabrica_software_app/Widgets/Layout_principal/layout_principal.dart';
-import 'package:fabrica_software_app/Widgets/Modal_de_criacao/components/idv_formulario.dart';
+import 'package:fabrica_software_app/screens/Gerenciar_Projetos/Styles/style_projetos.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
 import 'package:fabrica_software_app/models/documento_conteudo.dart';
 import 'package:fabrica_software_app/providers/documento_editor_provider.dart';
-import 'package:fabrica_software_app/providers/secao_hover_provider.dart';
-
-const _corSelecionada = Color(0xFF8B5CF6);
-const _corHover = Colors.amber;
+import 'package:fabrica_software_app/screens/Documento/components/texto_documento.dart';
 
 int nivelClampSecao(int nivel) => nivel < 1 ? 1 : (nivel > 3 ? 3 : nivel);
+
+/// Texto da folha (Inter, como o resto do app).
+TextStyle estiloTextoDocumento({double tamanho = 14.5, Color? cor}) =>
+    GoogleFonts.inter(
+        fontSize: tamanho, height: 1.6, color: cor ?? const Color(0xFF2A2B3D));
 
 TextStyle estiloTituloSecao(int nivel) {
   switch (nivelClampSecao(nivel)) {
     case 1:
-      return const TextStyle(fontSize: 22, fontWeight: FontWeight.bold, color: Colors.black87);
+      return GoogleFonts.inter(
+          fontSize: 22,
+          fontWeight: FontWeight.w700,
+          height: 1.35,
+          color: StyleProjetos.azulEscuro);
     case 2:
-      return const TextStyle(fontSize: 18, fontWeight: FontWeight.bold, color: Color(0xFF434343));
+      return GoogleFonts.inter(
+          fontSize: 18,
+          fontWeight: FontWeight.w600,
+          height: 1.4,
+          color: StyleProjetos.azulEscuro);
     default:
-      return const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Color(0xFF434343));
+      return GoogleFonts.inter(
+          fontSize: 15.5,
+          fontWeight: FontWeight.w600,
+          height: 1.45,
+          color: const Color(0xFF34365A));
   }
 }
 
-// Renderização recursiva de uma seção (e de todas as suas subseções aninhadas).
-// Fora do modo de edição não monta nenhum MouseRegion (custo zero de
-// hover-tracking). No modo de edição, embrulha a si mesma + toda a sua
-// subárvore num único MouseRegion — é isso que faz "hover num Título 1"
-// contornar toda a sua árvore, e "hover num Título 2 aninhado" contornar só a
-// dele: o SecaoHoverProvider resolve, entre todas as seções atualmente sob o
-// cursor, qual é a de maior profundidade estrutural, e só ESSA ganha borda.
+/// Campo sem borda: na folha, editar é só clicar no texto (como no Docs).
+InputDecoration decoracaoDocumento(String dica) => InputDecoration.collapsed(
+      hintText: dica,
+      hintStyle: GoogleFonts.inter(color: const Color(0xFFB3B5C4)),
+    );
+
+// Uma seção e as subseções dela. Editando, título, texto e itens são
+// campos sempre abertos: clicar põe o cursor ali, e a seção com o foco é a
+// "selecionada" (a barra de ferramentas age nela). Visualizando, só texto.
 class SecaoWidget extends StatefulWidget {
   final SecaoDocumento secao;
 
@@ -40,41 +56,59 @@ class SecaoWidget extends StatefulWidget {
 }
 
 class _SecaoWidgetState extends State<SecaoWidget> {
-  late TextEditingController _tituloCtrl;
-  late TextEditingController _conteudoCtrl;
-  List<TextEditingController> _itemCtrls = [];
+  late final DocumentoEditorProvider _p =
+      context.read<DocumentoEditorProvider>();
+  late final ControladorDoc _tituloCtrl;
+  late final ControladorDoc _conteudoCtrl;
+  final _focoTitulo = FocusNode();
+  final _focoConteudo = FocusNode();
+  List<ControladorDoc> _itemCtrls = [];
+  List<FocusNode> _itemFocos = [];
+
+  int get _id => widget.secao.localId;
+
+  /// O modelo guarda {{tabela:ID}}; o campo mostra "[Tabela N]".
+  String _exibir(String texto) => _p.documento?.paraExibicao(texto) ?? texto;
+  String _modelo(String texto) => _p.documento?.paraModelo(texto) ?? texto;
+
+  ControladorDoc _controlador(String texto, String Function() campo,
+          ValueChanged<String> aoMudar) =>
+      ControladorDoc(
+        text: _exibir(texto),
+        campo: campo,
+        busca: _p.busca,
+        aoMudar: aoMudar,
+      );
 
   @override
   void initState() {
     super.initState();
-    _tituloCtrl = TextEditingController(text: widget.secao.titulo);
-    _conteudoCtrl = TextEditingController(text: widget.secao.conteudo);
-    _sincronizarControladoresDeItens();
+    _tituloCtrl = _controlador(widget.secao.titulo, () => 's$_id-t',
+        (t) => _p.atualizarTitulo(_id, _modelo(t)));
+    _conteudoCtrl = _controlador(widget.secao.conteudo, () => 's$_id-c',
+        (t) => _p.atualizarConteudo(_id, _modelo(t)));
+    _recriarItens();
+    _focoTitulo.addListener(() => _aoMudarFoco(_focoTitulo, _tituloCtrl));
+    _focoConteudo.addListener(() => _aoMudarFoco(_focoConteudo, _conteudoCtrl));
   }
 
-  // A key (localId) se mantém quando a IA retrabalha a seção, então o State é
-  // reaproveitado e os controllers ficariam com o texto antigo. Aqui eles são
-  // sincronizados com o conteúdo novo — só quando o valor externo mudou e é
-  // diferente do que está no campo, para não atrapalhar quem está digitando
-  // (o onChanged já manda o mesmo texto para o provider).
+  void _aoMudarFoco(FocusNode foco, ControladorDoc ctrl) {
+    if (!foco.hasFocus) return;
+    _p.campoAtivo = ctrl;
+    if (_p.editMode) _p.selecionar(_id);
+  }
+
+  // A key (localId) se mantém quando a IA retrabalha a seção ou uma tabela
+  // muda de número: os campos são sincronizados com o texto novo, sem
+  // atrapalhar quem está digitando (o onChanged já manda o mesmo texto).
   @override
   void didUpdateWidget(covariant SecaoWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
-    _sincronizarTexto(_tituloCtrl, widget.secao.titulo);
-    _sincronizarTexto(_conteudoCtrl, widget.secao.conteudo);
-    final itensNovos = widget.secao.itens;
-    // Se a quantidade mudou, o build recria os controllers dos itens.
-    if (_itemCtrls.length == itensNovos.length) {
-      for (var i = 0; i < itensNovos.length; i++) {
-        _sincronizarTexto(_itemCtrls[i], itensNovos[i]);
-      }
-    }
+    _sincronizarTexto(_tituloCtrl, _exibir(widget.secao.titulo));
+    _sincronizarTexto(_conteudoCtrl, _exibir(widget.secao.conteudo));
   }
 
   void _sincronizarTexto(TextEditingController ctrl, String novo) {
-    // Compara com o texto do controller e não só antigo x novo: o provider
-    // muta a seção no lugar (antigo == novo) e mesmo assim o campo pode estar
-    // velho. Enquanto o usuário digita, o onChanged já deixa novo == ctrl.text.
     if (ctrl.text == novo) return;
     ctrl.value = TextEditingValue(
       text: novo,
@@ -82,333 +116,236 @@ class _SecaoWidgetState extends State<SecaoWidget> {
     );
   }
 
-  void _sincronizarControladoresDeItens() {
-    final itens = widget.secao.itens;
-    if (_itemCtrls.length == itens.length) return;
-    for (final controlador in _itemCtrls) {
-      controlador.dispose();
+  ControladorDoc _novoControladorItem(String texto) {
+    late final ControladorDoc ctrl;
+    ctrl = _controlador(texto, () => 's$_id-i${_itemCtrls.indexOf(ctrl)}', (t) {
+      final i = _itemCtrls.indexOf(ctrl);
+      if (i >= 0) _p.atualizarItem(_id, i, _modelo(t));
+    });
+    return ctrl;
+  }
+
+  FocusNode _novoFocoItem(ControladorDoc ctrl) {
+    final foco = FocusNode();
+    foco.addListener(() => _aoMudarFoco(foco, ctrl));
+    return foco;
+  }
+
+  void _recriarItens() {
+    for (final c in _itemCtrls) {
+      c.dispose();
     }
-    _itemCtrls = itens.map((texto) => TextEditingController(text: texto)).toList();
+    for (final f in _itemFocos) {
+      f.dispose();
+    }
+    _itemCtrls = [for (final t in widget.secao.itens) _novoControladorItem(t)];
+    _itemFocos = [for (final c in _itemCtrls) _novoFocoItem(c)];
+  }
+
+  // Itens mudados por fora (IA, botão da barra): recria os campos. Enter e
+  // Backspace mexem nos campos aqui mesmo, então o tamanho já bate.
+  void _sincronizarItens() {
+    final itens = widget.secao.itens;
+    if (_itemCtrls.length != itens.length) {
+      _recriarItens();
+      return;
+    }
+    for (var i = 0; i < itens.length; i++) {
+      _sincronizarTexto(_itemCtrls[i], _exibir(itens[i]));
+    }
   }
 
   @override
   void dispose() {
+    if (_p.campoAtivo == _tituloCtrl ||
+        _p.campoAtivo == _conteudoCtrl ||
+        _itemCtrls.contains(_p.campoAtivo)) {
+      _p.campoAtivo = null;
+    }
     _tituloCtrl.dispose();
     _conteudoCtrl.dispose();
-    for (final controlador in _itemCtrls) {
-      controlador.dispose();
+    _focoTitulo.dispose();
+    _focoConteudo.dispose();
+    for (final c in _itemCtrls) {
+      c.dispose();
+    }
+    for (final f in _itemFocos) {
+      f.dispose();
     }
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    _sincronizarControladoresDeItens();
-
-    final provider = context.watch<DocumentoEditorProvider>();
-    final editMode = provider.editMode;
-    final isSelected = editMode && provider.selectedSecaoId == widget.secao.localId;
-
-    final conteudo = _buildConteudo(context, provider, isSelected);
-
-    if (!editMode) {
-      return conteudo;
-    }
-
-    return MouseRegion(
-      onEnter: (_) => context.read<SecaoHoverProvider>().setHover(widget.secao.localId, true),
-      onExit: (_) => context.read<SecaoHoverProvider>().setHover(widget.secao.localId, false),
-      child: Selector<SecaoHoverProvider, bool>(
-        selector: (_, hover) => hover.isDeepestHovered(widget.secao.localId),
-        builder: (context, isHovered, child) {
-          return GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: (isHovered && !isSelected) ? () => provider.selecionar(widget.secao.localId) : null,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 120),
-              margin: const EdgeInsets.symmetric(vertical: 2),
-              padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(
-                border: Border.all(
-                  color: isSelected ? _corSelecionada : (isHovered ? _corHover : Colors.transparent),
-                  width: isSelected ? 2 : 1.5,
-                ),
-                borderRadius: BorderRadius.circular(6),
-              ),
-              child: child,
-            ),
-          );
-        },
-        child: conteudo,
-      ),
-    );
+  /// Enter num item: cria outro logo abaixo, com o cursor nele.
+  void _novoItemDepois(int i) {
+    final ctrl = _novoControladorItem('');
+    final foco = _novoFocoItem(ctrl);
+    setState(() {
+      _itemCtrls.insert(i + 1, ctrl);
+      _itemFocos.insert(i + 1, foco);
+    });
+    _p.inserirItem(_id, i + 1);
+    WidgetsBinding.instance.addPostFrameCallback((_) => foco.requestFocus());
   }
 
-  Widget _buildConteudo(BuildContext context, DocumentoEditorProvider provider, bool isSelected) {
+  /// Backspace num item vazio: apaga e volta para o anterior.
+  void _apagarItem(int i) {
+    final ctrl = _itemCtrls.removeAt(i);
+    final foco = _itemFocos.removeAt(i);
+    setState(() {});
+    _p.removerItem(_id, i);
+    final anterior = i > 0 ? _itemFocos[i - 1] : _focoConteudo;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      anterior.requestFocus();
+      if (_p.campoAtivo == ctrl) _p.campoAtivo = null;
+      ctrl.dispose();
+      foco.dispose();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    _sincronizarItens();
+    // select (e não watch): digitar ou focar outra seção não redesenha
+    // todas as seções, só a que mudou de "selecionada".
+    final editando =
+        context.select<DocumentoEditorProvider, bool>((p) => p.editMode);
+    final id = _id;
+    final selecionada = context.select<DocumentoEditorProvider, bool>(
+        (p) => p.editMode && p.selectedSecaoId == id);
     final secao = widget.secao;
 
     return Padding(
-      padding: EdgeInsets.only(left: (secao.depth * 16).toDouble()),
+      padding: EdgeInsets.only(left: (secao.depth * 18).toDouble()),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (isSelected) _buildBarraDeAcoes(context, provider),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (provider.editMode) _buildCheckboxRetrabalho(context, provider),
-              Expanded(child: _buildTitulo(provider, isSelected)),
-            ],
+          // Faixa laranja na margem marca a seção com o cursor.
+          Container(
+            key: _p.ancoraDe(secao.localId),
+            padding: const EdgeInsets.only(left: 12, top: 6, bottom: 4),
+            decoration: BoxDecoration(
+              border: Border(
+                left: BorderSide(
+                  color:
+                      selecionada ? StyleProjetos.laranja : Colors.transparent,
+                  width: 2.5,
+                ),
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _titulo(editando),
+                if (secao.conteudo.isNotEmpty || editando) ...[
+                  const SizedBox(height: 6),
+                  _conteudo(editando),
+                ],
+                if (secao.itens.isNotEmpty) ...[
+                  const SizedBox(height: 6),
+                  for (var i = 0; i < secao.itens.length; i++)
+                    _item(i, editando),
+                ],
+              ],
+            ),
           ),
-          if (secao.conteudo.isNotEmpty || isSelected) ...[
-            const SizedBox(height: 4),
-            _buildConteudoTexto(provider, isSelected),
-          ],
-          if (secao.itens.isNotEmpty || isSelected) ...[
-            const SizedBox(height: 4),
-            isSelected ? _buildItensEdicao(provider) : _buildItensLeitura(),
-          ],
           for (final sub in secao.subsecoes) SecaoWidget(secao: sub),
         ],
       ),
     );
   }
 
-  Widget _buildTitulo(DocumentoEditorProvider provider, bool isSelected) {
-    final secao = widget.secao;
+  // Os campos são os mesmos editando ou não (só ficam somente leitura):
+  // trocar de modo não remonta a folha, e o texto continua selecionável.
 
-    if (isSelected) {
-      return TextField(
-        controller: _tituloCtrl,
-        style: estiloTituloSecao(secao.nivel),
-        decoration: const InputDecoration(
-          isDense: true,
-          border: InputBorder.none,
-          hintText: 'Título da seção',
-        ),
-        onChanged: (texto) => provider.atualizarTitulo(secao.localId, texto),
-      );
-    }
-
-    final vazio = secao.titulo.trim().isEmpty;
-    final estilo = estiloTituloSecao(secao.nivel);
-    return Text(
-      vazio ? 'Sem título' : secao.titulo,
-      style: vazio
-          ? estilo.copyWith(color: Colors.grey.shade400, fontStyle: FontStyle.italic)
-          : estilo,
+  Widget _titulo(bool editando) {
+    final estilo = estiloTituloSecao(widget.secao.nivel);
+    // Enter no título vai para o texto da seção (o título quebra linha
+    // sozinho, mas não aceita quebra manual).
+    return TextField(
+      controller: _tituloCtrl,
+      focusNode: _focoTitulo,
+      readOnly: !editando,
+      style: estilo,
+      maxLines: null,
+      inputFormatters: [
+        SemQuebraDeLinha(() => _focoConteudo.requestFocus()),
+      ],
+      decoration:
+          decoracaoDocumento(editando ? 'Título da seção' : 'Sem título'),
+      onChanged: _tituloCtrl.aoMudar,
     );
   }
 
-  Widget _buildConteudoTexto(DocumentoEditorProvider provider, bool isSelected) {
-    final secao = widget.secao;
-
-    if (isSelected) {
-      return TextField(
-        controller: _conteudoCtrl,
-        maxLines: null,
-        style: const TextStyle(fontSize: 14, height: 1.4),
-        decoration: const InputDecoration(
-          isDense: true,
-          border: InputBorder.none,
-          hintText: 'Clique para escrever o conteúdo desta seção...',
-        ),
-        onChanged: (texto) => provider.atualizarConteudo(secao.localId, texto),
-      );
-    }
-
-    return Text(secao.conteudo, style: const TextStyle(fontSize: 14, height: 1.4));
+  Widget _conteudo(bool editando) {
+    return TextField(
+      controller: _conteudoCtrl,
+      focusNode: _focoConteudo,
+      readOnly: !editando,
+      maxLines: null,
+      style: estiloTextoDocumento(),
+      decoration:
+          decoracaoDocumento(editando ? 'Escreva o texto desta seção…' : ''),
+      onChanged: _conteudoCtrl.aoMudar,
+    );
   }
 
-  Widget _buildItensLeitura() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: widget.secao.itens
-          .map(
-            (item) => Padding(
-              padding: const EdgeInsets.only(bottom: 2),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text('•  ', style: TextStyle(fontSize: 13)),
-                  Expanded(child: Text(item, style: const TextStyle(fontSize: 13))),
-                ],
+  Widget _item(int i, bool editando) {
+    final marcador = Padding(
+      padding: const EdgeInsets.only(top: 9, right: 10),
+      child: Container(
+        width: 5,
+        height: 5,
+        decoration: const BoxDecoration(
+            color: StyleProjetos.laranja, shape: BoxShape.circle),
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.only(left: 8, bottom: 2),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          marcador,
+          Expanded(
+            child: Focus(
+              // Backspace com o item vazio apaga o item.
+              onKeyEvent: (_, evento) {
+                if (editando &&
+                    evento is KeyDownEvent &&
+                    evento.logicalKey == LogicalKeyboardKey.backspace &&
+                    _itemCtrls[i].text.isEmpty) {
+                  _apagarItem(i);
+                  return KeyEventResult.handled;
+                }
+                return KeyEventResult.ignored;
+              },
+              child: TextField(
+                controller: _itemCtrls[i],
+                focusNode: _itemFocos[i],
+                readOnly: !editando,
+                style: estiloTextoDocumento(),
+                decoration: decoracaoDocumento(editando ? 'Item da lista' : ''),
+                onChanged: _itemCtrls[i].aoMudar,
+                onSubmitted: editando ? (_) => _novoItemDepois(i) : null,
               ),
             ),
-          )
-          .toList(),
-    );
-  }
-
-  Widget _buildItensEdicao(DocumentoEditorProvider provider) {
-    final secao = widget.secao;
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (var i = 0; i < secao.itens.length; i++)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 4),
-            child: Row(
-              children: [
-                const Text('•  ', style: TextStyle(fontSize: 13)),
-                Expanded(
-                  child: TextField(
-                    controller: _itemCtrls[i],
-                    style: const TextStyle(fontSize: 13),
-                    decoration: const InputDecoration(isDense: true, border: InputBorder.none),
-                    onChanged: (texto) => provider.atualizarItem(secao.localId, i, texto),
-                  ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.close, size: 16),
-                  visualDensity: VisualDensity.compact,
-                  onPressed: () => provider.removerItem(secao.localId, i),
-                ),
-              ],
-            ),
-          ),
-        TextButton.icon(
-          onPressed: () => provider.adicionarItem(secao.localId),
-          icon: const Icon(Icons.add, size: 14),
-          label: const Text('Item', style: TextStyle(fontSize: 12)),
-          style: TextButton.styleFrom(padding: EdgeInsets.zero, minimumSize: const Size(0, 28)),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildBarraDeAcoes(BuildContext context, DocumentoEditorProvider provider) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Wrap(
-        spacing: 6,
-        runSpacing: 4,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          _buildSeletorNivel(provider),
-          _buildBotaoAcao(
-            icon: Icons.subdirectory_arrow_right,
-            tooltip: 'Adicionar subseção',
-            onTap: () => provider.adicionarSubsecao(widget.secao.localId),
-          ),
-          _buildBotaoAcao(
-            icon: Icons.playlist_add,
-            tooltip: 'Adicionar seção irmã',
-            onTap: () => provider.adicionarSecaoIrma(widget.secao.localId),
-          ),
-          _buildBotaoAcao(
-            icon: Icons.delete_outline,
-            tooltip: 'Remover seção',
-            color: Colors.red,
-            onTap: () => _confirmarRemocao(context, provider),
-          ),
-          _buildBotaoAcao(
-            icon: Icons.check,
-            tooltip: 'Concluir edição desta seção',
-            color: Colors.green,
-            onTap: () => provider.selecionar(null),
           ),
         ],
       ),
     );
   }
+}
 
-  Widget _buildSeletorNivel(DocumentoEditorProvider provider) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [1, 2, 3].map((n) {
-        final ativo = widget.secao.nivel == n;
-        return Padding(
-          padding: const EdgeInsets.only(right: 4),
-          child: InkWell(
-            onTap: () => provider.atualizarNivel(widget.secao.localId, n),
-            borderRadius: BorderRadius.circular(4),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: ativo ? _corSelecionada : Colors.grey.shade200,
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: Text(
-                'H$n',
-                style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.bold,
-                  color: ativo ? Colors.white : Colors.grey.shade700,
-                ),
-              ),
-            ),
-          ),
-        );
-      }).toList(),
-    );
-  }
+/// Tira a quebra de linha digitada (Enter) e avisa [aoEnter]: o campo
+/// quebra linha sozinho pelo tamanho, mas Enter vai para o próximo campo.
+class SemQuebraDeLinha extends TextInputFormatter {
+  SemQuebraDeLinha(this.aoEnter);
+  final VoidCallback aoEnter;
 
-  Widget _buildBotaoAcao({
-    required IconData icon,
-    required String tooltip,
-    required VoidCallback onTap,
-    Color color = Colors.grey,
-  }) {
-    return Tooltip(
-      message: tooltip,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(4),
-        child: Container(
-          padding: const EdgeInsets.all(4),
-          decoration: BoxDecoration(color: color.withOpacity(0.12), borderRadius: BorderRadius.circular(4)),
-          child: Icon(icon, size: 16, color: color),
-        ),
-      ),
-    );
-  }
-
-  Future<void> _confirmarRemocao(BuildContext context, DocumentoEditorProvider provider) async {
-    final confirmar = await mostrarDialogo<bool>(
-      context: context,
-      builder: (ctx) => ConfirmacaoIdv(
-        titulo: 'Remover seção',
-        mensagem: 'Esta seção e tudo o que estiver dentro dela serão removidos.',
-        rotuloAcao: 'Remover seção',
-        aoConfirmar: () => Navigator.pop(ctx, true),
-      ),
-    );
-
-    if (confirmar == true) {
-      provider.removerSecao(widget.secao.localId);
-    }
-  }
-
-  // Checkbox de seleção pra retrabalho com IA — independente da seleção de
-  // edição inline (selectedSecaoId): dá pra marcar várias seções mesmo sem
-  // estar editando o texto de nenhuma delas.
-  Widget _buildCheckboxRetrabalho(BuildContext context, DocumentoEditorProvider provider) {
-    final marcada = provider.secoesSelecionadasParaRetrabalho.contains(widget.secao.localId);
-
-    return Padding(
-      padding: const EdgeInsets.only(right: 4, top: 2),
-      child: SizedBox(
-        width: 20,
-        height: 20,
-        child: Tooltip(
-          message: 'Selecionar para retrabalhar com IA',
-          child: Checkbox(
-            value: marcada,
-            onChanged: provider.retrabalhandoComIA
-                ? null
-                : (_) {
-                    final aceita = provider.alternarSelecaoParaRetrabalho(widget.secao.localId);
-                    if (!aceita) {
-                      avisar(context, 'Não dá pra selecionar uma seção junto com sua seção pai ou subseção.', tipo: TipoAviso.info);
-                    }
-                  },
-            visualDensity: VisualDensity.compact,
-            materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-          ),
-        ),
-      ),
-    );
+  @override
+  TextEditingValue formatEditUpdate(
+      TextEditingValue oldValue, TextEditingValue newValue) {
+    if (!newValue.text.contains('\n')) return newValue;
+    WidgetsBinding.instance.addPostFrameCallback((_) => aoEnter());
+    return oldValue;
   }
 }
