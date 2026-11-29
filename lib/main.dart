@@ -11,6 +11,7 @@ import 'package:fabrica_software_app/screens/Relatorio/Relatorio_Screen.dart';
 import 'package:fabrica_software_app/screens/Tecnologias/Tecnologias.dart';
 import 'package:fabrica_software_app/screens/Usuarios/usuarios.dart';
 import 'package:fabrica_software_app/services/base_api_service.dart';
+import 'package:fabrica_software_app/screens/NaoEncontrada/nao_encontrada_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'providers/usuarios_provider.dart';
@@ -66,7 +67,15 @@ class MyApp extends StatelessWidget {
         // de login/nível (GuardaRota).
         onGenerateRoute: (settings) {
           final tela = _telas[settings.name];
-          if (tela == null) return null;
+          // Endereço que não existe: página 404 (antes caía no login sem
+          // aviso). Mantém o nome digitado, que continua na barra.
+          if (tela == null) {
+            return MaterialPageRoute(
+              settings: settings,
+              builder: (_) =>
+                  NaoEncontradaScreen(rota: settings.name ?? '/'),
+            );
+          }
           return MaterialPageRoute(
             settings: settings,
             builder: (_) => GuardaRota(rota: settings.name!, tela: tela),

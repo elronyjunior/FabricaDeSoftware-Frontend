@@ -37,6 +37,12 @@ class RotasApp {
   /// Telas que não exibem o menu lateral.
   static const semMenu = {login, cadastro, recuperarSenha};
 
+  /// Todas as rotas que existem (o resto cai na página 404).
+  static const conhecidas = {
+    login, cadastro, recuperarSenha, projetos, equipes, relatorios,
+    usuarios, clientes, tecnologias, recursos, perfil,
+  };
+
   /// Níveis que podem abrir a Gestão de usuários (USUARIO não pode).
   static const niveisGestaoUsuarios = {'ADMINISTRADOR', 'MASTER'};
 
@@ -62,8 +68,14 @@ class ObservadorRotas extends NavigatorObserver with ChangeNotifier {
   String? get rotaAtual =>
       _paginas.isEmpty ? null : _paginas.last.settings.name;
 
-  bool get mostrarMenu =>
-      _paginas.isNotEmpty && !RotasApp.semMenu.contains(rotaAtual);
+  // A 404 (rota com nome que não existe) também fica sem menu. Telas
+  // abertas sem nome (ex.: Visualizar projeto) continuam com menu.
+  bool get mostrarMenu {
+    if (_paginas.isEmpty) return false;
+    final rota = rotaAtual;
+    if (rota != null && !RotasApp.conhecidas.contains(rota)) return false;
+    return !RotasApp.semMenu.contains(rota);
+  }
 
   /// Há um diálogo/modal aberto por cima da tela.
   bool get temPopup => _popups > 0;
