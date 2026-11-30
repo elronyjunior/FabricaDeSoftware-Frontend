@@ -5,6 +5,8 @@ import 'package:fabrica_software_app/Widgets/Modal_de_criacao/components/idv_for
 import 'package:fabrica_software_app/models/projeto.dart';
 import 'package:fabrica_software_app/providers/projetos_provider.dart';
 import 'package:fabrica_software_app/screens/Gerenciar_Projetos/Styles/style_projetos.dart';
+import 'package:fabrica_software_app/Widgets/Gestao/pagina_gestao.dart'
+    show acaoCompacta, BotaoLaranjaRedondo;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
@@ -91,7 +93,9 @@ class _GerenciarProjetosState extends State<GerenciarProjetos> {
       // Sem fundo próprio: o degradê vem do LayoutPrincipal e passa contínuo
       // por trás do menu e da tela (um degradê só, sem emenda).
       backgroundColor: desktop ? Colors.transparent : null,
-      body: DecoratedBox(
+      body: SizedBox.expand(
+        // A tela toda: com pouco conteúdo o degradê parava no meio.
+        child: DecoratedBox(
         decoration: desktop
             ? const BoxDecoration()
             : BoxDecoration(gradient: StyleProjetos.gradienteFundo),
@@ -107,7 +111,7 @@ class _GerenciarProjetosState extends State<GerenciarProjetos> {
                 )
               : _conteudo(false),
         ),
-      ),
+      )),
     );
   }
 
@@ -319,6 +323,10 @@ class _BotaoNovoProjeto extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (acaoCompacta(context)) {
+      return BotaoLaranjaRedondo(
+          icone: Icons.add_rounded, dica: 'Novo Projeto', aoTocar: onPressed);
+    }
     return DecoratedBox(
       decoration: BoxDecoration(
         gradient: StyleProjetos.gradienteLaranja,
@@ -571,7 +579,7 @@ class _GradeCardsState extends State<_GradeCards> {
     final projetos = widget.projetos;
     final colunas = widget.colunas;
     final linhas = (projetos.length / colunas).ceil();
-    const altura = StyleProjetos.cardAltura;
+    final altura = StyleProjetos.alturaCard(context);
 
     return LayoutBuilder(
       builder: (context, c) {

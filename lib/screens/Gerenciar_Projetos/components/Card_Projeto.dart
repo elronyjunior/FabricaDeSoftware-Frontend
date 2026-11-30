@@ -9,6 +9,7 @@ import 'package:fabrica_software_app/screens/Gerenciar_Projetos/components/visua
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:provider/provider.dart';
+import 'troca_hover.dart';
 
 class ProjectCard extends StatefulWidget {
   const ProjectCard({super.key, required this.projeto, this.aoPassarMouse});
@@ -176,21 +177,9 @@ class _ProjectCardState extends State<ProjectCard> {
                           ),
                           const Spacer(),
                           // No hover, o tipo dá lugar às ações (com fade).
-                          AnimatedSwitcher(
-                            duration: const Duration(milliseconds: 160),
-                            // Encostado à direita: o padrão centraliza, e o
-                            // tipo ficava no meio do rodapé quando a troca
-                            // era interrompida (ex.: ao fixar, o card muda
-                            // de lugar no meio da animação).
-                            layoutBuilder: (atual, anteriores) => Stack(
-                              alignment: Alignment.centerRight,
-                              children: [
-                                ...anteriores,
-                                if (atual != null) atual,
-                              ],
-                            ),
-                            child: _hover
-                                ? Row(
+                          TrocaHover(
+                            hover: _hover,
+                            acoes: Row(
                                     key: const ValueKey('acoes'),
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
@@ -221,8 +210,8 @@ class _ProjectCardState extends State<ProjectCard> {
                                         onTap: _excluir,
                                       ),
                                     ],
-                                  )
-                                : Row(
+                                  ),
+                            normal: Row(
                                     key: const ValueKey('tipo'),
                                     mainAxisSize: MainAxisSize.min,
                                     children: [

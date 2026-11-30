@@ -227,7 +227,9 @@ class _PaginaGestaoState<T> extends State<PaginaGestao<T>> {
     return Scaffold(
       drawer: BarraLateral.drawer(context),
       backgroundColor: desktop ? Colors.transparent : null,
-      body: DecoratedBox(
+      body: SizedBox.expand(
+        // A tela toda: com pouco conteúdo o degradê parava no meio.
+        child: DecoratedBox(
         decoration: desktop
             ? const BoxDecoration()
             : BoxDecoration(gradient: StyleProjetos.gradienteFundo),
@@ -240,7 +242,7 @@ class _PaginaGestaoState<T> extends State<PaginaGestao<T>> {
                 )
               : _conteudo(false),
         ),
-      ),
+      )),
     );
   }
 
@@ -554,7 +556,7 @@ class _PaginaGestaoState<T> extends State<PaginaGestao<T>> {
           return Padding(
             padding: const EdgeInsets.only(bottom: _espacoGrade),
             child: SizedBox(
-              height: StyleProjetos.cardAltura,
+              height: StyleProjetos.alturaCard(context),
               child: Stack(
                 clipBehavior: Clip.none,
                 children: [
@@ -564,7 +566,7 @@ class _PaginaGestaoState<T> extends State<PaginaGestao<T>> {
                       left: (k % colunas) * (larguraCard + _espacoGrade),
                       top: 0,
                       width: larguraCard,
-                      height: StyleProjetos.cardAltura,
+                      height: StyleProjetos.alturaCard(context),
                       child: MouseRegion(
                         onEnter: (_) => setState(() => _cardEmCima = k),
                         onExit: (_) {
@@ -899,6 +901,60 @@ class EtiquetaGestao extends StatelessWidget {
 // Barra: botão novo, filtro, pesquisa, ferramentas
 // =====================================================================
 
+/// Celular: a ação principal do cabeçalho vira um botão redondo só com o
+/// ícone (o rótulo vai para a dica), para o título da página caber.
+bool acaoCompacta(BuildContext context) =>
+    MediaQuery.sizeOf(context).width < 600;
+
+class BotaoLaranjaRedondo extends StatelessWidget {
+  const BotaoLaranjaRedondo({
+    super.key,
+    required this.icone,
+    required this.dica,
+    required this.aoTocar,
+    this.carregando = false,
+  });
+  final IconData icone;
+  final String dica;
+  final VoidCallback? aoTocar;
+  final bool carregando;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: dica,
+      child: Semantics(
+        button: true,
+        label: dica,
+        child: Material(
+          shape: const CircleBorder(),
+          clipBehavior: Clip.antiAlias,
+          color: Colors.transparent,
+          child: Ink(
+            width: 46,
+            height: 46,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: StyleProjetos.gradienteLaranja,
+            ),
+            child: InkWell(
+              onTap: carregando ? null : aoTocar,
+              child: Center(
+                child: carregando
+                    ? const SizedBox.square(
+                        dimension: 16,
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2, color: Colors.white))
+                    : Icon(icone, size: 20, color: Colors.white),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class BotaoNovoGestao extends StatelessWidget {
   const BotaoNovoGestao(
       {super.key, required this.rotulo, required this.aoTocar});
@@ -907,6 +963,10 @@ class BotaoNovoGestao extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (acaoCompacta(context)) {
+      return BotaoLaranjaRedondo(
+          icone: Icons.add_rounded, dica: rotulo, aoTocar: aoTocar);
+    }
     return DecoratedBox(
       decoration: BoxDecoration(
         gradient: StyleProjetos.gradienteLaranja,

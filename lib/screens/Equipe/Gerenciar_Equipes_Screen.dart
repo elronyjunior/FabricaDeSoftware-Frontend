@@ -80,7 +80,9 @@ class _TelaEquipesState extends State<_TelaEquipes> {
     return Scaffold(
       drawer: BarraLateral.drawer(context),
       backgroundColor: desktop ? Colors.transparent : null,
-      body: DecoratedBox(
+      body: SizedBox.expand(
+        // A tela toda: com pouco conteúdo o degradê parava no meio.
+        child: DecoratedBox(
         decoration: desktop
             ? const BoxDecoration()
             : BoxDecoration(gradient: StyleProjetos.gradienteFundo),
@@ -93,7 +95,7 @@ class _TelaEquipesState extends State<_TelaEquipes> {
                 )
               : _conteudo(false),
         ),
-      ),
+      )),
     );
   }
 

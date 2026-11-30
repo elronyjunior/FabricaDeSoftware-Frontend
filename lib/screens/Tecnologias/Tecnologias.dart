@@ -7,6 +7,7 @@ import 'package:fabrica_software_app/screens/Tecnologias/components/Tecnologia_m
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:provider/provider.dart';
+import 'package:fabrica_software_app/screens/Gerenciar_Projetos/components/troca_hover.dart';
 
 /// Gestão de Tecnologias em cards no mesmo formato dos cards de Projetos,
 /// com a barra padrão das telas de gestão (Filtro lateral, pesquisa,
@@ -103,7 +104,7 @@ class _CardTecnologiaState extends State<_CardTecnologia> {
         duration: Duration(milliseconds: _pressionado ? 90 : 220),
         curve: Curves.easeOutCubic,
         child: Container(
-          height: StyleProjetos.cardAltura,
+          height: StyleProjetos.alturaCard(context),
           decoration: StyleProjetos.superficieCard(),
           child: Material(
             color: Colors.transparent,
@@ -169,18 +170,9 @@ class _CardTecnologiaState extends State<_CardTecnologia> {
                       child: Row(
                         children: [
                           const Spacer(),
-                          AnimatedSwitcher(
-                            duration: const Duration(milliseconds: 160),
-                            // Encostado à direita (o padrão centraliza).
-                            layoutBuilder: (atual, anteriores) => Stack(
-                              alignment: Alignment.centerRight,
-                              children: [
-                                ...anteriores,
-                                if (atual != null) atual,
-                              ],
-                            ),
-                            child: _hover
-                                ? Row(
+                          TrocaHover(
+                            hover: _hover,
+                            acoes: Row(
                                     key: const ValueKey('acoes'),
                                     mainAxisSize: MainAxisSize.min,
                                     children: [
@@ -204,8 +196,8 @@ class _CardTecnologiaState extends State<_CardTecnologia> {
                                             TecnologiaModalMode.delete),
                                       ),
                                     ],
-                                  )
-                                : Text(
+                                  ),
+                            normal: Text(
                                     widget.categoria.toUpperCase(),
                                     key: const ValueKey('categoria'),
                                     maxLines: 1,

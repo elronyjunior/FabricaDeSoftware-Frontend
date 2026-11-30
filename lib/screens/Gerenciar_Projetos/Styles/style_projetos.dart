@@ -102,6 +102,10 @@ class StyleProjetos {
   /// Tom do vidro fumê do menu aberto (a opacidade é aplicada no menu).
   static const Color vidroEscuro = Color(0xFF2B2B36);
   static const double cardAltura = 214;
+
+  /// No celular o card fica mais baixo (sobrava espaço vazio no meio).
+  static double alturaCard(BuildContext context) =>
+      MediaQuery.sizeOf(context).width < 600 ? 186 : cardAltura;
   static const double cardRaio = 14;
   static const double controleAltura = 30; // filtro e pesquisa
   static const double botaoRaio = 14; // Novo Projeto

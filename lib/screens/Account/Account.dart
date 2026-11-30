@@ -111,7 +111,9 @@ class _AccountState extends State<Account> {
     return Scaffold(
       drawer: BarraLateral.drawer(context),
       backgroundColor: desktop ? Colors.transparent : null,
-      body: DecoratedBox(
+      body: SizedBox.expand(
+        // A tela toda: com pouco conteúdo o degradê parava no meio.
+        child: DecoratedBox(
         decoration: desktop
             ? const BoxDecoration()
             : BoxDecoration(gradient: StyleProjetos.gradienteFundo),
@@ -124,7 +126,7 @@ class _AccountState extends State<Account> {
                 )
               : _conteudo(false),
         ),
-      ),
+      )),
     );
   }
 
