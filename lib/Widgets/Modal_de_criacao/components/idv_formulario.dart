@@ -276,14 +276,15 @@ class _Marcador extends StatelessWidget {
       width: 20,
       height: 20,
       decoration: BoxDecoration(
-        color: marcado ? CoresIdv.azul : Colors.white,
+        // Cores do tema (branco fixo sumia no modo escuro).
+        color: marcado ? CoresIdv.azul : CoresIdv.campo,
         borderRadius: BorderRadius.circular(6),
         border: Border.all(
             color: marcado ? CoresIdv.azul : StyleProjetos.tinta(0x59),
             width: 1.5),
       ),
       child: marcado
-          ? const Icon(Icons.check_rounded, size: 14, color: Colors.white)
+          ? Icon(Icons.check_rounded, size: 14, color: CoresIdv.superficie)
           : null,
     );
   }
@@ -613,7 +614,8 @@ class _BuscaSelecaoIdvState extends State<BuscaSelecaoIdv> {
     final detalhe = widget.detalhe?.call(item);
 
     return Material(
-      color: marcado ? CoresIdv.azulSuave : Colors.white,
+      // Fundo do tema: branco fixo deixava a lista branca no modo escuro.
+      color: marcado ? CoresIdv.azulSuave : CoresIdv.superficie,
       child: InkWell(
         onTap: () {
           widget.aoAlternar(item);

@@ -219,7 +219,7 @@ class _ChatIAPanelState extends State<ChatIAPanel> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
         decoration: BoxDecoration(
-          color: doUsuario ? CoresIdv.azul : Colors.white,
+          color: doUsuario ? CoresIdv.azul : CoresIdv.superficie,
           borderRadius: BorderRadius.only(
             topLeft: raio,
             topRight: raio,
