@@ -111,13 +111,13 @@ void main() {
       await _abrir(tester, api);
 
       expect(find.text('Verificando conexão com o GitHub…'), findsOneWidget);
-      expect(find.text('Nome do repositório'), findsNothing);
+      expect(find.textContaining('Nome do repositório'), findsNothing);
 
       api.statusPendente!.complete(_conectado);
       await _assentar(tester);
 
       expect(find.text('Verificando conexão com o GitHub…'), findsNothing);
-      expect(find.text('Nome do repositório'), findsOneWidget);
+      expect(find.textContaining('Nome do repositório'), findsOneWidget);
     });
 
     testWidgets('servidor sem GitHub configurado: mensagem e só "Fechar"', (tester) async {
@@ -144,7 +144,7 @@ void main() {
       await _assentar(tester);
 
       expect(find.text('Erro interno do servidor.'), findsNothing);
-      expect(find.text('Nome do repositório'), findsOneWidget);
+      expect(find.textContaining('Nome do repositório'), findsOneWidget);
     });
 
     testWidgets('não conectado: "Conectar ao GitHub" abre o navegador externo e aguarda a autorização', (tester) async {
@@ -597,7 +597,7 @@ void main() {
         findsOneWidget,
       );
       expect(find.byKey(const Key('erro-publicacao')), findsNothing); // erro é no campo, não em banner
-      expect(find.text('Nome do repositório'), findsOneWidget); // continua no formulário
+      expect(find.textContaining('Nome do repositório'), findsOneWidget); // continua no formulário
       expect(_habilitado(tester, 'Publicar'), isTrue);
 
       await tester.enterText(find.byKey(const Key('nome-repositorio')), 'loja-virtual-2');
@@ -627,7 +627,7 @@ void main() {
       expect(find.text('Conectar ao GitHub'), findsOneWidget);
       expect(find.byKey(const Key('erro-conexao')), findsOneWidget);
       expect(find.textContaining('Sua conta do GitHub não está conectada'), findsOneWidget);
-      expect(find.text('Nome do repositório'), findsNothing);
+      expect(find.textContaining('Nome do repositório'), findsNothing);
       expect(api.chamadasDesconectar, 0);
     });
 
@@ -700,7 +700,7 @@ void main() {
       expect(find.text('Reconectar GitHub'), findsOneWidget);
       expect(find.text('Tentar de novo'), findsNothing); // sem reconectar, falharia de novo
       // 502 não é "sessão expirada": continua no formulário, sem tela de login.
-      expect(find.text('Nome do repositório'), findsOneWidget);
+      expect(find.textContaining('Nome do repositório'), findsOneWidget);
 
       await tester.tap(find.text('Reconectar GitHub'));
       await _assentar(tester);
@@ -747,7 +747,7 @@ void main() {
 
       expect(find.text('descricao muito longa'), findsOneWidget);
       expect(find.text('Tentar de novo'), findsNothing);
-      expect(find.text('Nome do repositório'), findsOneWidget);
+      expect(find.textContaining('Nome do repositório'), findsOneWidget);
     });
 
     testWidgets('falha de rede: mensagem amigável (sem texto técnico) e "Tentar de novo"', (tester) async {

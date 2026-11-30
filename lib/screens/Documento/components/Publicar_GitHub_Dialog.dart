@@ -3,23 +3,26 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:fabrica_software_app/Widgets/Modal_de_criacao/components/idv_formulario.dart';
+import 'package:fabrica_software_app/Widgets/Modal_de_criacao/components/painel_idv.dart';
 import 'package:fabrica_software_app/models/codigo_fonte.dart';
 import 'package:fabrica_software_app/models/github_publicacao.dart';
+import 'package:fabrica_software_app/screens/Gerenciar_Projetos/Styles/style_projetos.dart';
 import 'package:fabrica_software_app/services/github_service.dart';
 import 'package:fabrica_software_app/utils/abrir_url.dart';
 import 'package:fabrica_software_app/utils/cancelamento_polling.dart';
 import 'package:fabrica_software_app/utils/mensagem_erro.dart';
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:google_fonts/google_fonts.dart';
 
-const _corPrimaria = Color(0xFF8B5CF6);
 const int _limiteDescricao = 350;
 
 enum _Passo { verificando, erroStatus, naoConfigurado, desconectado, aguardando, formulario, publicado }
 
 enum _TipoCaixa { aviso, erro, info }
 
-/// Diálogo "Publicar no GitHub".
+/// Diálogo "Publicar no GitHub", no cartão das confirmações da IDV.
 ///
 /// Passo 1 - conexão: consulta GET /github/status. Se o servidor não tem o
 /// GitHub configurado, avisa; se o usuário ainda não conectou a própria
@@ -443,7 +446,7 @@ class _PublicarGithubDialogState extends State<PublicarGithubDialog> {
   Widget build(BuildContext context) {
     final tamanho = MediaQuery.sizeOf(context);
     final estreito = tamanho.width < 600;
-    final margemHorizontal = estreito ? 16.0 : 24.0;
+    final margemHorizontal = estreito ? 20.0 : 28.0;
 
     return PopScope(
       // Enquanto publica, o diálogo não fecha; depois de publicar (ou de
@@ -454,26 +457,33 @@ class _PublicarGithubDialogState extends State<PublicarGithubDialog> {
         if (didPop) return;
         if (!_publicando && _repositorioParaDevolver != null) _fechar();
       },
+      // Mesmo cartão das confirmações da IDV (ConfirmacaoIdv): superfície do
+      // tema, cantos grandes e o tema da IDV para os campos e botões.
       child: Dialog(
-        backgroundColor: Colors.white,
-        insetPadding: EdgeInsets.symmetric(horizontal: estreito ? 12 : 40, vertical: 24),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        backgroundColor: StyleProjetos.superficie,
+        surfaceTintColor: Colors.transparent,
+        insetPadding: EdgeInsets.symmetric(horizontal: estreito ? 16 : 40, vertical: 24),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(StyleProjetos.sidebarAbertaRaio)),
         clipBehavior: Clip.antiAlias,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxWidth: 520, maxHeight: tamanho.height * 0.9),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _buildCabecalho(margemHorizontal),
-              Flexible(
-                child: SingleChildScrollView(
-                  padding: EdgeInsets.fromLTRB(margemHorizontal, 20, margemHorizontal, 16),
-                  child: _buildCorpo(),
+        child: Theme(
+          data: temaIdv(Theme.of(context)),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: 540, maxHeight: tamanho.height * 0.9),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _buildCabecalho(margemHorizontal),
+                Divider(height: 1, color: StyleProjetos.tinta(0x1F)),
+                Flexible(
+                  child: SingleChildScrollView(
+                    padding: EdgeInsets.fromLTRB(margemHorizontal, 22, margemHorizontal, 18),
+                    child: _buildCorpo(),
+                  ),
                 ),
-              ),
-              _buildRodape(margemHorizontal),
-            ],
+                _buildRodape(margemHorizontal),
+              ],
+            ),
           ),
         ),
       ),
@@ -481,34 +491,37 @@ class _PublicarGithubDialogState extends State<PublicarGithubDialog> {
   }
 
   Widget _buildCabecalho(double margemHorizontal) {
-    return Container(
-      padding: EdgeInsets.fromLTRB(margemHorizontal, 20, 12, 16),
-      decoration: BoxDecoration(
-        color: _corPrimaria.withValues(alpha: 0.06),
-        border: Border(bottom: BorderSide(color: _corPrimaria.withValues(alpha: 0.12))),
-      ),
+    return Padding(
+      padding: EdgeInsets.fromLTRB(margemHorizontal, 22, 14, 18),
       child: Row(
         children: [
           Container(
-            padding: const EdgeInsets.all(10),
-            decoration: BoxDecoration(
-              color: _corPrimaria.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: const Icon(FontAwesomeIcons.github, color: _corPrimaria, size: 18),
+            width: 42,
+            height: 42,
+            alignment: Alignment.center,
+            decoration: const BoxDecoration(shape: BoxShape.circle, gradient: StyleProjetos.gradienteLaranja),
+            child: const Icon(FontAwesomeIcons.github, color: Colors.white, size: 19),
           ),
-          const SizedBox(width: 12),
+          const SizedBox(width: 14),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text('Publicar no GitHub', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                Text(
+                  'Publicar no GitHub',
+                  style: GoogleFonts.inter(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                    color: StyleProjetos.texto,
+                    letterSpacing: -0.2,
+                  ),
+                ),
                 const SizedBox(height: 2),
                 Text(
                   _republicando
                       ? 'Envie o código de novo para o repositório existente'
                       : 'Envie o código gerado para um repositório seu',
-                  style: const TextStyle(fontSize: 12.5, color: Colors.grey),
+                  style: fonteIdv(tamanho: 12.5, cor: StyleProjetos.textoSecundario),
                 ),
               ],
             ),
@@ -516,8 +529,7 @@ class _PublicarGithubDialogState extends State<PublicarGithubDialog> {
           IconButton(
             tooltip: 'Fechar',
             onPressed: _publicando ? null : _fechar,
-            icon: const Icon(Icons.close),
-            color: Colors.grey.shade600,
+            icon: Icon(Icons.close, color: StyleProjetos.textoSecundario),
           ),
         ],
       ),
@@ -529,12 +541,16 @@ class _PublicarGithubDialogState extends State<PublicarGithubDialog> {
       case _Passo.verificando:
         return _buildCarregando('Verificando conexão com o GitHub…');
       case _Passo.erroStatus:
-        return _buildCaixa(tipo: _TipoCaixa.erro, icone: Icons.error_outline, texto: _erroPasso ?? 'Erro inesperado.');
+        return _buildCaixa(
+          tipo: _TipoCaixa.erro,
+          icone: FontAwesomeIcons.circleExclamation,
+          texto: _erroPasso ?? 'Erro inesperado.',
+        );
       case _Passo.naoConfigurado:
         return _buildCaixa(
           key: const Key('github-nao-configurado'),
           tipo: _TipoCaixa.aviso,
-          icone: Icons.settings_outlined,
+          icone: FontAwesomeIcons.gear,
           texto: 'A integração com o GitHub não está configurada neste servidor.',
         );
       case _Passo.desconectado:
@@ -555,9 +571,9 @@ class _PublicarGithubDialogState extends State<PublicarGithubDialog> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const CircularProgressIndicator(color: _corPrimaria),
+            const CircularProgressIndicator(color: CoresIdv.laranja),
             const SizedBox(height: 16),
-            Text(texto, style: const TextStyle(color: Colors.grey)),
+            Text(texto, style: fonteIdv(cor: StyleProjetos.textoSecundario)),
           ],
         ),
       ),
@@ -572,15 +588,15 @@ class _PublicarGithubDialogState extends State<PublicarGithubDialog> {
           _buildCaixa(
             key: const Key('erro-conexao'),
             tipo: _TipoCaixa.erro,
-            icone: Icons.error_outline,
+            icone: FontAwesomeIcons.circleExclamation,
             texto: _erroPasso!,
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
         ],
-        const Text(
+        Text(
           'Conecte a sua conta do GitHub para publicar o código num repositório seu. '
           'Você será levado ao GitHub para autorizar o acesso e depois volta para cá.',
-          style: TextStyle(fontSize: 13.5, height: 1.4),
+          style: fonteIdv(tamanho: 14, cor: StyleProjetos.textoSecundario, altura: 1.45),
         ),
       ],
     );
@@ -591,17 +607,17 @@ class _PublicarGithubDialogState extends State<PublicarGithubDialog> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         _buildCarregando('Aguardando autorização no navegador…'),
-        const Text(
+        Text(
           'Conclua a autorização na janela do GitHub. Esta tela atualiza sozinha quando a conexão for confirmada.',
           textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 12.5, color: Colors.grey, height: 1.4),
+          style: fonteIdv(tamanho: 12.5, cor: StyleProjetos.textoSecundario, altura: 1.4),
         ),
         if (_navegadorNaoAbriu) ...[
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
           _buildCaixa(
             key: const Key('aviso-navegador'),
             tipo: _TipoCaixa.aviso,
-            icone: Icons.open_in_browser,
+            icone: FontAwesomeIcons.arrowUpRightFromSquare,
             texto: 'Não foi possível abrir o navegador automaticamente. Toque em “Abrir novamente”.',
           ),
         ],
@@ -628,33 +644,42 @@ class _PublicarGithubDialogState extends State<PublicarGithubDialog> {
     final erroDoNome = _erroDoNome;
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            const Icon(FontAwesomeIcons.github, size: 16, color: Colors.black87),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Text(
-                _login != null ? '@$_login' : 'Conta conectada',
-                key: const Key('login-github'),
-                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14),
-                overflow: TextOverflow.ellipsis,
+        // Conta conectada, num campo da IDV.
+        Container(
+          padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
+          decoration: BoxDecoration(
+            color: CoresIdv.campo,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: CoresIdv.borda),
+          ),
+          child: Row(
+            children: [
+              Icon(FontAwesomeIcons.github, size: 16, color: StyleProjetos.texto),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  _login != null ? '@$_login' : 'Conta conectada',
+                  key: const Key('login-github'),
+                  style: fonteIdv(tamanho: 14, peso: FontWeight.w600),
+                  overflow: TextOverflow.ellipsis,
+                ),
               ),
-            ),
-            TextButton(
-              onPressed: (_publicando || _desconectando) ? null : _desconectar,
-              style: TextButton.styleFrom(foregroundColor: Colors.grey.shade700, visualDensity: VisualDensity.compact),
-              child: const Text('Desconectar', style: TextStyle(fontSize: 12.5)),
-            ),
-          ],
+              TextButton(
+                onPressed: (_publicando || _desconectando) ? null : _desconectar,
+                style: TextButton.styleFrom(
+                  foregroundColor: StyleProjetos.textoSecundario,
+                  visualDensity: VisualDensity.compact,
+                  textStyle: fonteIdv(tamanho: 12.5, peso: FontWeight.w600),
+                ),
+                child: const Text('Desconectar'),
+              ),
+            ],
+          ),
         ),
-        const SizedBox(height: 14),
-        const Text(
-          'Nome do repositório',
-          style: TextStyle(fontWeight: FontWeight.w600, color: Colors.grey, fontSize: 13),
-        ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 20),
+        const RotuloIdv('Nome do repositório', obrigatorio: true),
         TextField(
           key: const Key('nome-repositorio'),
           controller: _nomeController,
@@ -664,48 +689,47 @@ class _PublicarGithubDialogState extends State<PublicarGithubDialog> {
           enableSuggestions: false,
           onChanged: (_) => setState(() => _erroNome = null),
           onSubmitted: (_) => _publicar(),
-          decoration: _inputDecoration(hint: 'meu-projeto').copyWith(
+          style: fonteIdv(),
+          decoration: decoracaoCampoIdv(dica: 'meu-projeto').copyWith(
             errorText: erroDoNome,
             errorMaxLines: 3,
             helperText: _republicando ? 'O repositório já existe: o nome não pode ser alterado.' : null,
             helperMaxLines: 2,
+            helperStyle: fonteIdv(tamanho: 12, cor: StyleProjetos.textoSecundario),
           ),
         ),
         if (!_republicando) ...[
-          const SizedBox(height: 16),
-          const Text(
-            'Descrição (opcional)',
-            style: TextStyle(fontWeight: FontWeight.w600, color: Colors.grey, fontSize: 13),
-          ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 18),
+          const RotuloIdv('Descrição (opcional)'),
           TextField(
             key: const Key('descricao-repositorio'),
             controller: _descricaoController,
             enabled: !_publicando,
             maxLength: _limiteDescricao,
             maxLines: 2,
-            decoration: _inputDecoration(hint: 'Uma frase sobre o que o projeto faz'),
+            style: fonteIdv(),
+            decoration: decoracaoCampoIdv(dica: 'Uma frase sobre o que o projeto faz'),
           ),
           SwitchListTile(
             key: const Key('switch-privado'),
             contentPadding: EdgeInsets.zero,
             value: _privado,
-            activeTrackColor: _corPrimaria,
+            activeTrackColor: CoresIdv.laranja,
             onChanged: _publicando ? null : (valor) => setState(() => _privado = valor),
-            title: const Text('Repositório privado', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14)),
+            title: Text('Repositório privado', style: fonteIdv(tamanho: 14, peso: FontWeight.w600)),
             subtitle: Text(
               _privado
                   ? 'Só você (e quem você convidar) poderá ver o repositório.'
                   : 'Qualquer pessoa na internet poderá ver o repositório.',
-              style: const TextStyle(fontSize: 12),
+              style: fonteIdv(tamanho: 12.5, cor: StyleProjetos.textoSecundario),
             ),
           ),
         ],
-        const SizedBox(height: 8),
+        const SizedBox(height: 10),
         _buildCaixa(
           key: const Key('aviso-publicacao'),
           tipo: _TipoCaixa.info,
-          icone: Icons.info_outline,
+          icone: FontAwesomeIcons.circleInfo,
           texto: _textoDoAviso(),
         ),
         if (_erroPublicacao != null) ...[
@@ -720,26 +744,24 @@ class _PublicarGithubDialogState extends State<PublicarGithubDialog> {
     final urlRepo = _repositorioUrlComErro;
     final acoes = <Widget>[
       if (_semPermissao)
-        ElevatedButton.icon(
+        BotaoPrincipalIdv(
           key: const Key('reconectar-github'),
-          onPressed: (_desconectando || _conectando) ? null : _reconectar,
-          icon: const Icon(FontAwesomeIcons.github, size: 16),
-          label: const Text('Reconectar GitHub'),
-          style: _estiloBotaoPrimario(),
+          rotulo: 'Reconectar GitHub',
+          aoTocar: (_desconectando || _conectando) ? null : _reconectar,
         ),
       if (urlRepo != null)
-        OutlinedButton.icon(
+        BotaoSecundarioIdv(
           key: const Key('abrir-repositorio-parcial'),
-          onPressed: () => _abrirRepositorio(urlRepo),
-          icon: const Icon(Icons.open_in_new, size: 16),
-          label: const Text('Abrir repositório'),
+          rotulo: 'Abrir repositório',
+          icone: FontAwesomeIcons.arrowUpRightFromSquare,
+          aoTocar: () => _abrirRepositorio(urlRepo),
         ),
       if (_podeTentarDeNovo)
-        OutlinedButton.icon(
+        BotaoSecundarioIdv(
           key: const Key('tentar-de-novo-publicacao'),
-          onPressed: _publicando ? null : _publicar,
-          icon: const Icon(Icons.refresh, size: 16),
-          label: const Text('Tentar de novo'),
+          rotulo: 'Tentar de novo',
+          icone: FontAwesomeIcons.rotateRight,
+          aoTocar: _publicando ? null : _publicar,
         ),
     ];
 
@@ -749,12 +771,12 @@ class _PublicarGithubDialogState extends State<PublicarGithubDialog> {
         _buildCaixa(
           key: const Key('erro-publicacao'),
           tipo: _TipoCaixa.erro,
-          icone: Icons.error_outline,
+          icone: FontAwesomeIcons.circleExclamation,
           texto: _erroPublicacao!,
         ),
         if (acoes.isNotEmpty) ...[
-          const SizedBox(height: 8),
-          Wrap(spacing: 8, runSpacing: 8, children: acoes),
+          const SizedBox(height: 10),
+          Wrap(spacing: 10, runSpacing: 8, children: acoes),
         ],
       ],
     );
@@ -767,19 +789,21 @@ class _PublicarGithubDialogState extends State<PublicarGithubDialog> {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
+        const SizedBox(height: 6),
         Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(color: Colors.green.shade50, shape: BoxShape.circle),
-          child: Icon(Icons.check_circle_outline, color: Colors.green.shade600, size: 40),
+          width: 64,
+          height: 64,
+          decoration: BoxDecoration(color: CoresIdv.verde.withValues(alpha: 0.12), shape: BoxShape.circle),
+          child: const Icon(FontAwesomeIcons.circleCheck, color: CoresIdv.verde, size: 28),
         ),
-        const SizedBox(height: 12),
-        const Text('Publicado!', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+        const SizedBox(height: 14),
+        Text('Publicado!', style: fonteIdv(tamanho: 20, peso: FontWeight.w700)),
         const SizedBox(height: 8),
         Text(
           '${repo.nomeCompleto} · ${repo.privado ? 'privado' : 'público'}',
           key: const Key('repositorio-publicado'),
           textAlign: TextAlign.center,
-          style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
+          style: fonteIdv(tamanho: 14, peso: FontWeight.w600),
         ),
         if (resultado.publicados > 0) ...[
           const SizedBox(height: 4),
@@ -788,34 +812,39 @@ class _PublicarGithubDialogState extends State<PublicarGithubDialog> {
                 ? '1 arquivo enviado num único commit.'
                 : '${resultado.publicados} arquivos enviados num único commit.',
             textAlign: TextAlign.center,
-            style: TextStyle(fontSize: 13, color: Colors.grey.shade700),
+            style: fonteIdv(tamanho: 13, cor: StyleProjetos.textoSecundario),
           ),
         ],
         if (resultado.ignorados.isNotEmpty) ...[
           const SizedBox(height: 12),
-          ExpansionTile(
-            key: const Key('arquivos-ignorados'),
-            tilePadding: EdgeInsets.zero,
-            shape: const Border(),
-            collapsedShape: const Border(),
-            expandedCrossAxisAlignment: CrossAxisAlignment.start,
-            expandedAlignment: Alignment.centerLeft,
-            title: Text(
-              resultado.ignorados.length == 1
-                  ? '1 arquivo não foi enviado'
-                  : '${resultado.ignorados.length} arquivos não foram enviados',
-              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: Color(0xFF92400E)),
-            ),
-            children: [
-              for (final ignorado in resultado.ignorados)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 4),
-                  child: Text(
-                    ignorado.motivo == null ? ignorado.caminho : '${ignorado.caminho} — ${ignorado.motivo}',
-                    style: TextStyle(fontSize: 12, color: Colors.grey.shade700),
+          Theme(
+            data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
+            child: ExpansionTile(
+              key: const Key('arquivos-ignorados'),
+              tilePadding: EdgeInsets.zero,
+              shape: const Border(),
+              collapsedShape: const Border(),
+              iconColor: CoresIdv.laranja,
+              collapsedIconColor: StyleProjetos.textoSecundario,
+              expandedCrossAxisAlignment: CrossAxisAlignment.start,
+              expandedAlignment: Alignment.centerLeft,
+              title: Text(
+                resultado.ignorados.length == 1
+                    ? '1 arquivo não foi enviado'
+                    : '${resultado.ignorados.length} arquivos não foram enviados',
+                style: fonteIdv(tamanho: 13, peso: FontWeight.w600, cor: CoresIdv.laranja),
+              ),
+              children: [
+                for (final ignorado in resultado.ignorados)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: Text(
+                      ignorado.motivo == null ? ignorado.caminho : '${ignorado.caminho} — ${ignorado.motivo}',
+                      style: fonteIdv(tamanho: 12.5, cor: StyleProjetos.textoSecundario),
+                    ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ],
       ],
@@ -828,160 +857,113 @@ class _PublicarGithubDialogState extends State<PublicarGithubDialog> {
     final botoes = _botoesDoRodape();
     if (botoes.isEmpty) return const SizedBox.shrink();
 
-    return Container(
-      padding: EdgeInsets.fromLTRB(margemHorizontal, 14, margemHorizontal, 18),
-      decoration: BoxDecoration(border: Border(top: BorderSide(color: Colors.grey.shade200))),
-      child: Wrap(
-        alignment: WrapAlignment.end,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 12,
-        runSpacing: 8,
-        children: botoes,
-      ),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Divider(height: 1, color: StyleProjetos.tinta(0x1F)),
+        Padding(
+          padding: EdgeInsets.fromLTRB(margemHorizontal, 16, margemHorizontal, 18),
+          // Encostados à direita; em tela estreita quebram de linha e
+          // encolhem em vez de estourar.
+          child: Wrap(
+            alignment: WrapAlignment.end,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 12,
+            runSpacing: 10,
+            children: [for (final b in botoes) FittedBox(fit: BoxFit.scaleDown, child: b)],
+          ),
+        ),
+      ],
     );
   }
 
   List<Widget> _botoesDoRodape() {
-    final cancelar = TextButton(
-      onPressed: _fechar,
-      child: const Text('Cancelar', style: TextStyle(color: Colors.grey)),
-    );
+    final cancelar = BotaoSecundarioIdv(rotulo: 'Cancelar', aoTocar: _fechar);
+    final fechar = BotaoSecundarioIdv(rotulo: 'Fechar', aoTocar: _fechar);
 
     switch (_passo) {
       case _Passo.verificando:
         return [cancelar];
       case _Passo.erroStatus:
         return [
-          TextButton(onPressed: _fechar, child: const Text('Fechar', style: TextStyle(color: Colors.grey))),
-          ElevatedButton.icon(
-            onPressed: _verificarStatus,
-            icon: const Icon(Icons.refresh, size: 18),
-            label: const Text('Tentar de novo'),
-            style: _estiloBotaoPrimario(),
-          ),
+          fechar,
+          BotaoPrincipalIdv(rotulo: 'Tentar de novo', aoTocar: _verificarStatus),
         ];
       case _Passo.naoConfigurado:
-        return [TextButton(onPressed: _fechar, child: const Text('Fechar', style: TextStyle(color: Colors.grey)))];
+        return [fechar];
       case _Passo.desconectado:
         return [
           cancelar,
-          ElevatedButton.icon(
-            onPressed: _conectando ? null : _conectar,
-            icon: _conectando
-                ? const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
-                  )
-                : const Icon(FontAwesomeIcons.github, size: 16),
-            label: const Text('Conectar ao GitHub'),
-            style: _estiloBotaoPrimario(),
+          BotaoPrincipalIdv(
+            rotulo: 'Conectar ao GitHub',
+            // O texto fica visível enquanto o link de autorização é pedido.
+            aoTocar: _conectando ? null : _conectar,
           ),
         ];
       case _Passo.aguardando:
         return [
-          TextButton(onPressed: _reabrirNavegador, child: const Text('Abrir novamente')),
-          OutlinedButton(onPressed: _cancelarConexao, child: const Text('Cancelar')),
+          TextButton(
+            onPressed: _reabrirNavegador,
+            style: TextButton.styleFrom(
+              foregroundColor: CoresIdv.laranja,
+              textStyle: fonteIdv(tamanho: 14, peso: FontWeight.w600),
+            ),
+            child: const Text('Abrir novamente'),
+          ),
+          BotaoSecundarioIdv(rotulo: 'Cancelar', aoTocar: _cancelarConexao),
         ];
       case _Passo.formulario:
         return [
-          TextButton(
-            onPressed: _publicando ? null : _fechar,
-            child: const Text('Cancelar', style: TextStyle(color: Colors.grey)),
-          ),
-          ElevatedButton.icon(
-            onPressed: (_publicando || nomeRepoErro(_nome) != null) ? null : _publicar,
-            icon: _publicando
-                ? const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
-                  )
-                : const Icon(Icons.cloud_upload_outlined, size: 18),
-            label: Text(_publicando ? 'Publicando…' : 'Publicar'),
-            style: _estiloBotaoPrimario(),
+          BotaoSecundarioIdv(rotulo: 'Cancelar', aoTocar: _publicando ? null : _fechar),
+          // O texto continua visível durante o envio ("Publicando…").
+          BotaoPrincipalIdv(
+            rotulo: _publicando ? 'Publicando…' : 'Publicar',
+            aoTocar: (_publicando || nomeRepoErro(_nome) != null) ? null : _publicar,
           ),
         ];
       case _Passo.publicado:
         return [
-          TextButton(onPressed: _fechar, child: const Text('Fechar', style: TextStyle(color: Colors.grey))),
-          ElevatedButton.icon(
-            onPressed: () => _abrirRepositorio(_resultado?.repositorio.url),
-            icon: const Icon(Icons.open_in_new, size: 18),
-            label: const Text('Abrir no GitHub'),
-            style: _estiloBotaoPrimario(),
+          fechar,
+          BotaoPrincipalIdv(
+            rotulo: 'Abrir no GitHub',
+            aoTocar: () => _abrirRepositorio(_resultado?.repositorio.url),
           ),
         ];
     }
   }
 
-  ButtonStyle _estiloBotaoPrimario() {
-    return ElevatedButton.styleFrom(
-      backgroundColor: _corPrimaria,
-      foregroundColor: Colors.white,
-      disabledBackgroundColor: _corPrimaria.withValues(alpha: 0.6),
-      disabledForegroundColor: Colors.white,
-      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 16),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-    );
-  }
-
-  InputDecoration _inputDecoration({required String hint}) {
-    return InputDecoration(
-      hintText: hint,
-      filled: true,
-      fillColor: const Color(0xFFF7F7FB),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none),
-      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide.none),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: const BorderSide(color: _corPrimaria, width: 1.6),
-      ),
-      errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: BorderSide(color: Colors.red.shade400),
-      ),
-      focusedErrorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(10),
-        borderSide: BorderSide(color: Colors.red.shade400, width: 1.6),
-      ),
-    );
-  }
-
+  /// Aviso em bloco (erro, atenção, informação) no estilo dos avisos da IDV:
+  /// fundo suave da cor, ícone colorido e o texto no tom do tema.
   Widget _buildCaixa({
     Key? key,
     required _TipoCaixa tipo,
     required IconData icone,
     required String texto,
   }) {
-    final cores = switch (tipo) {
-      _TipoCaixa.aviso => (fundo: const Color(0xFFFFFBEB), borda: const Color(0xFFFDE68A), texto: const Color(0xFF92400E)),
-      _TipoCaixa.erro => (fundo: const Color(0xFFFEF2F2), borda: const Color(0xFFFECACA), texto: const Color(0xFF991B1B)),
-      _TipoCaixa.info => (
-          fundo: _corPrimaria.withValues(alpha: 0.06),
-          borda: _corPrimaria.withValues(alpha: 0.2),
-          texto: const Color(0xFF5B21B6),
-        ),
+    final cor = switch (tipo) {
+      _TipoCaixa.erro => CoresIdv.vermelho,
+      _TipoCaixa.aviso => const Color(0xFFE0A100),
+      _TipoCaixa.info => CoresIdv.laranja,
     };
 
     return Container(
       key: key,
       width: double.infinity,
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: BoxDecoration(
-        color: cores.fundo,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: cores.borda),
+        color: cor.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icone, size: 18, color: cores.texto),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(texto, style: TextStyle(fontSize: 12.5, color: cores.texto, height: 1.35)),
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: Icon(icone, size: 15, color: cor),
           ),
+          const SizedBox(width: 10),
+          Expanded(child: Text(texto, style: fonteIdv(tamanho: 13, altura: 1.4))),
         ],
       ),
     );
