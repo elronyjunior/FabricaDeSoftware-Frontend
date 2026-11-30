@@ -169,7 +169,9 @@ class _Moldura extends StatelessWidget {
     return Scaffold(
       drawer: BarraLateral.drawer(context),
       backgroundColor: desktop ? Colors.transparent : null,
-      body: DecoratedBox(
+      body: SizedBox.expand(
+        // A tela toda: com pouco conteúdo o degradê parava no meio.
+        child: DecoratedBox(
         decoration: desktop
             ? const BoxDecoration()
             : BoxDecoration(gradient: StyleProjetos.gradienteFundo),
@@ -189,7 +191,7 @@ class _Moldura extends StatelessWidget {
             ),
           ),
         ),
-      ),
+      )),
     );
   }
 }
@@ -211,6 +213,9 @@ class _CabecalhoDocumento extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Celular: sem o ícone do arquivo e com o nome menor, para o nome e
+    // os menus terem espaço.
+    final estreito = MediaQuery.sizeOf(context).width < 600;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
@@ -220,8 +225,8 @@ class _CabecalhoDocumento extends StatelessWidget {
           icon: Icon(FontAwesomeIcons.arrowLeft,
               color: StyleProjetos.azulEscuro),
         ),
-        const SizedBox(width: 6),
-        Container(
+        SizedBox(width: estreito ? 0 : 6),
+        if (!estreito) Container(
           width: 42,
           height: 42,
           alignment: Alignment.center,
@@ -232,7 +237,7 @@ class _CabecalhoDocumento extends StatelessWidget {
           child: const FaIcon(FontAwesomeIcons.fileLines,
               size: 18, color: Colors.white),
         ),
-        const SizedBox(width: 14),
+        SizedBox(width: estreito ? 2 : 14),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -241,7 +246,8 @@ class _CabecalhoDocumento extends StatelessWidget {
               Text(nome,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: fonteIdv(tamanho: 19, peso: FontWeight.w700)),
+                  style: fonteIdv(
+                      tamanho: estreito ? 16 : 19, peso: FontWeight.w700)),
               if (menus.isNotEmpty || status != null) ...[
                 const SizedBox(height: 2),
                 // Uma linha só (rola para o lado em tela estreita): ao
@@ -267,7 +273,7 @@ class _CabecalhoDocumento extends StatelessWidget {
             ],
           ),
         ),
-        for (final a in acoes) ...[const SizedBox(width: 10), a],
+        for (final a in acoes) ...[SizedBox(width: estreito ? 6 : 10), a],
       ],
     );
   }
@@ -411,6 +417,35 @@ class _EditorDocumentoState extends State<_EditorDocumento> {
     } catch (_) {
       if (mounted) avisar(context, 'Não foi possível gerar o PDF.');
     }
+  }
+
+  /// Tela sem espaço para o painel da estrutura: abre por baixo e fecha
+  /// ao escolher uma seção.
+  void _estruturaEmFolha(DocumentoEditorProvider p) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: StyleProjetos.superficie,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20))),
+      builder: (ctx) => SafeArea(
+        child: ConstrainedBox(
+          constraints:
+              BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.7),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(12, 14, 12, 8),
+            child: _Estrutura(
+              documento: p.documento!,
+              selecionada: p.selectedSecaoId,
+              aoEscolher: (id) {
+                Navigator.pop(ctx);
+                _irPara(id, p);
+              },
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _salvarAgora(DocumentoEditorProvider p) async {
@@ -591,9 +626,11 @@ class _EditorDocumentoState extends State<_EditorDocumento> {
                 buscando: _buscando,
                 aoBuscar: _buscando ? _fecharBusca : _abrirBusca,
                 aoReferenciar: _referenciarTabela,
-                estruturaVisivel: _mostrarEstrutura,
-                aoEstrutura: () =>
-                    setState(() => _mostrarEstrutura = !_mostrarEstrutura),
+                estruturaVisivel: largo && _mostrarEstrutura,
+                aoEstrutura: largo
+                    ? () =>
+                        setState(() => _mostrarEstrutura = !_mostrarEstrutura)
+                    : () => _estruturaEmFolha(prov),
               ),
             ),
       corpo: _corpo(p, carregando, temDoc, retrabalhando, largo),
@@ -701,7 +738,7 @@ class _EditorDocumentoState extends State<_EditorDocumento> {
                     if (_buscando)
                       Positioned(
                         top: 8,
-                        right: 16,
+                        right: MediaQuery.sizeOf(context).width < 600 ? 8 : 16,
                         child: _BarraBusca(
                           controle: _buscaCtrl,
                           foco: _focoBusca,
@@ -767,7 +804,10 @@ class _Folha extends StatelessWidget {
           child: _campo(
             editando: editando,
             controle: tituloCtrl,
-            estilo: fonteIdv(tamanho: 28, peso: FontWeight.w700, altura: 1.25),
+            estilo: fonteIdv(
+                tamanho: MediaQuery.sizeOf(context).width < 700 ? 22 : 28,
+                peso: FontWeight.w700,
+                altura: 1.25),
             dica: 'Título do documento',
             semQuebra: true,
           ),
@@ -822,9 +862,15 @@ class _Folha extends StatelessWidget {
       ],
     );
 
+    // Celular: margens de folha menores e sem a altura de A4 (a folha
+    // ocupava a tela toda com 72px de margem de cada lado).
+    final estreito = MediaQuery.sizeOf(context).width < 700;
     final pagina = Container(
-      constraints: BoxConstraints(minHeight: larguraPagina * 1.414),
-      padding: const EdgeInsets.fromLTRB(72, 64, 72, 72),
+      constraints: BoxConstraints(
+          minHeight: estreito ? 0 : larguraPagina * 1.414),
+      padding: estreito
+          ? const EdgeInsets.fromLTRB(20, 24, 20, 32)
+          : const EdgeInsets.fromLTRB(72, 64, 72, 72),
       decoration: BoxDecoration(
         color: StyleProjetos.superficie,
         borderRadius: BorderRadius.circular(10),
@@ -844,7 +890,8 @@ class _Folha extends StatelessWidget {
 
     return SingleChildScrollView(
       controller: rolagem,
-      padding: const EdgeInsets.only(bottom: 40, left: 4, right: 4, top: 2),
+      padding: EdgeInsets.only(
+          bottom: 40, left: estreito ? 0 : 4, right: estreito ? 0 : 4, top: 2),
       child: Center(
         child: SizedBox(
           width: larguraPagina * zoom,
@@ -1075,6 +1122,7 @@ class _SeletorModo extends StatelessWidget {
   Widget build(BuildContext context) {
     final atual =
         _modos.firstWhere((m) => m.$1 == modo, orElse: () => _modos.first);
+    final compacto = MediaQuery.sizeOf(context).width < 600;
     return PopupMenuButton<String>(
       tooltip: 'Modo',
       offset: const Offset(0, 50),
@@ -1111,17 +1159,21 @@ class _SeletorModo extends StatelessWidget {
           ),
       ],
       child: Container(
-        height: 46,
-        padding: const EdgeInsets.symmetric(horizontal: 18),
+        height: compacto ? 40 : 46,
+        padding: EdgeInsets.symmetric(horizontal: compacto ? 12 : 18),
         decoration: ShapeDecoration(
           color: StyleProjetos.superficie,
           shape:
               StadiumBorder(side: BorderSide(color: StyleProjetos.tinta(0x33))),
         ),
+        // Celular: só o ícone do modo (o nome aparece no menu).
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           FaIcon(atual.$3, size: 14, color: StyleProjetos.laranja),
-          const SizedBox(width: 10),
-          Text(atual.$2, style: fonteIdv(tamanho: 14, peso: FontWeight.w600)),
+          if (!compacto) ...[
+            const SizedBox(width: 10),
+            Text(atual.$2,
+                style: fonteIdv(tamanho: 14, peso: FontWeight.w600)),
+          ],
           const SizedBox(width: 8),
           FaIcon(FontAwesomeIcons.chevronDown,
               size: 10, color: StyleProjetos.textoSecundario),
@@ -1169,6 +1221,7 @@ class _BarraFerramentas extends StatelessWidget {
     final sel = editando ? p.selectedSecaoId : null;
     final nivel =
         sel == null ? null : p.documento?.buscarPorLocalId(sel)?.nivel;
+    final estreito = MediaQuery.sizeOf(context).width < 700;
 
     Widget divisoria() => Container(
           width: 1,
@@ -1209,21 +1262,24 @@ class _BarraFerramentas extends StatelessWidget {
               aoTocar: p.modoRevisao ? null : aoBuscar,
             ),
             divisoria(),
-            _Ferramenta(
-                icone: FontAwesomeIcons.minus,
-                dica: 'Diminuir zoom',
-                aoTocar: zoom > 0.5 ? () => aoZoom(-1) : null),
-            SizedBox(
-              width: 48,
-              child: Text('${(zoom * 100).round()}%',
-                  textAlign: TextAlign.center,
-                  style: fonteIdv(tamanho: 13, peso: FontWeight.w600)),
-            ),
-            _Ferramenta(
-                icone: FontAwesomeIcons.plus,
-                dica: 'Aumentar zoom',
-                aoTocar: zoom < 1.5 ? () => aoZoom(1) : null),
-            divisoria(),
+            // Celular: a folha já ocupa a largura toda; zoom só atrapalha.
+            if (!estreito) ...[
+              _Ferramenta(
+                  icone: FontAwesomeIcons.minus,
+                  dica: 'Diminuir zoom',
+                  aoTocar: zoom > 0.5 ? () => aoZoom(-1) : null),
+              SizedBox(
+                width: 48,
+                child: Text('${(zoom * 100).round()}%',
+                    textAlign: TextAlign.center,
+                    style: fonteIdv(tamanho: 13, peso: FontWeight.w600)),
+              ),
+              _Ferramenta(
+                  icone: FontAwesomeIcons.plus,
+                  dica: 'Aumentar zoom',
+                  aoTocar: zoom < 1.5 ? () => aoZoom(1) : null),
+              divisoria(),
+            ],
             if (p.modoRevisao) ...[
               const _LegendaAlteracoes(compacta: true),
             ] else ...[
@@ -1909,7 +1965,8 @@ class _BarraBusca extends StatelessWidget {
       shadowColor: StyleProjetos.tinta(0x33),
       borderRadius: BorderRadius.circular(16),
       child: Container(
-        width: 380,
+        // Nunca mais larga que a tela (no celular ficava cortada à esquerda).
+        width: (MediaQuery.sizeOf(context).width - 32).clamp(240.0, 380.0),
         padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
         child: ListenableBuilder(
           listenable: busca,

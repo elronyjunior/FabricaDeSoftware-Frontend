@@ -215,7 +215,9 @@ class _SecaoWidgetState extends State<SecaoWidget> {
     final secao = widget.secao;
 
     return Padding(
-      padding: EdgeInsets.only(left: (secao.depth * 18).toDouble()),
+      padding: EdgeInsets.only(
+          left: secao.depth *
+              (MediaQuery.sizeOf(context).width < 700 ? 10.0 : 18.0)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

@@ -185,7 +185,11 @@ class _TabelaEditavelState extends State<TabelaEditavel> {
                   cor: _vermelho),
           ]),
           const SizedBox(height: 10),
-          Table(
+          LayoutBuilder(builder: (context, c) {
+            // Celular: cada coluna com largura mínima e a tabela rola para
+            // o lado (espremida, o texto quebrava letra a letra).
+            final minima = colunas * 130.0 + (editando ? 34 : 0);
+            final tabela = Table(
             border: TableBorder(
               horizontalInside: borda,
               verticalInside: borda,
@@ -243,7 +247,13 @@ class _TabelaEditavelState extends State<TabelaEditavel> {
                     ),
                 ]),
             ],
-          ),
+          );
+            if (c.maxWidth >= minima) return tabela;
+            return SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: SizedBox(width: minima, child: tabela),
+            );
+          }),
           if (editando) ...[
             const SizedBox(height: 6),
             TextButton.icon(
