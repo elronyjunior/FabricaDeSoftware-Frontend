@@ -25,6 +25,58 @@ class GithubStatus {
   }
 }
 
+/// Um repositório da conta conectada em que ela pode escrever
+/// (item de GET /github/repositorios).
+class RepositorioDisponivel {
+  final String owner;
+  final String nome;
+  final String url;
+  final bool privado;
+  final String branchPadrao;
+
+  const RepositorioDisponivel({
+    required this.owner,
+    required this.nome,
+    this.url = '',
+    this.privado = false,
+    this.branchPadrao = 'main',
+  });
+
+  String get nomeCompleto => '$owner/$nome';
+
+  /// null se o item não tem dono e nome.
+  static RepositorioDisponivel? tryFromJson(Map<String, dynamic> json) {
+    final owner = lerTextoOpcional(json['owner']);
+    final nome = lerTextoOpcional(json['nome']);
+    if (owner == null || nome == null) return null;
+    return RepositorioDisponivel(
+      owner: owner,
+      nome: nome,
+      url: lerTextoOpcional(json['url']) ?? '',
+      privado: lerBool(json['privado']) ?? false,
+      branchPadrao: lerTextoOpcional(json['branch_padrao']) ?? 'main',
+    );
+  }
+}
+
+/// Resposta de GET /github/repositorios.
+class ListaRepositoriosGithub {
+  final String? login;
+  final List<RepositorioDisponivel> repositorios;
+
+  const ListaRepositoriosGithub({this.login, this.repositorios = const []});
+
+  factory ListaRepositoriosGithub.fromJson(Map<String, dynamic> json) {
+    final repositorios = <RepositorioDisponivel>[];
+    for (final item in lerLista(json['repositorios'])) {
+      final mapa = lerMapa(item);
+      final repo = mapa == null ? null : RepositorioDisponivel.tryFromJson(mapa);
+      if (repo != null) repositorios.add(repo);
+    }
+    return ListaRepositoriosGithub(login: lerTextoOpcional(json['login']), repositorios: repositorios);
+  }
+}
+
 /// Resposta de POST /github/oauth/iniciar.
 class ConexaoGithubIniciada {
   /// URL de autorização do GitHub (abrir no navegador externo).

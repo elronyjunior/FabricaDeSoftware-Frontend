@@ -75,6 +75,10 @@ abstract class GithubApi {
   /// DELETE /github/conexao (idempotente).
   Future<void> desconectar();
 
+  /// GET /github/repositorios: repositórios da conta conectada em que ela
+  /// pode escrever (412 se não conectada).
+  Future<ListaRepositoriosGithub> listarRepositorios();
+
   /// POST /documentos/:id/publicar-github
   Future<ResultadoPublicacao> publicar(
     int documentoId, {
@@ -118,6 +122,15 @@ class GithubService implements GithubApi {
     final resposta = await _http.deleteByPath('/github/conexao');
     if (respostaOk(resposta)) return;
     throw _erroGithub(resposta, padrao: 'Não foi possível desconectar a conta do GitHub.');
+  }
+
+  @override
+  Future<ListaRepositoriosGithub> listarRepositorios() async {
+    final resposta = await _http.get('/github/repositorios');
+    if (resposta.statusCode == 200) {
+      return ListaRepositoriosGithub.fromJson(corpoComoMapa(resposta));
+    }
+    throw _erroGithub(resposta, padrao: 'Não foi possível listar os seus repositórios do GitHub.');
   }
 
   @override

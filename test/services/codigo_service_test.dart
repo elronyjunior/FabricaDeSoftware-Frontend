@@ -151,6 +151,74 @@ void main() {
       expect(corpos[1], {'projetoId': 2, 'documentosIds': <int>[]});
     });
 
+    test('envia o destino no GitHub (repositório novo ou existente) em "repositorio"', () async {
+      final corpos = <Map<String, dynamic>>[];
+
+      await comHttpFalso(
+        (requisicao) async {
+          corpos.add(corpoDaRequisicao(requisicao));
+          return respostaJson(202, {'jobId': 'j'});
+        },
+        () async {
+          await _servico().iniciarGeracaoCodigo(
+            projetoId: 1,
+            repositorio: const DestinoCodigo.novo(nome: 'loja-virtual', privado: false),
+          );
+          await _servico().iniciarGeracaoCodigo(
+            projetoId: 1,
+            repositorio: const DestinoCodigo.existente(nomeCompleto: 'maria/site'),
+          );
+        },
+      );
+
+      expect(corpos[0]['repositorio'], {'tipo': 'novo', 'nome': 'loja-virtual', 'privado': false});
+      expect(corpos[1]['repositorio'], {'tipo': 'existente', 'nome_completo': 'maria/site'});
+    });
+
+    test('destino inválido (412 sem GitHub conectado) vira erro com a mensagem do backend', () async {
+      final chamada = comHttpFalso(
+        (_) async => respostaJson(412, {
+          'codigo': 'github_nao_conectado',
+          'message': 'Conecte sua conta do GitHub antes de escolher onde o código vai ficar.',
+        }),
+        () => _servico().iniciarGeracaoCodigo(
+          projetoId: 1,
+          repositorio: const DestinoCodigo.novo(nome: 'x'),
+        ),
+      );
+
+      await expectLater(
+        chamada,
+        throwsA(isA<ApiException>()
+            .having((e) => e.statusCode, 'statusCode', 412)
+            .having((e) => e.message, 'message', contains('Conecte sua conta do GitHub'))),
+      );
+    });
+
+    test('resultado do job traz o resultado da publicação no GitHub', () {
+      final resultado = ResultadoGeracaoCodigo.fromJson({
+        'documento': {'id': 9},
+        'github': {
+          'ok': true,
+          'publicados': 3,
+          'repositorio': {
+            'url': 'https://github.com/maria/site',
+            'owner': 'maria',
+            'nome': 'site',
+            'branch': 'fabrica-de-software/codigo-1',
+            'branch_url': 'https://github.com/maria/site/tree/fabrica-de-software/codigo-1',
+            'commit_sha': 'abc',
+          },
+        },
+      });
+
+      expect(resultado.github!.ok, isTrue);
+      expect(resultado.github!.publicados, 3);
+      expect(resultado.github!.repositorio!.nomeCompleto, 'maria/site');
+      expect(resultado.github!.urlParaAbrir, 'https://github.com/maria/site/tree/fabrica-de-software/codigo-1');
+      expect(ResultadoGeracaoCodigo.fromJson({}).github, isNull);
+    });
+
     test('409 com jobId REANEXA ao job ativo (não é erro)', () async {
       final inicio = await comHttpFalso(
         (_) async => respostaJson(409, {'message': 'Já existe uma geração em andamento', 'jobId': 'job-ativo'}),
@@ -191,7 +259,7 @@ void main() {
       await expectLater(chamada, throwsA(isA<ApiException>()));
     });
 
-    test('falha de rede propaga ClientException (após as tentativas do BaseApiService)', () async {
+    test('falha de rede propaga ClientException, sem repetir o POST', () async {
       var tentativas = 0;
       final chamada = comHttpFalso(
         (_) async {
@@ -202,7 +270,9 @@ void main() {
       );
 
       await expectLater(chamada, throwsA(isA<http.ClientException>()));
-      expect(tentativas, 3); // 1 + 2 retentativas
+      // O BaseApiService só repete GET em falha de rede: repetir o POST
+      // poderia disparar duas gerações (caras) no servidor.
+      expect(tentativas, 1);
     });
   });
 

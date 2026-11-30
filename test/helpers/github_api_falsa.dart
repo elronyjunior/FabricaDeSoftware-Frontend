@@ -62,6 +62,24 @@ class GithubApiFalsa implements GithubApi {
     if (erro != null) throw erro;
   }
 
+  /// Resposta de listarRepositorios() (ListaRepositoriosGithub ou erro).
+  Object repositorios = const ListaRepositoriosGithub(
+    login: 'maria',
+    repositorios: [
+      RepositorioDisponivel(owner: 'maria', nome: 'loja-virtual', url: 'https://github.com/maria/loja-virtual'),
+      RepositorioDisponivel(owner: 'maria', nome: 'site-pessoal', url: 'https://github.com/maria/site-pessoal'),
+    ],
+  );
+  int chamadasListarRepositorios = 0;
+
+  @override
+  Future<ListaRepositoriosGithub> listarRepositorios() async {
+    chamadasListarRepositorios++;
+    final resposta = repositorios;
+    if (resposta is ListaRepositoriosGithub) return resposta;
+    throw resposta;
+  }
+
   @override
   Future<ResultadoPublicacao> publicar(
     int documentoId, {

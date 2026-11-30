@@ -1,11 +1,14 @@
 import 'dart:async';
 
 import 'package:fabrica_software_app/models/codigo_fonte.dart';
+import 'package:fabrica_software_app/models/github_publicacao.dart';
 import 'package:fabrica_software_app/screens/Documento/Gerar_Codigo_Modal.dart';
 import 'package:fabrica_software_app/services/base_api_service.dart';
 import 'package:fabrica_software_app/services/codigo_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../helpers/github_api_falsa.dart';
 
 /// Fake da API de geração. Herda o polling REAL de CodigoApi: só o acesso ao
 /// backend (contexto, iniciar, status) é falso e roteirizado pelo teste.
@@ -47,11 +50,13 @@ class _ApiFalsa extends CodigoApi {
     required int projetoId,
     String? instrucoesExtras,
     List<int>? documentosIds,
+    DestinoCodigo? repositorio,
   }) async {
     iniciadas.add({
       'projetoId': projetoId,
       'instrucoesExtras': instrucoesExtras,
       'documentosIds': documentosIds,
+      'repositorio': repositorio?.toJson(),
     });
     final pendente = inicioPendente;
     if (pendente != null) return pendente.future;
@@ -133,7 +138,11 @@ Future<_Host> _abrirModal(
   WidgetTester tester,
   _ApiFalsa api, {
   Size tamanho = const Size(1000, 1100),
+  GithubApiFalsa? github,
+  List<Uri>? urlsAbertas,
 }) async {
+  // Padrão: servidor SEM GitHub configurado (o modal se comporta como antes).
+  final githubFalso = github ?? GithubApiFalsa(status: const GithubStatus(configurado: false));
   tester.view.physicalSize = tamanho;
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
@@ -151,6 +160,13 @@ Future<_Host> _abrirModal(
                   builder: (_) => ModalGerarCodigoIA(
                     projetoId: 7,
                     service: api,
+                    github: githubFalso,
+                    abrirUrl: (url) async {
+                      urlsAbertas?.add(url);
+                      return true;
+                    },
+                    intervaloPollingGithub: const Duration(milliseconds: 100),
+                    tempoLimiteConexaoGithub: const Duration(seconds: 5),
                     onSuccess: () => host.sucessos++,
                   ),
                 );
@@ -190,7 +206,171 @@ LinearProgressIndicator _barra(WidgetTester tester) {
   return tester.widget<LinearProgressIndicator>(find.byKey(const Key('barra-progresso')));
 }
 
+StatusGeracaoCodigo _doneComGithub(Map<String, dynamic> github) {
+  final base = _done(problemas: 0);
+  return StatusGeracaoCodigo(
+    id: base.id,
+    status: base.status,
+    stage: base.stage,
+    result: ResultadoGeracaoCodigo(
+      message: base.result!.message,
+      documento: base.result!.documento,
+      resumo: base.result!.resumo,
+      github: ResultadoGithubGeracao.tryFromJson(github),
+    ),
+  );
+}
+
+Future<void> _carregarFormulario(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 300));
+}
+
+Future<void> _escolherDestino(WidgetTester tester, String rotulo) async {
+  await tester.ensureVisible(find.text(rotulo));
+  await tester.tap(find.text(rotulo));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 300));
+}
+
 void main() {
+  group('destino no GitHub', () {
+    testWidgets('sem GitHub configurado: só no sistema, e a geração vai sem repositório', (tester) async {
+      final api = _ApiFalsa()..statuses.add(_done());
+      await _abrirModal(tester, api);
+      await _carregarFormulario(tester);
+
+      expect(find.byKey(const Key('destino-sem-github')), findsOneWidget);
+      expect(find.byKey(const Key('opcoes-destino')), findsNothing);
+
+      await _tocarGerar(tester);
+      expect(api.iniciadas.single['repositorio'], isNull);
+    });
+
+    testWidgets('repositório NOVO: sugere o nome pelo projeto e envia nome + visibilidade', (tester) async {
+      final api = _ApiFalsa()..statuses.add(_done());
+      await _abrirModal(tester, api, github: GithubApiFalsa());
+      await _carregarFormulario(tester);
+
+      expect(find.byKey(const Key('opcoes-destino')), findsOneWidget);
+      await _escolherDestino(tester, 'Repositório novo');
+
+      final campo = tester.widget<TextField>(find.byKey(const Key('nome-repositorio')));
+      expect(campo.controller!.text, 'loja-virtual'); // de "Loja Virtual"
+      expect(find.text('maria /'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('repositorio-privado'))); // vira público
+      await tester.pump();
+
+      await _tocarGerar(tester);
+      expect(api.iniciadas.single['repositorio'], {'tipo': 'novo', 'nome': 'loja-virtual', 'privado': false});
+    });
+
+    testWidgets('nome de repositório inválido desabilita o "Gerar código"', (tester) async {
+      final api = _ApiFalsa();
+      await _abrirModal(tester, api, github: GithubApiFalsa());
+      await _carregarFormulario(tester);
+      await _escolherDestino(tester, 'Repositório novo');
+
+      await tester.enterText(find.byKey(const Key('nome-repositorio')), 'nome com espaço');
+      await tester.pump();
+
+      expect(find.textContaining('Use apenas letras'), findsOneWidget);
+      expect(_habilitado(tester, 'Gerar código'), isFalse);
+    });
+
+    testWidgets('repositório EXISTENTE: lista os repositórios e envia o escolhido', (tester) async {
+      final api = _ApiFalsa()..statuses.add(_done());
+      final github = GithubApiFalsa();
+      await _abrirModal(tester, api, github: github);
+      await _carregarFormulario(tester);
+      await _escolherDestino(tester, 'Repositório existente');
+
+      expect(github.chamadasListarRepositorios, 1);
+      expect(find.textContaining('branch novo'), findsOneWidget);
+      expect(_habilitado(tester, 'Gerar código'), isFalse); // nada escolhido ainda
+
+      await tester.tap(find.byKey(const Key('selecao-repositorio')));
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.text('maria/site-pessoal').last);
+      await tester.pump(const Duration(milliseconds: 400));
+
+      expect(_habilitado(tester, 'Gerar código'), isTrue);
+      await _tocarGerar(tester);
+      expect(api.iniciadas.single['repositorio'], {'tipo': 'existente', 'nome_completo': 'maria/site-pessoal'});
+    });
+
+    testWidgets('sem conta conectada: "Conectar GitHub" abre a autorização e libera o formulário ao conectar',
+        (tester) async {
+      final api = _ApiFalsa();
+      final github = GithubApiFalsa(status: const GithubStatus(configurado: true, conectado: false))
+        ..statuses.add(const GithubStatus(configurado: true, conectado: true, login: 'maria'));
+      final urls = <Uri>[];
+      await _abrirModal(tester, api, github: github, urlsAbertas: urls);
+      await _carregarFormulario(tester);
+      await _escolherDestino(tester, 'Repositório novo');
+
+      expect(find.byKey(const Key('aviso-conectar-github')), findsOneWidget);
+      expect(_habilitado(tester, 'Gerar código'), isFalse);
+
+      await tester.ensureVisible(find.text('Conectar GitHub'));
+      await tester.tap(find.text('Conectar GitHub'));
+      await tester.pump();
+      await tester.pump();
+      expect(urls.single.host, 'github.com');
+      expect(find.text('Aguardando a autorização…'), findsOneWidget);
+
+      await tester.pump(const Duration(milliseconds: 150)); // 1º ciclo do polling
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.byKey(const Key('nome-repositorio')), findsOneWidget);
+      expect(_habilitado(tester, 'Gerar código'), isTrue);
+    });
+
+    testWidgets('ao final mostra onde o código foi publicado e abre o GitHub', (tester) async {
+      final api = _ApiFalsa()
+        ..statuses.add(_doneComGithub({
+          'ok': true,
+          'publicados': 24,
+          'repositorio': {
+            'url': 'https://github.com/maria/loja-virtual',
+            'owner': 'maria',
+            'nome': 'loja-virtual',
+            'branch': 'main',
+            'commit_sha': 'abc1234567',
+          },
+        }));
+      final urls = <Uri>[];
+      await _abrirModal(tester, api, github: GithubApiFalsa(), urlsAbertas: urls);
+      await _carregarFormulario(tester);
+      await _escolherDestino(tester, 'Repositório novo');
+      await _tocarGerar(tester);
+      await _avancar(tester);
+
+      expect(find.textContaining('Publicado no GitHub em maria/loja-virtual'), findsOneWidget);
+      await tester.tap(find.text('Abrir no GitHub'));
+      await tester.pump();
+      expect(urls.single.toString(), 'https://github.com/maria/loja-virtual');
+    });
+
+    testWidgets('falha ao publicar: avisa que o código ficou salvo e oferece o repositório parcial', (tester) async {
+      final api = _ApiFalsa()
+        ..statuses.add(_doneComGithub({
+          'ok': false,
+          'message': 'O código foi salvo no sistema, mas não foi enviado ao GitHub. Use "Publicar no GitHub" para tentar de novo.',
+          'repositorio_url': 'https://github.com/maria/loja-virtual',
+        }));
+      await _abrirModal(tester, api, github: GithubApiFalsa());
+      await _carregarFormulario(tester);
+      await _escolherDestino(tester, 'Repositório novo');
+      await _tocarGerar(tester);
+      await _avancar(tester);
+
+      expect(find.textContaining('mas não foi enviado ao GitHub'), findsOneWidget);
+      expect(find.text('Abrir repositório'), findsOneWidget);
+    });
+  });
+
   group('carregamento do contexto', () {
     testWidgets('mostra o carregamento e depois o formulário', (tester) async {
       final api = _ApiFalsa()..contextoPendente = Completer<ContextoCodigo>();

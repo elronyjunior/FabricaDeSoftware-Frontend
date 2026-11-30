@@ -712,6 +712,8 @@ String rotuloEtapaGeracao(String? stage, [ProgressoGeracao? progresso]) {
       return 'Verificando a consistência entre os arquivos…';
     case 'salvando_documento':
       return 'Salvando o código gerado…';
+    case 'publicando_github':
+      return 'Enviando o código para o GitHub…';
     case null:
     case '':
       return 'Iniciando a geração…';
@@ -802,13 +804,86 @@ class ResumoGeracao {
   }
 }
 
+/// Onde o código gerado vai ficar no GitHub do usuário (campo `repositorio`
+/// de POST /ai/gerar-codigo). Sem destino, o código fica só no sistema.
+class DestinoCodigo {
+  /// 'novo' | 'existente'
+  final String tipo;
+
+  /// Repositório novo: o nome (o dono é a conta conectada).
+  final String? nome;
+  final bool privado;
+
+  /// Repositório existente: "dono/repositorio" (o código vai num branch novo).
+  final String? nomeCompleto;
+
+  const DestinoCodigo.novo({required String this.nome, this.privado = true})
+      : tipo = 'novo',
+        nomeCompleto = null;
+
+  const DestinoCodigo.existente({required String this.nomeCompleto})
+      : tipo = 'existente',
+        nome = null,
+        privado = true;
+
+  Map<String, dynamic> toJson() => tipo == 'novo'
+      ? {'tipo': 'novo', 'nome': nome, 'privado': privado}
+      : {'tipo': 'existente', 'nome_completo': nomeCompleto};
+}
+
+/// `result.github` do job: como foi a publicação no GitHub ao final da
+/// geração. Uma falha aqui NÃO desfaz a geração (o código fica salvo no
+/// sistema e o botão "Publicar no GitHub" serve de nova tentativa).
+class ResultadoGithubGeracao {
+  final bool ok;
+  final RepositorioGithub? repositorio;
+
+  /// Repositório existente: link direto para o branch novo.
+  final String? branchUrl;
+  final String? message;
+
+  /// Em falha parcial: o repositório que já existe no GitHub.
+  final String? repositorioUrl;
+  final int publicados;
+
+  const ResultadoGithubGeracao({
+    required this.ok,
+    this.repositorio,
+    this.branchUrl,
+    this.message,
+    this.repositorioUrl,
+    this.publicados = 0,
+  });
+
+  static ResultadoGithubGeracao? tryFromJson(dynamic json) {
+    final mapa = lerMapa(json);
+    if (mapa == null) return null;
+    final repoMapa = lerMapa(mapa['repositorio']);
+    return ResultadoGithubGeracao(
+      ok: lerBool(mapa['ok']) ?? false,
+      repositorio: RepositorioGithub.tryParse(mapa['repositorio']),
+      branchUrl: repoMapa != null ? lerTextoOpcional(repoMapa['branch_url']) : null,
+      message: lerTextoOpcional(mapa['message']),
+      repositorioUrl: lerTextoOpcional(mapa['repositorio_url']),
+      publicados: lerInt(mapa['publicados']) ?? 0,
+    );
+  }
+
+  /// Melhor link para abrir: o branch (repositório existente), o repositório
+  /// publicado ou o repositório parcial de uma falha.
+  String? get urlParaAbrir => branchUrl ?? repositorio?.url ?? repositorioUrl;
+}
+
 /// `result` do job quando `status == 'done'`.
 class ResultadoGeracaoCodigo {
   final String? message;
   final DocumentoGerado? documento;
   final ResumoGeracao resumo;
 
-  const ResultadoGeracaoCodigo({this.message, this.documento, this.resumo = const ResumoGeracao()});
+  /// null quando a geração não tinha destino no GitHub.
+  final ResultadoGithubGeracao? github;
+
+  const ResultadoGeracaoCodigo({this.message, this.documento, this.resumo = const ResumoGeracao(), this.github});
 
   factory ResultadoGeracaoCodigo.fromJson(Map<String, dynamic> json) {
     final documento = lerMapa(json['documento']);
@@ -816,8 +891,23 @@ class ResultadoGeracaoCodigo {
       message: lerTextoOpcional(json['message']),
       documento: documento != null ? DocumentoGerado.fromJson(documento) : null,
       resumo: ResumoGeracao.fromJson(lerMapa(json['resumo']) ?? const {}),
+      github: ResultadoGithubGeracao.tryFromJson(json['github']),
     );
   }
+}
+
+/// Mesma validação do backend para o nome de um repositório novo: letras,
+/// números, ponto, hífen e sublinhado, até 100 caracteres, sem "." / ".." e
+/// sem terminar em ".git". Devolve o motivo do erro ou null se está ok.
+String? validarNomeRepo(String? nome) {
+  final limpo = nome?.trim() ?? '';
+  if (limpo.isEmpty) return 'Informe o nome do repositório.';
+  if (!RegExp(r'^[A-Za-z0-9._-]{1,100}$').hasMatch(limpo)) {
+    return 'Use apenas letras, números, ponto, hífen e sublinhado (até 100 caracteres).';
+  }
+  if (limpo == '.' || limpo == '..') return 'O nome não pode ser "." nem "..".';
+  if (limpo.toLowerCase().endsWith('.git')) return 'O nome não pode terminar com ".git".';
+  return null;
 }
 
 /// Resposta de GET /ai/gerar-codigo/status/:jobId.

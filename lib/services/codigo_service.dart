@@ -59,10 +59,14 @@ abstract class CodigoApi {
   Future<ContextoCodigo> getContextoCodigo(int projetoId);
 
   /// POST /ai/gerar-codigo: 202 -> job novo; 409 com jobId -> reanexa.
+  /// [repositorio]: onde publicar no GitHub ao final (null = só no sistema).
+  /// O backend valida o destino ANTES de começar (conexão, nome livre,
+  /// permissão) e responde 4xx com a mensagem se ele não servir.
   Future<IniciarGeracaoResultado> iniciarGeracaoCodigo({
     required int projetoId,
     String? instrucoesExtras,
     List<int>? documentosIds,
+    DestinoCodigo? repositorio,
   });
 
   /// GET /ai/gerar-codigo/status/:jobId (404 -> [GeracaoExpiradaException]).
@@ -91,6 +95,7 @@ abstract class CodigoApi {
     required int projetoId,
     String? instrucoesExtras,
     List<int>? documentosIds,
+    DestinoCodigo? repositorio,
     void Function(String jobId, bool reanexado)? onIniciado,
     void Function(StatusGeracaoCodigo status)? onProgress,
     CancelamentoPolling? cancelamento,
@@ -99,6 +104,7 @@ abstract class CodigoApi {
       projetoId: projetoId,
       instrucoesExtras: instrucoesExtras,
       documentosIds: documentosIds,
+      repositorio: repositorio,
     );
     if (cancelamento?.cancelado ?? false) throw const GeracaoCanceladaException();
 
@@ -218,12 +224,14 @@ class CodigoService extends CodigoApi {
     required int projetoId,
     String? instrucoesExtras,
     List<int>? documentosIds,
+    DestinoCodigo? repositorio,
   }) async {
     final instrucoes = instrucoesExtras?.trim();
     final corpo = <String, dynamic>{
       'projetoId': projetoId,
       if (instrucoes != null && instrucoes.isNotEmpty) 'instrucoesExtras': instrucoes,
       if (documentosIds != null) 'documentosIds': documentosIds,
+      if (repositorio != null) 'repositorio': repositorio.toJson(),
     };
 
     final resposta = await _http.post('/gerar-codigo', corpo);
