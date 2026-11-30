@@ -148,6 +148,7 @@ Future<void> _paineis(
 void testar(String grupo, {required bool logado, required bool escuro}) {
   for (final t in tamanhos.entries) {
     testWidgets('$grupo · ${t.key}', (tester) async {
+      final inicio = relatorio.length;
       await http.runWithClient(() async {
         await prepararAmbiente(logado: logado, escuro: escuro);
         tester.view.physicalSize = t.value;
@@ -177,6 +178,8 @@ void testar(String grupo, {required bool logado, required bool escuro}) {
           coletor.parar();
         }
       }, clienteApi);
+      expect(relatorio.skip(inicio).toList(), isEmpty,
+          reason: 'Layout estourou (detalhes em build/responsividade.txt)');
     });
   }
 }
