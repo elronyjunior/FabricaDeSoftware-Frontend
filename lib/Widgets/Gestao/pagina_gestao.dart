@@ -6,6 +6,7 @@ import 'package:fabrica_software_app/screens/Gerenciar_Projetos/Styles/style_pro
 import 'package:fabrica_software_app/screens/Gerenciar_Projetos/components/escala_design.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 // =====================================================================
@@ -32,7 +33,31 @@ class AcoesGestao {
   final VoidCallback? aoExcluir;
 }
 
-enum _Ordem { padrao, az, za }
+/// Ordem das listas de gestão: a padrão da tela, A a Z e Z a A.
+enum OrdemGestao {
+  padrao,
+  az,
+  za;
+
+  OrdemGestao get proxima => values[(index + 1) % values.length];
+
+  /// Compara dois nomes conforme a ordem (sem acento e sem caixa).
+  int comparar(String a, String b) {
+    final r = semAcentoGestao(a).compareTo(semAcentoGestao(b));
+    return this == OrdemGestao.za ? -r : r;
+  }
+}
+
+String semAcentoGestao(String texto) {
+  const de = 'áàâãäéèêëíìîïóòôõöúùûüçñ';
+  const para = 'aaaaaeeeeiiiiooooouuuucn';
+  final saida = StringBuffer();
+  for (final c in texto.trim().toLowerCase().split('')) {
+    final i = de.indexOf(c);
+    saida.write(i >= 0 ? para[i] : c);
+  }
+  return saida.toString();
+}
 
 class PaginaGestao<T> extends StatefulWidget {
   const PaginaGestao({
@@ -110,7 +135,7 @@ class _PaginaGestaoState<T> extends State<PaginaGestao<T>> {
   final _rolagem = ScrollController();
   final _busca = TextEditingController();
   int _quantidade = _lote;
-  _Ordem _ordem = _Ordem.padrao;
+  OrdemGestao _ordem = OrdemGestao.padrao;
   Set<String> _filtro = {};
   bool _rolado = false;
 
@@ -175,11 +200,11 @@ class _PaginaGestaoState<T> extends State<PaginaGestao<T>> {
       return true;
     }).toList();
 
-    if (_ordem != _Ordem.padrao) {
+    if (_ordem != OrdemGestao.padrao) {
       lista.sort((a, b) {
         final r =
             _semAcento(widget.nome(a)).compareTo(_semAcento(widget.nome(b)));
-        return _ordem == _Ordem.az ? r : -r;
+        return _ordem == OrdemGestao.az ? r : -r;
       });
     }
     return lista;
@@ -202,10 +227,12 @@ class _PaginaGestaoState<T> extends State<PaginaGestao<T>> {
     return Scaffold(
       drawer: BarraLateral.drawer(context),
       backgroundColor: desktop ? Colors.transparent : null,
-      body: DecoratedBox(
+      body: SizedBox.expand(
+        // A tela toda: com pouco conteúdo o degradê parava no meio.
+        child: DecoratedBox(
         decoration: desktop
             ? const BoxDecoration()
-            : const BoxDecoration(gradient: StyleProjetos.gradienteFundo),
+            : BoxDecoration(gradient: StyleProjetos.gradienteFundo),
         child: SafeArea(
           child: desktop
               ? EscalaDesign(
@@ -215,7 +242,7 @@ class _PaginaGestaoState<T> extends State<PaginaGestao<T>> {
                 )
               : _conteudo(false),
         ),
-      ),
+      )),
     );
   }
 
@@ -236,7 +263,7 @@ class _PaginaGestaoState<T> extends State<PaginaGestao<T>> {
                 Builder(
                   builder: (ctx) => IconButton(
                     icon:
-                        const Icon(Icons.menu, color: StyleProjetos.azulEscuro),
+                        Icon(Icons.menu, color: StyleProjetos.azulEscuro),
                     onPressed: () => Scaffold.of(ctx).openDrawer(),
                   ),
                 ),
@@ -265,12 +292,32 @@ class _PaginaGestaoState<T> extends State<PaginaGestao<T>> {
           const SizedBox(height: 22),
 
           // ---------------- Tabela ----------------
-          if (widget.card == null) ...[
-            _cabecalhoTabela(),
-            const Divider(height: 1, color: Color(0x1F0F1030)),
-          ] else
+          if (widget.card == null)
+            // Tabela: um painel só, com o cabeçalho e as linhas separadas
+            // por divisórias (em vez de um bloco com sombra por linha).
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.only(bottom: 24),
+                child: Container(
+                  decoration: StyleProjetos.painel(),
+                  clipBehavior: Clip.antiAlias,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // No celular cada linha vira um card com rótulos, e o
+                      // cabeçalho de colunas sai.
+                      if (MediaQuery.sizeOf(context).width >= _larguraCompacta)
+                        _cabecalhoTabela(),
+                      Expanded(child: _lista(itens)),
+                    ],
+                  ),
+                ),
+              ),
+            )
+          else ...[
             const SizedBox(height: 9),
-          Expanded(child: _lista(itens)),
+            Expanded(child: _lista(itens)),
+          ],
         ],
       ),
     );
@@ -287,18 +334,12 @@ class _PaginaGestaoState<T> extends State<PaginaGestao<T>> {
     final acoes = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        _BotaoFerramenta(
-          dica: switch (_ordem) {
-            _Ordem.padrao => 'Ordenar de A a Z',
-            _Ordem.az => 'Ordenar de Z a A',
-            _Ordem.za => 'Voltar à ordem padrão',
-          },
-          ativo: _ordem != _Ordem.padrao,
+        BotaoOrdenarGestao(
+          ordem: _ordem,
           aoTocar: () => setState(() {
-            _ordem = _Ordem.values[(_ordem.index + 1) % _Ordem.values.length];
+            _ordem = _ordem.proxima;
             _voltarAoTopo();
           }),
-          child: _IconeAZ(invertido: _ordem == _Ordem.za),
         ),
         const SizedBox(width: 6),
         _BotaoFerramenta(
@@ -320,7 +361,7 @@ class _PaginaGestaoState<T> extends State<PaginaGestao<T>> {
         Text(widget.tituloLista, style: StyleProjetos.subtitulo),
         if (widget.valorFiltro != null) ...[
           const SizedBox(width: 20),
-          _BotaoFiltro(ativos: _filtro.length, aoTocar: _abrirFiltro),
+          BotaoFiltroGestao(ativos: _filtro.length, aoTocar: _abrirFiltro),
         ],
       ],
     );
@@ -367,8 +408,9 @@ class _PaginaGestaoState<T> extends State<PaginaGestao<T>> {
   }
 
   Widget _cabecalhoTabela() {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+    return Container(
+      color: StyleProjetos.cabecalhoTabela,
+      padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
       child: Row(
         children: [
           for (final coluna in widget.colunas)
@@ -471,7 +513,7 @@ class _PaginaGestaoState<T> extends State<PaginaGestao<T>> {
   Widget _tabela(List<T> visiveis, bool temMais) {
     return ListView.builder(
       controller: _rolagem,
-      padding: const EdgeInsets.only(bottom: 28),
+      padding: const EdgeInsets.only(bottom: 8),
       itemCount: visiveis.length + 1,
       itemBuilder: (context, i) {
         if (i == visiveis.length) return _rodapeCarregando(temMais);
@@ -514,7 +556,7 @@ class _PaginaGestaoState<T> extends State<PaginaGestao<T>> {
           return Padding(
             padding: const EdgeInsets.only(bottom: _espacoGrade),
             child: SizedBox(
-              height: StyleProjetos.cardAltura,
+              height: StyleProjetos.alturaCard(context),
               child: Stack(
                 clipBehavior: Clip.none,
                 children: [
@@ -524,7 +566,7 @@ class _PaginaGestaoState<T> extends State<PaginaGestao<T>> {
                       left: (k % colunas) * (larguraCard + _espacoGrade),
                       top: 0,
                       width: larguraCard,
-                      height: StyleProjetos.cardAltura,
+                      height: StyleProjetos.alturaCard(context),
                       child: MouseRegion(
                         onEnter: (_) => setState(() => _cardEmCima = k),
                         onExit: (_) {
@@ -564,13 +606,14 @@ class _PaginaGestaoState<T> extends State<PaginaGestao<T>> {
 
   void _abrirFiltro() {
     CamadaModal.abrir(
-      _PainelFiltro(
+      PainelFiltroGestao(
         titulo: 'Filtrar ${widget.plural}',
-        rotulo: widget.rotuloFiltro ?? 'Filtro',
-        opcoes: _opcoesFiltro,
-        selecionados: _filtro,
+        grupos: [
+          GrupoFiltroGestao(widget.rotuloFiltro ?? 'Filtro', _opcoesFiltro),
+        ],
+        selecionados: {widget.rotuloFiltro ?? 'Filtro': _filtro},
         aoFiltrar: (escolhidos) => setState(() {
-          _filtro = escolhidos;
+          _filtro = escolhidos.values.expand((v) => v).toSet();
           _voltarAoTopo();
         }),
       ),
@@ -581,6 +624,9 @@ class _PaginaGestaoState<T> extends State<PaginaGestao<T>> {
 // =====================================================================
 // Linha da tabela
 // =====================================================================
+
+/// Abaixo desta largura de tela, as tabelas viram cards.
+const _larguraCompacta = 640.0;
 
 class _LinhaGestao extends StatefulWidget {
   const _LinhaGestao(
@@ -602,49 +648,97 @@ class _LinhaGestaoState extends State<_LinhaGestao> {
     final a = widget.acoes;
     final celulas = [
       ...widget.celulas,
-      Row(
+      // scaleDown: em colunas estreitas (tablet) os ícones encolhem juntos.
+      FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (a.aoVer != null)
-            _Acao(icone: Icons.visibility, dica: 'Ver', aoTocar: a.aoVer!),
+            _Acao(icone: FontAwesomeIcons.eye, dica: 'Ver', aoTocar: a.aoVer!),
           if (a.aoEditar != null)
-            _Acao(icone: Icons.edit, dica: 'Editar', aoTocar: a.aoEditar!),
+            _Acao(
+                icone: FontAwesomeIcons.penToSquare,
+                dica: 'Editar',
+                aoTocar: a.aoEditar!),
           if (a.aoExcluir != null)
             _Acao(
-                icone: Icons.delete,
+                icone: FontAwesomeIcons.trashCan,
                 dica: 'Excluir',
                 cor: const Color(0xFFD62A1E),
                 aoTocar: a.aoExcluir!),
         ],
+        ),
       ),
     ];
 
     return MouseRegion(
       onEnter: (_) => setState(() => _hover = true),
       onExit: (_) => setState(() => _hover = false),
+      // Linha do painel: divisória embaixo e, no hover, um tom levemente
+      // azulado (azul-escuro da IDV bem claro), nunca branco.
       child: AnimatedContainer(
-        // De branco invisível para branco: Colors.transparent é preto
-        // invisível e fazia a linha passar por um cinza escuro no hover.
-        duration: const Duration(milliseconds: 90),
+        duration: const Duration(milliseconds: 120),
         curve: Curves.easeOut,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
         decoration: BoxDecoration(
-          color: Colors.white.withOpacity(_hover ? 0.5 : 0),
-          border: const Border(bottom: BorderSide(color: Color(0x1A0F1030))),
+          color: _hover ? StyleProjetos.linhaHover : StyleProjetos.fundoCard,
+          border:
+              Border(bottom: BorderSide(color: StyleProjetos.divisoria)),
         ),
-        child: Row(
-          children: [
-            for (var i = 0; i < widget.colunas.length; i++)
-              Expanded(
-                flex: widget.colunas[i].flex,
-                child: Align(
-                  alignment: widget.colunas[i].alinhamento,
-                  child: i < celulas.length ? celulas[i] : const SizedBox(),
-                ),
+        child: MediaQuery.sizeOf(context).width < _larguraCompacta
+            ? _compacta(celulas)
+            : Row(
+                children: [
+                  for (var i = 0; i < widget.colunas.length; i++)
+                    Expanded(
+                      flex: widget.colunas[i].flex,
+                      child: Align(
+                        alignment: widget.colunas[i].alinhamento,
+                        child:
+                            i < celulas.length ? celulas[i] : const SizedBox(),
+                      ),
+                    ),
+                ],
               ),
-          ],
-        ),
       ),
+    );
+  }
+
+  /// Celular: primeira célula (nome) no topo com as ações à direita, e as
+  /// demais como "Rótulo  valor" embaixo.
+  Widget _compacta(List<Widget> celulas) {
+    final ultima = celulas.length - 1;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(children: [
+          Expanded(child: celulas.first),
+          const SizedBox(width: 8),
+          celulas[ultima],
+        ]),
+        for (var i = 1; i < ultima && i < widget.colunas.length; i++)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                SizedBox(
+                  width: 96,
+                  child: Text(widget.colunas[i].titulo,
+                      style: GoogleFonts.inter(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: StyleProjetos.textoSecundario)),
+                ),
+                Expanded(
+                  child: Align(
+                      alignment: Alignment.centerLeft, child: celulas[i]),
+                ),
+              ],
+            ),
+          ),
+      ],
     );
   }
 }
@@ -654,24 +748,27 @@ class _Acao extends StatelessWidget {
     required this.icone,
     required this.dica,
     required this.aoTocar,
-    this.cor = StyleProjetos.azulEscuro,
+    this.cor,
   });
 
   final IconData icone;
   final String dica;
   final VoidCallback aoTocar;
-  final Color cor;
+  final Color? cor;
 
   @override
   Widget build(BuildContext context) {
+    final cor = this.cor ?? StyleProjetos.azulEscuro;
     return Tooltip(
       message: dica,
       child: InkResponse(
         onTap: aoTocar,
         radius: 16,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 4),
-          child: Icon(icone, size: 20, color: cor),
+          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 6),
+          // Mesmos ícones (FontAwesome, contorno) e tamanho dos cards de
+          // projeto e das abas do Visualizar projeto.
+          child: FaIcon(icone, size: 16, color: cor),
         ),
       ),
     );
@@ -707,7 +804,7 @@ class NomeComAvatar extends StatelessWidget {
   const NomeComAvatar(this.nome, {super.key});
   final String nome;
 
-  static const _degrades = [
+  static final _degrades = [
     [StyleProjetos.azulEscuro, Color(0xFF4A4E6E)],
     [Color(0xFF1E4D2B), Color(0xFF6BAA70)],
     [Color(0xFFD0507E), Color(0xFFF2B6CB)],
@@ -771,19 +868,19 @@ class EtiquetaGestao extends StatelessWidget {
   final Color? fundo;
   final Color? corTexto;
 
-  static const _paleta = [
-    (Color(0xFFA9B4F0), StyleProjetos.azulEscuro),
-    (Color(0xFF7DC08A), StyleProjetos.azulEscuro),
+  static final _paleta = [
+    (Color(0xFFA9B4F0), StyleProjetos.azulMarca),
+    (Color(0xFF7DC08A), StyleProjetos.azulMarca),
     (Color(0xFFC9456F), Colors.white),
-    (Color(0xFFFFB27A), StyleProjetos.azulEscuro),
-    (Color(0xFF7FC6D6), StyleProjetos.azulEscuro),
-    (Color(0xFFE3C46B), StyleProjetos.azulEscuro),
+    (Color(0xFFFFB27A), StyleProjetos.azulMarca),
+    (Color(0xFF7FC6D6), StyleProjetos.azulMarca),
+    (Color(0xFFE3C46B), StyleProjetos.azulMarca),
   ];
 
   @override
   Widget build(BuildContext context) {
     final (corFundo, corLetra) = fundo != null
-        ? (fundo!, corTexto ?? StyleProjetos.azulEscuro)
+        ? (fundo!, corTexto ?? StyleProjetos.azulMarca)
         : _paleta[texto.toLowerCase().codeUnits.fold<int>(0, (a, b) => a + b) %
             _paleta.length];
     return Container(
@@ -804,6 +901,60 @@ class EtiquetaGestao extends StatelessWidget {
 // Barra: botão novo, filtro, pesquisa, ferramentas
 // =====================================================================
 
+/// Celular: a ação principal do cabeçalho vira um botão redondo só com o
+/// ícone (o rótulo vai para a dica), para o título da página caber.
+bool acaoCompacta(BuildContext context) =>
+    MediaQuery.sizeOf(context).width < 600;
+
+class BotaoLaranjaRedondo extends StatelessWidget {
+  const BotaoLaranjaRedondo({
+    super.key,
+    required this.icone,
+    required this.dica,
+    required this.aoTocar,
+    this.carregando = false,
+  });
+  final IconData icone;
+  final String dica;
+  final VoidCallback? aoTocar;
+  final bool carregando;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: dica,
+      child: Semantics(
+        button: true,
+        label: dica,
+        child: Material(
+          shape: const CircleBorder(),
+          clipBehavior: Clip.antiAlias,
+          color: Colors.transparent,
+          child: Ink(
+            width: 46,
+            height: 46,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: StyleProjetos.gradienteLaranja,
+            ),
+            child: InkWell(
+              onTap: carregando ? null : aoTocar,
+              child: Center(
+                child: carregando
+                    ? const SizedBox.square(
+                        dimension: 16,
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2, color: Colors.white))
+                    : Icon(icone, size: 20, color: Colors.white),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class BotaoNovoGestao extends StatelessWidget {
   const BotaoNovoGestao(
       {super.key, required this.rotulo, required this.aoTocar});
@@ -812,6 +963,10 @@ class BotaoNovoGestao extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (acaoCompacta(context)) {
+      return BotaoLaranjaRedondo(
+          icone: Icons.add_rounded, dica: rotulo, aoTocar: aoTocar);
+    }
     return DecoratedBox(
       decoration: BoxDecoration(
         gradient: StyleProjetos.gradienteLaranja,
@@ -837,8 +992,9 @@ class BotaoNovoGestao extends StatelessWidget {
   }
 }
 
-class _BotaoFiltro extends StatelessWidget {
-  const _BotaoFiltro({required this.ativos, required this.aoTocar});
+class BotaoFiltroGestao extends StatelessWidget {
+  const BotaoFiltroGestao(
+      {super.key, required this.ativos, required this.aoTocar});
   final int ativos;
   final VoidCallback aoTocar;
 
@@ -849,7 +1005,7 @@ class _BotaoFiltro extends StatelessWidget {
       children: [
         Material(
           color: Colors.transparent,
-          shape: const StadiumBorder(
+          shape: StadiumBorder(
               side: BorderSide(color: StyleProjetos.azulEscuro)),
           clipBehavior: Clip.antiAlias,
           child: InkWell(
@@ -931,7 +1087,7 @@ class _CampoPesquisaGestaoState extends State<CampoPesquisaGestao> {
         ),
         child: Row(
           children: [
-            const Icon(Icons.search, size: 18, color: StyleProjetos.azulEscuro),
+            Icon(Icons.search, size: 18, color: StyleProjetos.azulEscuro),
             const SizedBox(width: 8),
             Expanded(
               child: TextField(
@@ -957,6 +1113,34 @@ class _CampoPesquisaGestaoState extends State<CampoPesquisaGestao> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Botão A-Z da barra: padrão -> A a Z -> Z a A -> padrão.
+class BotaoOrdenarGestao extends StatelessWidget {
+  const BotaoOrdenarGestao({
+    super.key,
+    required this.ordem,
+    required this.aoTocar,
+    this.dicaPadrao = 'Voltar à ordem padrão',
+  });
+
+  final OrdemGestao ordem;
+  final VoidCallback aoTocar;
+  final String dicaPadrao;
+
+  @override
+  Widget build(BuildContext context) {
+    return _BotaoFerramenta(
+      dica: switch (ordem) {
+        OrdemGestao.padrao => 'Ordenar de A a Z',
+        OrdemGestao.az => 'Ordenar de Z a A',
+        OrdemGestao.za => dicaPadrao,
+      },
+      ativo: ordem != OrdemGestao.padrao,
+      aoTocar: aoTocar,
+      child: _IconeAZ(invertido: ordem == OrdemGestao.za),
     );
   }
 }
@@ -1015,8 +1199,10 @@ class _IconeAZ extends StatelessWidget {
     return SizedBox(
       width: tamanho,
       height: tamanho,
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
+      // FittedBox: letras + seta passavam do quadrado e estouravam.
+      child: FittedBox(
+        child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
           Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -1028,6 +1214,7 @@ class _IconeAZ extends StatelessWidget {
           ),
           Icon(Icons.arrow_downward, size: tamanho * 0.62, color: tema.color),
         ],
+        ),
       ),
     );
   }
@@ -1037,33 +1224,51 @@ class _IconeAZ extends StatelessWidget {
 // Painel de filtro (mesmo visual do filtro de projetos)
 // =====================================================================
 
-class _PainelFiltro extends StatefulWidget {
-  const _PainelFiltro({
+/// Um grupo de opções do painel de filtro ("Cliente", "Cargo"...).
+class GrupoFiltroGestao {
+  const GrupoFiltroGestao(this.rotulo, this.opcoes);
+  final String rotulo;
+  final List<String> opcoes;
+}
+
+/// Painel lateral de filtro. Cada grupo vira uma linha de chips; o
+/// resultado vem por grupo (rótulo -> escolhidos).
+class PainelFiltroGestao extends StatefulWidget {
+  const PainelFiltroGestao({
+    super.key,
     required this.titulo,
-    required this.rotulo,
-    required this.opcoes,
+    required this.grupos,
     required this.selecionados,
     required this.aoFiltrar,
   });
 
   final String titulo;
-  final String rotulo;
-  final List<String> opcoes;
-  final Set<String> selecionados;
-  final ValueChanged<Set<String>> aoFiltrar;
+  final List<GrupoFiltroGestao> grupos;
+  final Map<String, Set<String>> selecionados;
+  final ValueChanged<Map<String, Set<String>>> aoFiltrar;
 
   @override
-  State<_PainelFiltro> createState() => _PainelFiltroState();
+  State<PainelFiltroGestao> createState() => _PainelFiltroGestaoState();
 }
 
-class _PainelFiltroState extends State<_PainelFiltro> {
-  late Set<String> _escolhidos = {...widget.selecionados};
+class _PainelFiltroGestaoState extends State<PainelFiltroGestao> {
+  late Map<String, Set<String>> _escolhidos = {
+    for (final g in widget.grupos)
+      g.rotulo: {...?widget.selecionados[g.rotulo]},
+  };
+
+  Map<String, Set<String>> get _vazio => {
+        for (final g in widget.grupos) g.rotulo: <String>{},
+      };
 
   TextStyle _fonte(
           {double tamanho = 16,
           FontWeight peso = FontWeight.w400,
-          Color cor = StyleProjetos.texto}) =>
-      GoogleFonts.inter(fontSize: tamanho, fontWeight: peso, color: cor);
+          Color? cor}) =>
+      GoogleFonts.inter(
+          fontSize: tamanho,
+          fontWeight: peso,
+          color: cor ?? StyleProjetos.texto);
 
   @override
   Widget build(BuildContext context) {
@@ -1082,9 +1287,9 @@ class _PainelFiltroState extends State<_PainelFiltro> {
           child: DecoratedBox(
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(28),
-              boxShadow: const [
+              boxShadow: [
                 BoxShadow(
-                    color: Color(0x1F0F1030),
+                    color: StyleProjetos.tinta(0x1F),
                     blurRadius: 30,
                     offset: Offset(0, 12)),
               ],
@@ -1095,7 +1300,7 @@ class _PainelFiltroState extends State<_PainelFiltro> {
                 filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
                 child: Material(
                   // Opaco: o fundo escuro da camada não muda a cor do painel.
-                  color: const Color(0xFFF8F9FC),
+                  color: StyleProjetos.superficie,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -1117,43 +1322,53 @@ class _PainelFiltroState extends State<_PainelFiltro> {
                           ],
                         ),
                       ),
-                      const Divider(height: 1, color: Color(0x1F0F1030)),
+                      Divider(height: 1, color: StyleProjetos.tinta(0x1F)),
                       Expanded(
                         child: SingleChildScrollView(
                           padding: const EdgeInsets.fromLTRB(32, 26, 32, 24),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('${widget.rotulo}:',
-                                  style: _fonte(peso: FontWeight.w500)),
-                              const SizedBox(height: 12),
-                              if (widget.opcoes.isEmpty)
-                                Text('Nenhuma opção disponível.',
-                                    style: _fonte(
-                                        tamanho: 14,
-                                        cor: StyleProjetos.textoSecundario))
-                              else
-                                Wrap(
-                                  spacing: 8,
-                                  runSpacing: 8,
-                                  children: [
-                                    for (final o in widget.opcoes)
-                                      _chip(o, _escolhidos.contains(o)),
-                                  ],
-                                ),
+                              for (var gi = 0;
+                                  gi < widget.grupos.length;
+                                  gi++) ...[
+                                if (gi > 0) const SizedBox(height: 26),
+                                Text('${widget.grupos[gi].rotulo}:',
+                                    style: _fonte(peso: FontWeight.w500)),
+                                const SizedBox(height: 12),
+                                if (widget.grupos[gi].opcoes.isEmpty)
+                                  Text('Nenhuma opção disponível.',
+                                      style: _fonte(
+                                          tamanho: 14,
+                                          cor: StyleProjetos.textoSecundario))
+                                else
+                                  Wrap(
+                                    spacing: 8,
+                                    runSpacing: 8,
+                                    children: [
+                                      for (final o in widget.grupos[gi].opcoes)
+                                        _chip(
+                                            widget.grupos[gi].rotulo,
+                                            o,
+                                            _escolhidos[
+                                                    widget.grupos[gi].rotulo]!
+                                                .contains(o)),
+                                    ],
+                                  ),
+                              ],
                             ],
                           ),
                         ),
                       ),
-                      const Divider(height: 1, color: Color(0x1F0F1030)),
+                      Divider(height: 1, color: StyleProjetos.tinta(0x1F)),
                       Padding(
                         padding: const EdgeInsets.fromLTRB(24, 16, 32, 18),
                         child: Row(
                           children: [
                             TextButton.icon(
                               onPressed: () {
-                                setState(() => _escolhidos = {});
-                                widget.aoFiltrar({});
+                                setState(() => _escolhidos = _vazio);
+                                widget.aoFiltrar(_vazio);
                               },
                               style: TextButton.styleFrom(
                                   foregroundColor:
@@ -1171,7 +1386,7 @@ class _PainelFiltroState extends State<_PainelFiltro> {
                                 CamadaModal.fechar();
                               },
                               style: ElevatedButton.styleFrom(
-                                backgroundColor: StyleProjetos.azulEscuro,
+                                backgroundColor: StyleProjetos.laranja,
                                 foregroundColor: Colors.white,
                                 elevation: 0,
                                 minimumSize: const Size(150, 50),
@@ -1199,13 +1414,14 @@ class _PainelFiltroState extends State<_PainelFiltro> {
     );
   }
 
-  Widget _chip(String rotulo, bool marcado) {
+  Widget _chip(String grupo, String rotulo, bool marcado) {
     return MouseRegion(
       cursor: SystemMouseCursors.click,
       child: GestureDetector(
         onTap: () => setState(() {
-          _escolhidos = {..._escolhidos};
-          if (!_escolhidos.remove(rotulo)) _escolhidos.add(rotulo);
+          final atual = {..._escolhidos[grupo]!};
+          if (!atual.remove(rotulo)) atual.add(rotulo);
+          _escolhidos = {..._escolhidos, grupo: atual};
         }),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 150),
@@ -1213,12 +1429,12 @@ class _PainelFiltroState extends State<_PainelFiltro> {
           decoration: ShapeDecoration(
             color: marcado
                 ? StyleProjetos.laranja.withOpacity(0.08)
-                : Colors.white.withOpacity(0.5),
+                : StyleProjetos.campo,
             shape: StadiumBorder(
               side: BorderSide(
                   color: marcado
                       ? StyleProjetos.laranja
-                      : const Color(0x590F1030)),
+                      : StyleProjetos.tinta(0x59)),
             ),
           ),
           child: Text(rotulo,

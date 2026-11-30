@@ -1,3 +1,4 @@
+import 'package:fabrica_software_app/config/tema_app.dart';
 import 'dart:ui';
 
 import 'package:fabrica_software_app/Widgets/Layout_principal/layout_principal.dart';
@@ -12,13 +13,12 @@ import 'package:provider/provider.dart';
 // Os mesmos status que o card calcula (Projeto.statusCalculado).
 const _opcoesStatus = ['Em processo', 'Atrasado', 'Concluído'];
 
-const _bordaPilula = Color(0x590F1030);
+Color get _bordaPilula => StyleProjetos.tinta(0x59);
 
 TextStyle _fonte(
-        {double tamanho = 16,
-        FontWeight peso = FontWeight.w400,
-        Color cor = StyleProjetos.texto}) =>
-    GoogleFonts.inter(fontSize: tamanho, fontWeight: peso, color: cor);
+        {double tamanho = 16, FontWeight peso = FontWeight.w400, Color? cor}) =>
+    GoogleFonts.inter(
+        fontSize: tamanho, fontWeight: peso, color: cor ?? StyleProjetos.texto);
 
 String _data(DateTime d) =>
     '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
@@ -50,7 +50,7 @@ class BotaoFiltro extends StatelessWidget {
       children: [
         Material(
           color: Colors.transparent,
-          shape: const StadiumBorder(
+          shape: StadiumBorder(
             side: BorderSide(color: StyleProjetos.azulEscuro),
           ),
           clipBehavior: Clip.antiAlias,
@@ -199,9 +199,11 @@ class _PopoverFiltrosState extends State<PopoverFiltros> {
     return DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(28),
-        boxShadow: const [
+        boxShadow: [
           BoxShadow(
-              color: Color(0x1F0F1030), blurRadius: 30, offset: Offset(0, 12)),
+              color: StyleProjetos.tinta(0x1F),
+              blurRadius: 30,
+              offset: Offset(0, 12)),
         ],
       ),
       child: ClipRRect(
@@ -210,10 +212,13 @@ class _PopoverFiltrosState extends State<PopoverFiltros> {
           filter: ImageFilter.blur(sigmaX: 24, sigmaY: 24),
           child: Material(
             // Opaco: o fundo escuro da camada não muda a cor do painel.
-            color: const Color(0xFFF8F9FC),
+            color: StyleProjetos.superficie,
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(28),
-              side: BorderSide(color: Colors.white.withOpacity(0.9)),
+              side: BorderSide(
+                  color: TemaApp.escuro.value
+                      ? StyleProjetos.tinta(0x24)
+                      : Colors.white.withOpacity(0.9)),
             ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -222,7 +227,7 @@ class _PopoverFiltrosState extends State<PopoverFiltros> {
                   padding: const EdgeInsets.fromLTRB(32, 22, 20, 18),
                   child: _cabecalho(),
                 ),
-                const Divider(height: 1, color: Color(0x1F0F1030)),
+                Divider(height: 1, color: StyleProjetos.tinta(0x1F)),
                 // Campos rolam; o rodapé fica sempre no fim do painel.
                 Expanded(
                   child: SingleChildScrollView(
@@ -243,7 +248,7 @@ class _PopoverFiltrosState extends State<PopoverFiltros> {
                     ),
                   ),
                 ),
-                const Divider(height: 1, color: Color(0x1F0F1030)),
+                Divider(height: 1, color: StyleProjetos.tinta(0x1F)),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(24, 16, 32, 18),
                   child: _rodape(),
@@ -345,7 +350,7 @@ class _PopoverFiltrosState extends State<PopoverFiltros> {
     return PopupMenuButton<String?>(
       tooltip: '',
       position: PopupMenuPosition.under,
-      color: Colors.white,
+      color: StyleProjetos.superficie,
       elevation: 3,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       constraints: const BoxConstraints(minWidth: 300, maxHeight: 320),
@@ -480,21 +485,28 @@ class _PopoverFiltrosState extends State<PopoverFiltros> {
         _focoCliente.unfocus();
       });
 
+  // spaceBetween (e não Spacer): o Flexible frouxo não deixa sobra para um
+  // Spacer, e o "Filtrar" grudava no "Limpar filtro".
   Widget _rodape() => Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          TextButton.icon(
-            onPressed: _limpar,
-            style: TextButton.styleFrom(
-                foregroundColor: StyleProjetos.textoSecundario),
-            icon: const Icon(Icons.refresh_rounded, size: 20),
-            label: Text('Limpar filtro',
-                style: _fonte(tamanho: 14, cor: StyleProjetos.textoSecundario)),
-          ),
-          const Spacer(),
+          Flexible(
+              child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: TextButton.icon(
+                    onPressed: _limpar,
+                    style: TextButton.styleFrom(
+                        foregroundColor: StyleProjetos.textoSecundario),
+                    icon: const Icon(Icons.refresh_rounded, size: 20),
+                    label: Text('Limpar filtro',
+                        style: _fonte(
+                            tamanho: 14, cor: StyleProjetos.textoSecundario)),
+                  ))),
+          const SizedBox(width: 12),
           ElevatedButton.icon(
             onPressed: _filtrar,
             style: ElevatedButton.styleFrom(
-              backgroundColor: StyleProjetos.azulEscuro,
+              backgroundColor: StyleProjetos.laranja,
               foregroundColor: Colors.white,
               elevation: 0,
               minimumSize: const Size(150, 50),
@@ -525,8 +537,8 @@ class _Pilula extends StatelessWidget {
       height: 54,
       padding: const EdgeInsets.only(left: 20, right: 16),
       decoration: ShapeDecoration(
-        color: Colors.white.withOpacity(0.55),
-        shape: const StadiumBorder(side: BorderSide(color: _bordaPilula)),
+        color: StyleProjetos.campo,
+        shape: StadiumBorder(side: BorderSide(color: _bordaPilula)),
       ),
       child: Row(
         children: [
@@ -608,9 +620,9 @@ class _Sugestoes extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(top: 6),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: StyleProjetos.superficie,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0x240F1030)),
+        border: Border.all(color: StyleProjetos.tinta(0x24)),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -656,7 +668,7 @@ class _ChipStatus extends StatelessWidget {
           decoration: ShapeDecoration(
             color: marcado
                 ? StyleProjetos.laranja.withOpacity(0.08)
-                : Colors.white.withOpacity(0.5),
+                : StyleProjetos.campo,
             shape: StadiumBorder(
               side: BorderSide(
                   color: marcado ? StyleProjetos.laranja : _bordaPilula),
@@ -690,8 +702,8 @@ class _ChipMembro extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.only(left: 12, right: 4, top: 3, bottom: 3),
       decoration: ShapeDecoration(
-        color: Colors.white.withOpacity(0.5),
-        shape: const StadiumBorder(side: BorderSide(color: _bordaPilula)),
+        color: StyleProjetos.campo,
+        shape: StadiumBorder(side: BorderSide(color: _bordaPilula)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -701,7 +713,7 @@ class _ChipMembro extends StatelessWidget {
           InkWell(
             onTap: aoRemover,
             customBorder: const CircleBorder(),
-            child: const Padding(
+            child: Padding(
               padding: EdgeInsets.all(3),
               child: Icon(Icons.close_rounded,
                   size: 14, color: StyleProjetos.textoSecundario),
@@ -765,7 +777,7 @@ class _CampoPesquisaState extends State<CampoPesquisa> {
         ),
         child: Row(
           children: [
-            const Icon(Icons.search, size: 18, color: StyleProjetos.azulEscuro),
+            Icon(Icons.search, size: 18, color: StyleProjetos.azulEscuro),
             const SizedBox(width: 8),
             Expanded(
               // Campo de uma linha, da altura do texto, centralizado pela

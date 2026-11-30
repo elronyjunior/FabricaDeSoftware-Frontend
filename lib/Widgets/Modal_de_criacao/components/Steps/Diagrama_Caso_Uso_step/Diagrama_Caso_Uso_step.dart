@@ -1,3 +1,4 @@
+import 'package:fabrica_software_app/screens/Gerenciar_Projetos/Styles/style_projetos.dart';
 import 'package:fabrica_software_app/Widgets/Modal_de_criacao/components/idv_formulario.dart';
 import 'dart:convert';
 import 'dart:typed_data';
@@ -265,9 +266,11 @@ class _DiagramaCasoUsoContentState extends State<_DiagramaCasoUsoContent> {
         projetoDraft.escopo,
         projetoDraft.requisitos,
       );
+      if (!mounted) return; // a etapa pode ter sido fechada durante a espera
 
       _aplicarResultado(resultado);
     } catch (e) {
+      if (!mounted) return;
       setState(() => _erro = mensagemErroIa(e));
     } finally {
       if (mounted) setState(() => _isLoading = false);
@@ -288,8 +291,10 @@ class _DiagramaCasoUsoContentState extends State<_DiagramaCasoUsoContent> {
     try {
       final resultado =
           await ApiService.refinarDiagramaCasoUso(_sessionId!, mensagem);
+      if (!mounted) return; // a etapa pode ter sido fechada durante a espera
       _aplicarResultado(resultado);
     } catch (e) {
+      if (!mounted) return;
       setState(() => _mensagensChat
           .add(ChatMensagem(texto: mensagemErroIa(e), deUsuario: false)));
     } finally {
@@ -414,7 +419,7 @@ class _DiagramaCasoUsoContentState extends State<_DiagramaCasoUsoContent> {
           Container(
             height: 380,
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: StyleProjetos.superficie,
               borderRadius: BorderRadius.circular(14),
               border: Border.all(color: CoresIdv.borda),
             ),
@@ -467,7 +472,7 @@ class _DiagramaCasoUsoContentState extends State<_DiagramaCasoUsoContent> {
             width: double.infinity,
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-                color: CoresIdv.azul, borderRadius: BorderRadius.circular(12)),
+                color: StyleProjetos.azulFundo, borderRadius: BorderRadius.circular(12)),
             child: SelectableText(
               _mermaidCode!,
               style: const TextStyle(

@@ -1,3 +1,4 @@
+import 'package:fabrica_software_app/config/tema_app.dart';
 import 'package:fabrica_software_app/Widgets/Modal_de_criacao/components/idv_formulario.dart';
 import 'dart:async';
 
@@ -20,6 +21,7 @@ class RotasApp {
   static const usuarios = '/Usuarios';
   static const clientes = '/Clientes';
   static const tecnologias = '/Tecnologias';
+  static const recursos = '/Recursos';
   static const perfil = '/Account';
 
   /// Destino de cada item do menu, na mesma ordem de [SidebarFlutuante.itens].
@@ -30,10 +32,25 @@ class RotasApp {
     usuarios,
     clientes,
     tecnologias,
+    recursos,
   ];
 
   /// Telas que não exibem o menu lateral.
   static const semMenu = {login, cadastro, recuperarSenha};
+
+  /// Todas as rotas que existem (o resto cai na página 404).
+  static const conhecidas = {
+    login, cadastro, recuperarSenha, projetos, equipes, relatorios,
+    usuarios, clientes, tecnologias, recursos, perfil,
+  };
+
+  /// Níveis que podem abrir a Gestão de usuários (USUARIO não pode).
+  static const niveisGestaoUsuarios = {'ADMINISTRADOR', 'MASTER'};
+
+  /// `false` quando o nível do usuário não pode abrir [rota].
+  static bool permitida(String? rota, String? nivel) =>
+      rota != usuarios ||
+      niveisGestaoUsuarios.contains((nivel ?? '').trim().toUpperCase());
 }
 
 /// Chave do Navigator principal: permite navegar a partir do menu,
@@ -52,8 +69,14 @@ class ObservadorRotas extends NavigatorObserver with ChangeNotifier {
   String? get rotaAtual =>
       _paginas.isEmpty ? null : _paginas.last.settings.name;
 
-  bool get mostrarMenu =>
-      _paginas.isNotEmpty && !RotasApp.semMenu.contains(rotaAtual);
+  // A 404 (rota com nome que não existe) também fica sem menu. Telas
+  // abertas sem nome (ex.: Visualizar projeto) continuam com menu.
+  bool get mostrarMenu {
+    if (_paginas.isEmpty) return false;
+    final rota = rotaAtual;
+    if (rota != null && !RotasApp.conhecidas.contains(rota)) return false;
+    return !RotasApp.semMenu.contains(rota);
+  }
 
   /// Há um diálogo/modal aberto por cima da tela.
   bool get temPopup => _popups > 0;
@@ -141,6 +164,26 @@ Future<void> sairDaConta(BuildContext context) async {
       ?.pushNamedAndRemoveUntil(RotasApp.login, (_) => false);
 }
 
+/// Evita sair várias vezes quando várias requisições voltam 403 juntas.
+bool _saindoPorSessaoExpirada = false;
+
+/// Ligado em `BaseApiService.aoSessaoExpirada` (main.dart): o token venceu,
+/// então sai da conta e volta ao login com um aviso.
+Future<void> tratarSessaoExpirada() async {
+  if (_saindoPorSessaoExpirada) return;
+  // Já no login/cadastro: nada a fazer (respostas atrasadas da tela antiga).
+  if (RotasApp.semMenu.contains(observadorRotas.rotaAtual)) return;
+  final context = navigatorKey.currentContext;
+  if (context == null) return;
+  _saindoPorSessaoExpirada = true;
+  try {
+    avisarApp('Sua sessão expirou. Entre de novo.', tipo: TipoAviso.info);
+    await sairDaConta(context);
+  } finally {
+    _saindoPorSessaoExpirada = false;
+  }
+}
+
 /// O menu lateral já ligado às rotas do app.
 class MenuLateral extends StatelessWidget {
   const MenuLateral({super.key, this.sempreAberta = false, this.aoNavegar});
@@ -152,16 +195,23 @@ class MenuLateral extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Esconde do menu as telas que o nível do usuário não pode abrir.
+    final nivel = context.select<AuthProvider, String?>((a) => a.userNivel);
+    final ocultos = {
+      for (var i = 0; i < RotasApp.menu.length; i++)
+        if (!RotasApp.permitida(RotasApp.menu[i], nivel)) i,
+    };
     return ListenableBuilder(
       listenable: observadorRotas,
       builder: (context, _) => SidebarFlutuante(
         sempreAberta: sempreAberta,
+        ocultos: ocultos,
         indiceAtivo: observadorRotas.indiceAtivo,
         onSelecionar: (i) {
           aoNavegar?.call();
           navegarPara(RotasApp.menu[i]);
         },
-        onAlternarTema: () {/* TODO: alternar tema */},
+        onAlternarTema: TemaApp.alternar,
         onPerfil: () {
           aoNavegar?.call();
           navegarPara(RotasApp.perfil);
@@ -386,7 +436,9 @@ class LayoutPrincipal extends StatelessWidget {
   static const double recuoConteudo = 26 + StyleProjetos.sidebarLargura;
 
   /// Altura mínima (na escala do Figma) para o menu caber sem cortar.
-  static const double _alturaMinimaMenu = 640;
+  // Altura que os 7 itens do menu + o rodapé do usuário precisam; abaixo
+  // disso o menu inteiro diminui de escala para caber.
+  static const double _alturaMinimaMenu = 660;
 
   static double escala(double largura) =>
       (largura / larguraBase).clamp(0.75, 2.0).toDouble();
@@ -418,7 +470,7 @@ class LayoutPrincipal extends StatelessWidget {
           key: AvisosIdv.global,
           child: DecoratedBox(
           decoration:
-              const BoxDecoration(gradient: StyleProjetos.gradienteFundo),
+              BoxDecoration(gradient: StyleProjetos.gradienteFundo),
           child: Stack(
             children: [
               Positioned.fill(

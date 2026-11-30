@@ -81,7 +81,7 @@ class _CadastroScreenState extends State<CadastroScreen> {
 
   void _mostrarErro(String mensagem) {
     if (!mounted) return;
-    avisar(context, mensagem, tipo: TipoAviso.info);
+    avisar(context, mensagem, tipo: TipoAviso.erro);
   }
 
   // ---------------- UI ----------------
@@ -124,7 +124,7 @@ class _CadastroScreenState extends State<CadastroScreen> {
               autofill: const [AutofillHints.newPassword],
               aoEnviar: (_) => _isLoading ? null : _cadastrar(),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 16),
             BotaoLaranja(
               texto: 'Cadastrar',
               carregando: _isLoading,
@@ -142,9 +142,9 @@ class _CadastroScreenState extends State<CadastroScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 10),
             const DivisorOu(),
-            const SizedBox(height: 16),
+            const SizedBox(height: 12),
             BotaoGoogle(onPressed: _isLoading ? null : _entrarComGoogle),
           ],
         ),

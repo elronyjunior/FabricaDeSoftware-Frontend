@@ -1,3 +1,4 @@
+import 'package:fabrica_software_app/config/tema_app.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
@@ -6,15 +7,34 @@ class StyleProjetos {
   StyleProjetos._();
 
   // ---------------- Cores ----------------
-  static const Color fundoInicio = Color(0xFFE1E4EE);
-  static const Color fundoFim = Color(0xFFF3F4FA);
-  static const Color azulEscuro = Color(0xFF0F1030);
-  static const Color texto = Color(0xFF14142B);
-  static const Color textoSecundario = Color(0xFF6E7183);
+  // As que mudam no modo escuro vêm da paleta atual (config/tema_app.dart).
+  static Color get fundoInicio => Paleta.atual.fundoInicio;
+  static Color get fundoFim => Paleta.atual.fundoFim;
+
+  /// "Azul-escuro" como tinta (ícones, textos fortes, bordas). Para fundos
+  /// (avatar, círculo de ícone), use [azulFundo].
+  static Color get azulEscuro => Paleta.atual.tinta;
+  static Color get azulFundo => Paleta.atual.azulFundo;
+  static Color get texto => Paleta.atual.texto;
+  static Color get textoSecundario => Paleta.atual.textoSecundario;
+
+  /// Painéis, pop-ups, folhas e card de login (branco no claro).
+  static Color get superficie => Paleta.atual.superficie;
+  static Color get campo => Paleta.atual.campo;
+  static Color get dica => Paleta.atual.dica;
+  static Color get textoDocumento => Paleta.atual.textoDocumento;
+  static Color get tituloH3 => Paleta.atual.tituloH3;
+
+  /// Azul-escuro translúcido (bordas, divisórias, véus); no escuro vira
+  /// branco translúcido. [alfa] de 0 a 255.
+  static Color tinta(int alfa) => Paleta.atual.baseTinta.withAlpha(alfa);
+
+  /// Azul-escuro da marca, fixo (não muda com o tema).
+  static const Color azulMarca = Color(0xFF0F1030);
   static const Color laranja = Color(0xFFFF5F00);
   static const Color laranjaClaro = Color(0xFFFF8A1F);
 
-  static const LinearGradient gradienteFundo = LinearGradient(
+  static LinearGradient get gradienteFundo => LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
     colors: [fundoInicio, fundoFim],
@@ -28,20 +48,50 @@ class StyleProjetos {
 
   /// Cor única dos cards: sólida, para todos ficarem iguais em qualquer
   /// ponto do degradê do fundo (translúcida, cada card pegava um tom).
-  static const Color fundoCard = Color(0xFFF5F6FA);
+  static Color get fundoCard => Paleta.atual.cartao;
 
   /// Superfície dos cards de projeto.
-  static BoxDecoration superficie({double raio = cardRaio}) => BoxDecoration(
+  static BoxDecoration superficieCard({double raio = cardRaio}) => BoxDecoration(
         color: fundoCard,
         borderRadius: BorderRadius.circular(raio),
+        border: TemaApp.escuro.value
+            ? Border.all(color: Colors.white.withOpacity(0.16))
+            : null,
         boxShadow: [
           BoxShadow(
-            color: const Color(0xFF1C1F3A).withOpacity(0.08),
+            color: Paleta.atual.sombra.withOpacity(0.08),
             blurRadius: 14,
             offset: const Offset(0, 4),
           ),
         ],
       );
+
+  /// Painel grande (tabelas, listas, gráficos): mesmo fundo dos cards, borda
+  /// fina e uma sombra bem difusa. Sem a sombra marcada dos cards soltos,
+  /// que entre blocos vizinhos formava faixas escuras.
+  static BoxDecoration painel({double raio = 18}) => BoxDecoration(
+        color: fundoCard,
+        borderRadius: BorderRadius.circular(raio),
+        border: Border.all(
+            color: Paleta.atual.baseTinta
+                .withOpacity(TemaApp.escuro.value ? 0.14 : 0.08)),
+        boxShadow: [
+          BoxShadow(
+            color: Paleta.atual.sombra.withOpacity(0.03),
+            blurRadius: 12,
+            offset: const Offset(0, 3),
+          ),
+        ],
+      );
+
+  /// Fundo da linha com o mouse por cima, dentro de um painel.
+  static Color get linhaHover => Paleta.atual.linhaHover;
+
+  /// Fundo do cabeçalho das tabelas.
+  static Color get cabecalhoTabela => Paleta.atual.cabecalhoTabela;
+
+  /// Linha divisória dentro dos painéis.
+  static Color get divisoria => Paleta.atual.baseTinta.withOpacity(0.08);
 
   // ---------------- Medidas ----------------
   static const double sidebarLargura = 70; // menu fechado (mais fino)
@@ -52,6 +102,10 @@ class StyleProjetos {
   /// Tom do vidro fumê do menu aberto (a opacidade é aplicada no menu).
   static const Color vidroEscuro = Color(0xFF2B2B36);
   static const double cardAltura = 214;
+
+  /// No celular o card fica mais baixo (sobrava espaço vazio no meio).
+  static double alturaCard(BuildContext context) =>
+      MediaQuery.sizeOf(context).width < 600 ? 186 : cardAltura;
   static const double cardRaio = 14;
   static const double controleAltura = 30; // filtro e pesquisa
   static const double botaoRaio = 14; // Novo Projeto
@@ -111,7 +165,7 @@ class EstiloStatus {
       case 'Concluído':
         return const EstiloStatus(
           gradiente: LinearGradient(
-              colors: [Color(0xFFA9C3F5), StyleProjetos.azulEscuro]),
+              colors: [Color(0xFFA9C3F5), StyleProjetos.azulMarca]),
           corTexto: Colors.white,
         );
       case 'Atrasado':
@@ -125,13 +179,13 @@ class EstiloStatus {
         return const EstiloStatus(
           gradiente:
               LinearGradient(colors: [Color(0xFFFFF7A1), Color(0xFFFFE600)]),
-          corTexto: StyleProjetos.azulEscuro,
+          corTexto: StyleProjetos.azulMarca,
         );
       default: // Em processo
         return const EstiloStatus(
           gradiente:
               LinearGradient(colors: [Color(0xFFA6EBB8), Color(0xFF2EBD5F)]),
-          corTexto: StyleProjetos.azulEscuro,
+          corTexto: StyleProjetos.azulMarca,
         );
     }
   }

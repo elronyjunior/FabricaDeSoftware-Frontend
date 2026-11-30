@@ -1,3 +1,4 @@
+import 'package:fabrica_software_app/screens/Gerenciar_Projetos/Styles/style_projetos.dart';
 import 'package:fabrica_software_app/Widgets/Modal_de_criacao/components/idv_formulario.dart';
 import 'package:fabrica_software_app/Widgets/Modal_de_criacao/components/Chat_IA_Panel.dart';
 import 'package:fabrica_software_app/Widgets/Modal_de_criacao/components/Modal_step.dart';
@@ -293,6 +294,7 @@ class _LevantamentoRequisitosContentState
       // Chama o ApiService que conecta no seu Node.js
       List<dynamic> resultados = await ApiService.gerarRequisitosBackend(
           _escopoController.text, nomeProjeto);
+      if (!mounted) return; // a etapa pode ter sido fechada durante a espera
 
       setState(() {
         for (var item in resultados) {
@@ -311,7 +313,7 @@ class _LevantamentoRequisitosContentState
     } catch (e) {
       if (mounted) avisar(context, mensagemErroIa(e));
     } finally {
-      setState(() => _isLoadingAI = false);
+      if (mounted) setState(() => _isLoadingAI = false);
     }
   }
 
@@ -349,6 +351,7 @@ class _LevantamentoRequisitosContentState
       final novaLista = _reconciliarRequisitos(
           resultado['requisitos'] as List<dynamic>? ?? []);
       final respostaChat = resultado['resposta_chat'] as String?;
+      if (!mounted) return; // a etapa pode ter sido fechada durante a espera
 
       setState(() {
         _chatSessionId = resultado['sessionId'] as String? ?? _chatSessionId;
@@ -361,6 +364,7 @@ class _LevantamentoRequisitosContentState
         }
       });
     } catch (e) {
+      if (!mounted) return;
       setState(() => _mensagensChat
           .add(ChatMensagem(texto: mensagemErroIa(e), deUsuario: false)));
     } finally {
@@ -657,7 +661,7 @@ class _LevantamentoRequisitosContentState
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: StyleProjetos.superficie,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(color: CoresIdv.borda),
           ),
@@ -691,7 +695,7 @@ class _LevantamentoRequisitosContentState
                   icon: const Icon(Icons.add_rounded, size: 18),
                   label: const Text('Adicionar requisito'),
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: CoresIdv.azul,
+                    backgroundColor: StyleProjetos.azulFundo,
                     foregroundColor: Colors.white,
                     elevation: 0,
                     minimumSize: const Size(0, 44),
@@ -756,7 +760,7 @@ class _LevantamentoRequisitosContentState
       duration: const Duration(milliseconds: 180),
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: StyleProjetos.superficie,
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
           color: editando
@@ -783,7 +787,7 @@ class _LevantamentoRequisitosContentState
 
     return InkWell(
       onTap: () => _alternarAberto(req),
-      hoverColor: const Color(0x060F1030),
+      hoverColor: StyleProjetos.tinta(0x06),
       splashColor: Colors.transparent,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
@@ -795,7 +799,7 @@ class _LevantamentoRequisitosContentState
                 AnimatedRotation(
                   turns: aberto ? 0.25 : 0,
                   duration: const Duration(milliseconds: 180),
-                  child: const Icon(Icons.chevron_right_rounded,
+                  child: Icon(Icons.chevron_right_rounded,
                       size: 20, color: CoresIdv.textoSecundario),
                 ),
                 const SizedBox(width: 6),
@@ -840,7 +844,7 @@ class _LevantamentoRequisitosContentState
                   tooltip: 'Editar',
                   onPressed: () => _editarRequisito(req),
                   visualDensity: VisualDensity.compact,
-                  icon: const Icon(Icons.edit_outlined,
+                  icon: Icon(Icons.edit_outlined,
                       size: 19, color: CoresIdv.textoSecundario),
                 ),
                 IconButton(
@@ -868,7 +872,7 @@ class _LevantamentoRequisitosContentState
                             altura: 1.5)),
                     if (req.isEdited) ...[
                       const SizedBox(height: 8),
-                      const TagIdv(
+                      TagIdv(
                           texto: 'Editado', cor: CoresIdv.textoSecundario),
                     ],
                   ],
@@ -912,7 +916,7 @@ class _LevantamentoRequisitosContentState
               ElevatedButton(
                 onPressed: () => _salvarEdicao(req),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: CoresIdv.azul,
+                  backgroundColor: StyleProjetos.azulFundo,
                   foregroundColor: Colors.white,
                   elevation: 0,
                   minimumSize: const Size(0, 40),

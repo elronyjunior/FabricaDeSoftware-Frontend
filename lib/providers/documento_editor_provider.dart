@@ -1,8 +1,11 @@
-import 'package:flutter/foundation.dart';
+import 'dart:async';
+
+import 'package:flutter/widgets.dart';
 import 'package:fabrica_software_app/models/documento_conteudo.dart';
 import 'package:fabrica_software_app/models/revisao_documento.dart';
 import 'package:fabrica_software_app/services/documento_service.dart';
 import 'package:fabrica_software_app/providers/secao_hover_provider.dart';
+import 'package:fabrica_software_app/screens/Documento/components/texto_documento.dart';
 
 // Dono do estado do editor de documento: a árvore em si, modo de edição,
 // seleção atual e todas as mutações. Criado localmente na tela do editor
@@ -23,10 +26,53 @@ class DocumentoEditorProvider extends ChangeNotifier {
   bool carregando = true;
   bool isSaving = false;
   bool isDirty = false;
-  bool editMode = false;
+  // Abre editando, como no Google Docs. "Visualizando" só lê, e
+  // "Ver alterações" mostra o que mudou desde que o documento foi aberto.
+  bool editMode = true;
   bool modoRevisao = false;
   String? erro;
   int? selectedSecaoId;
+
+  /// Salvamento automático: pouco depois da última alteração.
+  static const esperaSalvar = Duration(milliseconds: 1500);
+  Timer? _timerSalvar;
+  DateTime? salvoEm;
+  String? erroSalvar;
+
+  // Âncoras para rolar até um ponto da folha (estrutura e busca):
+  // 'sec:{localId}', 'tab:{id}', 'doc-topo', 'doc-conclusao'.
+  final Map<String, GlobalKey> _ancoras = {};
+  GlobalKey ancora(String chave) =>
+      _ancoras.putIfAbsent(chave, () => GlobalKey(debugLabel: chave));
+  GlobalKey ancoraDe(int localId) => ancora('sec:$localId');
+
+  /// Busca no documento (Ctrl+F).
+  final busca = BuscaDocumento();
+
+  /// Campo com o cursor (onde "Referenciar tabela" insere o texto).
+  ControladorDoc? campoAtivo;
+
+  // Desempenho: digitar NÃO chama notifyListeners (senão a tela inteira,
+  // com todos os campos, era reconstruída a cada tecla). Só avisam:
+  // - [status]: salvando/salvo/erro (cabeçalho e saída da tela);
+  // - [titulos]: título de seção mudou (a "Estrutura" à esquerda);
+  // - notifyListeners: mudança de estrutura, modo ou seleção.
+  final status = ValueNotifier<int>(0);
+  final titulos = ValueNotifier<int>(0);
+
+  /// Sobe a cada mudança de estrutura (a folha usa para se redesenhar).
+  int versao = 0;
+
+  void _avisarStatus() => status.value++;
+
+  @override
+  void dispose() {
+    _timerSalvar?.cancel();
+    status.dispose();
+    titulos.dispose();
+    busca.dispose();
+    super.dispose();
+  }
 
   // Retrabalho de seções com IA: seleção múltipla (independente da seleção
   // de edição inline) + estado do job em andamento.
@@ -68,27 +114,62 @@ class DocumentoEditorProvider extends ChangeNotifier {
   }
 
   Future<bool> salvar() async {
+    _timerSalvar?.cancel();
     final doc = documento;
     if (doc == null) return false;
+    if (isSaving) {
+      // Já salvando: tenta de novo logo depois (o que mudou no meio também vai).
+      _agendarSalvamento();
+      return false;
+    }
 
     isSaving = true;
-    notifyListeners();
+    // Mudanças feitas durante o envio voltam a marcar isDirty.
+    isDirty = false;
+    _avisarStatus();
 
     try {
       await _service.salvarConteudoDocumento(documentoId, doc.toJson());
-      isDirty = false;
+      erroSalvar = null;
+      salvoEm = DateTime.now();
       return true;
     } catch (e) {
-      erro = 'Não foi possível salvar as alterações.';
+      isDirty = true;
+      erroSalvar = 'Não foi possível salvar as alterações.';
       return false;
     } finally {
       isSaving = false;
-      notifyListeners();
+      _avisarStatus();
     }
   }
 
+  void _agendarSalvamento() {
+    _timerSalvar?.cancel();
+    _timerSalvar = Timer(esperaSalvar, () {
+      if (isDirty) salvar();
+    });
+  }
+
+  /// Troca o modo: 'editando', 'visualizando' ou 'alteracoes'.
+  void definirModo(String modo) {
+    modoRevisao = modo == 'alteracoes';
+    editMode = modo == 'editando';
+    if (!editMode) {
+      selectedSecaoId = null;
+      hoverProvider.limpar();
+    }
+    notifyListeners();
+  }
+
+  String get modo => modoRevisao
+      ? 'alteracoes'
+      : editMode
+          ? 'editando'
+          : 'visualizando';
+
   void alternarEdicao() {
-    if (modoRevisao) return; // edição fica desabilitada enquanto "Ver Alterações" está ativo
+    if (modoRevisao)
+      return; // edição fica desabilitada enquanto "Ver Alterações" está ativo
     editMode = !editMode;
     if (!editMode) {
       selectedSecaoId = null;
@@ -108,13 +189,146 @@ class DocumentoEditorProvider extends ChangeNotifier {
   }
 
   void selecionar(int? localId) {
+    if (selectedSecaoId == localId) return;
     selectedSecaoId = localId;
     notifyListeners();
   }
 
-  void _marcarAlterado() {
+  /// [estrutura]: falso para texto digitado (não redesenha nada além do
+  /// próprio campo e do status).
+  void _marcarAlterado({bool estrutura = true}) {
     isDirty = true;
-    notifyListeners();
+    erroSalvar = null;
+    _agendarSalvamento();
+    _avisarStatus();
+    if (busca.ativa) busca.recalcular(documento);
+    if (estrutura) {
+      versao++;
+      notifyListeners();
+    }
+  }
+
+  void atualizarTituloDocumento(String texto) {
+    final doc = documento;
+    if (doc == null) return;
+    doc.titulo = texto;
+    _marcarAlterado(estrutura: false);
+  }
+
+  void atualizarSumario(String texto) {
+    final doc = documento;
+    if (doc == null) return;
+    doc.sumarioExecutivo = texto;
+    _marcarAlterado(estrutura: false);
+  }
+
+  void atualizarConclusao(String texto) {
+    final doc = documento;
+    if (doc == null) return;
+    doc.conclusao = texto;
+    _marcarAlterado(estrutura: false);
+  }
+
+  /// Insere um item vazio na posição [indice] (Enter numa lista).
+  void inserirItem(int localId, int indice) {
+    final secao = documento?.buscarPorLocalId(localId);
+    if (secao == null) return;
+    secao.itens.insert(indice.clamp(0, secao.itens.length).toInt(), '');
+    _marcarAlterado(estrutura: false);
+  }
+
+  // ------------------------------------------------------------- Tabelas
+
+  void adicionarTabela() {
+    final doc = documento;
+    if (doc == null) return;
+    doc.tabelas.add(TabelaDocumento(
+      titulo: 'Nova tabela',
+      cabecalhos: ['Coluna 1', 'Coluna 2'],
+      linhas: [
+        ['', ''],
+        ['', ''],
+      ],
+    ));
+    _marcarAlterado();
+  }
+
+  void removerTabela(int t) {
+    final doc = documento;
+    if (doc == null || t < 0 || t >= doc.tabelas.length) return;
+    doc.tabelas.removeAt(t);
+    _marcarAlterado();
+  }
+
+  TabelaDocumento? _tabela(int t) {
+    final doc = documento;
+    if (doc == null || t < 0 || t >= doc.tabelas.length) return null;
+    return doc.tabelas[t];
+  }
+
+  void atualizarTituloTabela(int t, String texto) {
+    final tabela = _tabela(t);
+    if (tabela == null) return;
+    tabela.titulo = texto;
+    _marcarAlterado(estrutura: false);
+  }
+
+  /// [linha] -1 = cabeçalho.
+  void atualizarCelula(int t, int linha, int coluna, String texto) {
+    final tabela = _tabela(t);
+    if (tabela == null) return;
+    if (linha < 0) {
+      if (coluna < tabela.cabecalhos.length) tabela.cabecalhos[coluna] = texto;
+    } else if (linha < tabela.linhas.length) {
+      final l = tabela.linhas[linha];
+      while (l.length <= coluna) {
+        l.add('');
+      }
+      l[coluna] = texto;
+    }
+    _marcarAlterado(estrutura: false);
+  }
+
+  void adicionarLinha(int t) {
+    final tabela = _tabela(t);
+    if (tabela == null) return;
+    tabela.linhas
+        .add(List.filled(tabela.cabecalhos.length, '', growable: true));
+    _marcarAlterado();
+  }
+
+  void removerLinha(int t, int linha) {
+    final tabela = _tabela(t);
+    if (tabela == null || linha < 0 || linha >= tabela.linhas.length) return;
+    tabela.linhas.removeAt(linha);
+    _marcarAlterado();
+  }
+
+  void adicionarColuna(int t) {
+    final tabela = _tabela(t);
+    if (tabela == null) return;
+    tabela.cabecalhos.add('Coluna ${tabela.cabecalhos.length + 1}');
+    for (final l in tabela.linhas) {
+      while (l.length < tabela.cabecalhos.length) {
+        l.add('');
+      }
+    }
+    _marcarAlterado();
+  }
+
+  void removerColuna(int t, int coluna) {
+    final tabela = _tabela(t);
+    if (tabela == null ||
+        tabela.cabecalhos.length <= 1 ||
+        coluna < 0 ||
+        coluna >= tabela.cabecalhos.length) {
+      return;
+    }
+    tabela.cabecalhos.removeAt(coluna);
+    for (final l in tabela.linhas) {
+      if (coluna < l.length) l.removeAt(coluna);
+    }
+    _marcarAlterado();
   }
 
   void _sincronizarProfundidades() {
@@ -128,14 +342,15 @@ class DocumentoEditorProvider extends ChangeNotifier {
     final secao = documento?.buscarPorLocalId(localId);
     if (secao == null) return;
     secao.titulo = texto;
-    _marcarAlterado();
+    _marcarAlterado(estrutura: false);
+    titulos.value++;
   }
 
   void atualizarConteudo(int localId, String texto) {
     final secao = documento?.buscarPorLocalId(localId);
     if (secao == null) return;
     secao.conteudo = texto;
-    _marcarAlterado();
+    _marcarAlterado(estrutura: false);
   }
 
   void atualizarNivel(int localId, int nivel) {
@@ -149,7 +364,7 @@ class DocumentoEditorProvider extends ChangeNotifier {
     final secao = documento?.buscarPorLocalId(localId);
     if (secao == null || indice < 0 || indice >= secao.itens.length) return;
     secao.itens[indice] = texto;
-    _marcarAlterado();
+    _marcarAlterado(estrutura: false);
   }
 
   void adicionarItem(int localId) {
@@ -163,7 +378,7 @@ class DocumentoEditorProvider extends ChangeNotifier {
     final secao = documento?.buscarPorLocalId(localId);
     if (secao == null || indice < 0 || indice >= secao.itens.length) return;
     secao.itens.removeAt(indice);
-    _marcarAlterado();
+    _marcarAlterado(estrutura: false);
   }
 
   void adicionarSecaoIrma(int localId) {
@@ -198,7 +413,9 @@ class DocumentoEditorProvider extends ChangeNotifier {
     }
 
     final doc = documento;
-    if (doc != null && secoesSelecionadasParaRetrabalho.any((id) => doc.relacionadas(id, localId))) {
+    if (doc != null &&
+        secoesSelecionadasParaRetrabalho
+            .any((id) => doc.relacionadas(id, localId))) {
       return false;
     }
 
@@ -246,7 +463,9 @@ class DocumentoEditorProvider extends ChangeNotifier {
 
       final secoesRetornadas = resultado['secoes'] as List<dynamic>? ?? [];
       for (final item in secoesRetornadas) {
-        final caminho = (item['caminho'] as List<dynamic>).map((e) => (e as num).toInt()).toList();
+        final caminho = (item['caminho'] as List<dynamic>)
+            .map((e) => (e as num).toInt())
+            .toList();
         final novaSecaoJson = item['secao'] as Map<String, dynamic>;
         _aplicarRetrabalho(caminho, novaSecaoJson);
       }
@@ -262,7 +481,8 @@ class DocumentoEditorProvider extends ChangeNotifier {
     }
   }
 
-  void _aplicarRetrabalho(List<int> caminho, Map<String, dynamic> novaSecaoJson) {
+  void _aplicarRetrabalho(
+      List<int> caminho, Map<String, dynamic> novaSecaoJson) {
     final doc = documento;
     if (doc == null) return;
 

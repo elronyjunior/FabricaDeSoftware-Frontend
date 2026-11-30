@@ -95,7 +95,7 @@ class _ChatIAPanelState extends State<ChatIAPanel> {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: StyleProjetos.superficie,
         borderRadius: BorderRadius.circular(widget.raio),
         border:
             widget.aoFechar == null ? Border.all(color: CoresIdv.borda) : null,
@@ -104,7 +104,7 @@ class _ChatIAPanelState extends State<ChatIAPanel> {
       child: Column(
         children: [
           _cabecalho(),
-          const Divider(height: 1, color: CoresIdv.borda),
+          Divider(height: 1, color: CoresIdv.borda),
           Expanded(
             child: ColoredBox(
               color: CoresIdv.campo,
@@ -124,7 +124,7 @@ class _ChatIAPanelState extends State<ChatIAPanel> {
                     ),
             ),
           ),
-          const Divider(height: 1, color: CoresIdv.borda),
+          Divider(height: 1, color: CoresIdv.borda),
           _campoEnvio(),
         ],
       ),
@@ -135,7 +135,7 @@ class _ChatIAPanelState extends State<ChatIAPanel> {
         width: tamanho,
         height: tamanho,
         decoration: BoxDecoration(
-          color: CoresIdv.azul,
+          color: StyleProjetos.azulFundo,
           borderRadius: BorderRadius.circular(tamanho * 0.3),
         ),
         alignment: Alignment.center,
@@ -170,7 +170,7 @@ class _ChatIAPanelState extends State<ChatIAPanel> {
             IconButton(
               tooltip: 'Fechar assistente',
               onPressed: widget.aoFechar,
-              icon: const Icon(Icons.close_rounded,
+              icon: Icon(Icons.close_rounded,
                   color: CoresIdv.textoSecundario),
             ),
         ],
@@ -219,7 +219,7 @@ class _ChatIAPanelState extends State<ChatIAPanel> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
         decoration: BoxDecoration(
-          color: doUsuario ? CoresIdv.azul : Colors.white,
+          color: doUsuario ? CoresIdv.azul : CoresIdv.superficie,
           borderRadius: BorderRadius.only(
             topLeft: raio,
             topRight: raio,
@@ -267,7 +267,7 @@ class _ChatIAPanelState extends State<ChatIAPanel> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: StyleProjetos.superficie,
               borderRadius: const BorderRadius.only(
                 topLeft: Radius.circular(16),
                 topRight: Radius.circular(16),
@@ -310,16 +310,16 @@ class _ChatIAPanelState extends State<ChatIAPanel> {
                 fillColor: CoresIdv.campo,
                 border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(14),
-                    borderSide: const BorderSide(color: CoresIdv.borda)),
+                    borderSide: BorderSide(color: CoresIdv.borda)),
                 enabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(14),
-                    borderSide: const BorderSide(color: CoresIdv.borda)),
+                    borderSide: BorderSide(color: CoresIdv.borda)),
                 focusedBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(14),
-                    borderSide: const BorderSide(color: CoresIdv.azul)),
+                    borderSide: BorderSide(color: CoresIdv.azul)),
                 disabledBorder: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(14),
-                    borderSide: const BorderSide(color: CoresIdv.borda)),
+                    borderSide: BorderSide(color: CoresIdv.borda)),
               ),
             ),
           ),
@@ -339,7 +339,7 @@ class _ChatIAPanelState extends State<ChatIAPanel> {
                     )
                   : const Icon(Icons.arrow_upward_rounded, size: 22),
               style: IconButton.styleFrom(
-                backgroundColor: CoresIdv.azul,
+                backgroundColor: StyleProjetos.azulFundo,
                 disabledBackgroundColor: CoresIdv.azul.withOpacity(0.35),
                 foregroundColor: Colors.white,
                 disabledForegroundColor: Colors.white,
@@ -363,7 +363,7 @@ class _Sugestao extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.white,
+      color: StyleProjetos.superficie,
       borderRadius: BorderRadius.circular(12),
       child: InkWell(
         onTap: aoTocar,
@@ -381,7 +381,7 @@ class _Sugestao extends StatelessWidget {
                 child: Text(texto,
                     style: fonteIdv(tamanho: 14, peso: FontWeight.w500)),
               ),
-              const Icon(Icons.arrow_forward_rounded,
+              Icon(Icons.arrow_forward_rounded,
                   size: 18, color: CoresIdv.textoSecundario),
             ],
           ),
@@ -432,7 +432,7 @@ class _DigitandoState extends State<_Digitando>
               child: Container(
                 width: 7,
                 height: 7,
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                     color: CoresIdv.textoSecundario, shape: BoxShape.circle),
               ),
             ),

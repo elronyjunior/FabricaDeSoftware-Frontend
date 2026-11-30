@@ -1,12 +1,14 @@
 // Helpers visuais dos campos do formulário de projeto (criação e edição),
 // no tema da IDV: fundo claro, borda fina, sem sombra e fonte Inter.
 import 'package:fabrica_software_app/screens/Gerenciar_Projetos/Styles/style_projetos.dart';
+import 'package:fabrica_software_app/config/tema_app.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class ComponentsConfiguracaoInicalProjeto {
-  static const Color fundoCampo = Color(0xFFF4F5FA);
-  static const Color bordaCampo = Color(0x240F1030);
+  static Color get fundoCampo => Paleta.atual.campo;
+  static Color get bordaCampo => Paleta.atual.baseTinta
+      .withOpacity(TemaApp.escuro.value ? 0.16 : 0.14);
 
   // Label com asterisco vermelho nos campos obrigatórios
   static Widget buildLabel(String text, {bool isRequired = false}) {
@@ -46,7 +48,10 @@ class ComponentsConfiguracaoInicalProjeto {
     );
   }
 
-  static BoxDecoration inputBoxDecoration = BoxDecoration(
+  // Getter (não variável): calculada a cada uso, segue o tema atual. Como
+  // variável ficava com as cores de quando foi lida a primeira vez
+  // (campos brancos no modo escuro).
+  static BoxDecoration get inputBoxDecoration => BoxDecoration(
     color: fundoCampo,
     borderRadius: BorderRadius.circular(12),
     border: Border.all(color: bordaCampo),

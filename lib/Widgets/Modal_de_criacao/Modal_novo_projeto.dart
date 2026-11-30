@@ -29,28 +29,28 @@ Future<void> abrirModalNovoProjeto(BuildContext context, {Projeto? projeto}) {
   // Abre na camada de modais: o fundo escurecido cobre a tela e o menu
   // juntos, igual a todos os outros modais.
   return CamadaModal.abrirRota<void>((_) => RawDialogRoute<void>(
-    barrierDismissible: false,
-    barrierLabel: edicao ? 'Editar projeto' : 'Novo projeto',
-    barrierColor: Colors.transparent,
-    transitionDuration: const Duration(milliseconds: 260),
-    pageBuilder: (_, __, ___) => ChangeNotifierProvider(
-      create: (_) {
-        final p = ModalCriacaoProjetoProvider();
-        edicao ? p.iniciarEdicao() : p.iniciarCriacao();
-        return p;
-      },
-      child: ModalNovoProjeto(avisos: avisos, edicao: edicao),
-    ),
-    transitionBuilder: (_, animacao, __, painel) {
-      final curva =
-          CurvedAnimation(parent: animacao, curve: Curves.easeOutCubic);
-      return SlideTransition(
-        position: Tween(begin: const Offset(0.08, 0), end: Offset.zero)
-            .animate(curva),
-        child: FadeTransition(opacity: curva, child: painel),
-      );
-    },
-  ));
+        barrierDismissible: false,
+        barrierLabel: edicao ? 'Editar projeto' : 'Novo projeto',
+        barrierColor: Colors.transparent,
+        transitionDuration: const Duration(milliseconds: 260),
+        pageBuilder: (_, __, ___) => ChangeNotifierProvider(
+          create: (_) {
+            final p = ModalCriacaoProjetoProvider();
+            edicao ? p.iniciarEdicao() : p.iniciarCriacao();
+            return p;
+          },
+          child: ModalNovoProjeto(avisos: avisos, edicao: edicao),
+        ),
+        transitionBuilder: (_, animacao, __, painel) {
+          final curva =
+              CurvedAnimation(parent: animacao, curve: Curves.easeOutCubic);
+          return SlideTransition(
+            position: Tween(begin: const Offset(0.08, 0), end: Offset.zero)
+                .animate(curva),
+            child: FadeTransition(opacity: curva, child: painel),
+          );
+        },
+      ));
 }
 
 /// Painel lateral de criação de projeto: as etapas do formulário viram abas
@@ -70,8 +70,7 @@ class ModalNovoProjeto extends StatefulWidget {
 }
 
 class _ModalNovoProjetoState extends State<ModalNovoProjeto> {
-  static const _borda = Color(0x1F0F1030);
-  static const _fundoAbas = Color(0xFFEEF0F6);
+  static final _borda = StyleProjetos.tinta(0x1F);
 
   int _aba = 0;
 
@@ -192,7 +191,7 @@ class _ModalNovoProjetoState extends State<ModalNovoProjeto> {
     final painel = SizedBox(
       width: largura,
       child: Material(
-        color: Colors.white,
+        color: StyleProjetos.superficie,
         elevation: 0,
         borderRadius: BorderRadius.circular(StyleProjetos.sidebarAbertaRaio),
         clipBehavior: Clip.antiAlias,
@@ -205,7 +204,7 @@ class _ModalNovoProjetoState extends State<ModalNovoProjeto> {
               body: Column(
                 children: [
                   _cabecalho(),
-                  const Divider(height: 1, color: _borda),
+                  Divider(height: 1, color: _borda),
                   // Com uma aba só (edição), a barra de abas não aparece.
                   if (_etapas.length > 1)
                     Padding(
@@ -220,7 +219,7 @@ class _ModalNovoProjetoState extends State<ModalNovoProjeto> {
                       child: _corpo(),
                     ),
                   ),
-                  const Divider(height: 1, color: _borda),
+                  Divider(height: 1, color: _borda),
                   _rodape(),
                 ],
               ),
@@ -311,9 +310,9 @@ class _ModalNovoProjetoState extends State<ModalNovoProjeto> {
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(28),
-                    boxShadow: const [
+                    boxShadow: [
                       BoxShadow(
-                          color: Color(0x330F1030),
+                          color: StyleProjetos.tinta(0x33),
                           blurRadius: 24,
                           offset: Offset(0, 8)),
                     ],
@@ -332,44 +331,63 @@ class _ModalNovoProjetoState extends State<ModalNovoProjeto> {
       padding: const EdgeInsets.fromLTRB(28, 22, 16, 18),
       child: Row(
         children: [
-          Text(
-            widget.edicao ? 'Editar projeto' : 'Novo projeto',
-            style: GoogleFonts.inter(
-              fontSize: 22,
-              fontWeight: FontWeight.w700,
-              color: StyleProjetos.texto,
-              letterSpacing: -0.3,
+          // Título e "?" ficam com o resto da linha (o X no canto direito);
+          // o título só corta se faltar espaço de verdade.
+          Expanded(
+            child: Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    widget.edicao ? 'Editar projeto' : 'Novo projeto',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w700,
+                      color: StyleProjetos.texto,
+                      letterSpacing: -0.3,
+                    ),
+                  ),
+                ),
+                if (_etapas[_aba].ajuda != null) ...[
+                  const SizedBox(width: 10),
+                  AjudaIdv(
+                    // Chave por aba: o balão troca de texto junto com a aba.
+                    key: ValueKey(_aba),
+                    texto: _etapas[_aba].ajuda!,
+                  ),
+                ],
+              ],
             ),
           ),
-          if (_etapas[_aba].ajuda != null) ...[
-            const SizedBox(width: 10),
-            AjudaIdv(
-              // Chave por aba: o balão troca de texto junto com a aba.
-              key: ValueKey(_aba),
-              texto: _etapas[_aba].ajuda!,
-            ),
-          ],
-          const Spacer(),
           if (_assistenteNoCabecalho &&
               _assistente.disponivel &&
               !_assistente.aberto)
             Padding(
               padding: const EdgeInsets.only(right: 8),
-              child: TextButton.icon(
-                onPressed: _assistente.abrir,
-                icon: const Icon(FontAwesomeIcons.wandMagicSparkles,
-                    size: 14, color: StyleProjetos.laranja),
-                label: Text('Assistente IA',
-                    style: GoogleFonts.inter(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: StyleProjetos.azulEscuro)),
-              ),
+              child: MediaQuery.sizeOf(context).width < 520
+                  // Celular: só o ícone (o texto não cabia ao lado do título).
+                  ? IconButton(
+                      tooltip: 'Assistente IA',
+                      onPressed: _assistente.abrir,
+                      icon: const Icon(FontAwesomeIcons.wandMagicSparkles,
+                          size: 16, color: StyleProjetos.laranja),
+                    )
+                  : TextButton.icon(
+                      onPressed: _assistente.abrir,
+                      icon: const Icon(FontAwesomeIcons.wandMagicSparkles,
+                          size: 14, color: StyleProjetos.laranja),
+                      label: Text('Assistente IA',
+                          style: GoogleFonts.inter(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: StyleProjetos.azulEscuro)),
+                    ),
             ),
           IconButton(
             tooltip: 'Fechar',
             onPressed: _criando ? null : _cancelar,
-            icon: const Icon(Icons.close, color: StyleProjetos.textoSecundario),
+            icon: Icon(Icons.close, color: StyleProjetos.textoSecundario),
           ),
         ],
       ),
@@ -378,26 +396,10 @@ class _ModalNovoProjetoState extends State<ModalNovoProjeto> {
 
   Widget _abas() {
     final etapas = _etapas;
-    return Container(
-      padding: const EdgeInsets.all(5),
-      decoration: BoxDecoration(
-        color: _fundoAbas,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      // Abas dividem a largura toda; o texto nunca é cortado (em janelas
-      // estreitas ele só diminui).
-      child: Row(
-        children: [
-          for (var i = 0; i < etapas.length; i++)
-            Expanded(
-              child: _Aba(
-                rotulo: etapas[i].tabName,
-                selecionada: i == _aba,
-                onTap: _criando ? null : () => _irPara(i),
-              ),
-            ),
-        ],
-      ),
+    return AbasIdv(
+      rotulos: [for (final e in etapas) e.tabName],
+      atual: _aba,
+      aoTocar: _criando ? null : _irPara,
     );
   }
 
@@ -427,101 +429,66 @@ class _ModalNovoProjetoState extends State<ModalNovoProjeto> {
     final textoBotao =
         GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w600);
 
+    final estreito = MediaQuery.sizeOf(context).width < 520;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(28, 16, 28, 18),
+      padding:
+          EdgeInsets.fromLTRB(estreito ? 16 : 28, 16, estreito ? 16 : 28, 18),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.end,
         children: [
-          OutlinedButton(
-            onPressed: _criando ? null : _cancelar,
-            style: OutlinedButton.styleFrom(
-              foregroundColor: StyleProjetos.texto,
-              side: const BorderSide(color: Color(0x330F1030)),
-              shape: pilula,
-              minimumSize: const Size(120, 46),
-              padding: const EdgeInsets.symmetric(horizontal: 22),
-              textStyle: textoBotao,
-            ),
-            child: const Text('Cancelar'),
-          ),
+          Flexible(
+              child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: OutlinedButton(
+                    onPressed: _criando ? null : _cancelar,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: StyleProjetos.texto,
+                      side: BorderSide(color: StyleProjetos.tinta(0x33)),
+                      shape: pilula,
+                      minimumSize: const Size(120, 46),
+                      padding: const EdgeInsets.symmetric(horizontal: 22),
+                      textStyle: textoBotao,
+                    ),
+                    child: const Text('Cancelar'),
+                  ))),
           const SizedBox(width: 12),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: StyleProjetos.gradienteLaranja,
-              borderRadius: BorderRadius.circular(StyleProjetos.botaoRaio),
-            ),
-            child: ElevatedButton(
-              onPressed: _criando ? null : _criar,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.transparent,
-                disabledBackgroundColor: Colors.transparent,
-                shadowColor: Colors.transparent,
-                surfaceTintColor: Colors.transparent,
-                foregroundColor: Colors.white,
-                disabledForegroundColor: Colors.white70,
-                elevation: 0,
-                shape: pilula,
-                minimumSize: const Size(160, 46),
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                textStyle: textoBotao,
-              ),
-              child: _criando
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                          strokeWidth: 2, color: Colors.white),
-                    )
-                  : Text(widget.edicao ? 'Salvar alterações' : 'Criar projeto'),
-            ),
-          ),
+          Flexible(
+              child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: StyleProjetos.gradienteLaranja,
+                      borderRadius:
+                          BorderRadius.circular(StyleProjetos.botaoRaio),
+                    ),
+                    child: ElevatedButton(
+                      onPressed: _criando ? null : _criar,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.transparent,
+                        disabledBackgroundColor: Colors.transparent,
+                        shadowColor: Colors.transparent,
+                        surfaceTintColor: Colors.transparent,
+                        foregroundColor: Colors.white,
+                        disabledForegroundColor: Colors.white70,
+                        elevation: 0,
+                        shape: pilula,
+                        minimumSize: const Size(160, 46),
+                        padding: const EdgeInsets.symmetric(horizontal: 24),
+                        textStyle: textoBotao,
+                      ),
+                      child: _criando
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                  strokeWidth: 2, color: Colors.white),
+                            )
+                          : Text(widget.edicao
+                              ? 'Salvar alterações'
+                              : 'Criar projeto'),
+                    ),
+                  ))),
         ],
-      ),
-    );
-  }
-}
-
-class _Aba extends StatelessWidget {
-  const _Aba({
-    required this.rotulo,
-    required this.selecionada,
-    required this.onTap,
-  });
-
-  final String rotulo;
-  final bool selecionada;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return MouseRegion(
-      cursor: onTap == null ? MouseCursor.defer : SystemMouseCursors.click,
-      child: GestureDetector(
-        onTap: onTap,
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          curve: Curves.easeOut,
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: selecionada ? StyleProjetos.azulEscuro : Colors.transparent,
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              rotulo,
-              maxLines: 1,
-              softWrap: false,
-              style: GoogleFonts.inter(
-                fontSize: 15,
-                fontWeight: selecionada ? FontWeight.w600 : FontWeight.w500,
-                color:
-                    selecionada ? Colors.white : StyleProjetos.textoSecundario,
-              ),
-            ),
-          ),
-        ),
       ),
     );
   }
@@ -535,7 +502,7 @@ class ChatIAPanelFilho extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.white,
+      color: StyleProjetos.superficie,
       borderRadius: BorderRadius.circular(StyleProjetos.sidebarAbertaRaio),
       clipBehavior: Clip.antiAlias,
       child: conteudo,

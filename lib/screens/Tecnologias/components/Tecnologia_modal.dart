@@ -27,6 +27,10 @@ class TecnologiaModal extends StatefulWidget {
 }
 
 class _TecnologiaModalState extends State<TecnologiaModal> {
+  // Começa no modo pedido; "Editar" no visualizar troca para edição
+  // no próprio painel, sem fechar e abrir outro.
+  late TecnologiaModalMode _modo = widget.mode;
+
   late TextEditingController _nomeController;
   late TextEditingController _categoriaController;
   late TextEditingController _descricaoController;
@@ -50,11 +54,11 @@ class _TecnologiaModalState extends State<TecnologiaModal> {
     super.dispose();
   }
 
-  bool get _visualizando => widget.mode == TecnologiaModalMode.view;
+  bool get _visualizando => _modo == TecnologiaModalMode.view;
 
   @override
   Widget build(BuildContext context) {
-    if (widget.mode == TecnologiaModalMode.delete) {
+    if (_modo == TecnologiaModalMode.delete) {
       return ConfirmacaoIdv(
         titulo: 'Excluir tecnologia',
         mensagem: '${widget.tecnologia!.nome} será excluída. '
@@ -65,8 +69,8 @@ class _TecnologiaModalState extends State<TecnologiaModal> {
       );
     }
 
-    final (titulo, acao) = switch (widget.mode) {
-      TecnologiaModalMode.view => ('Detalhes da tecnologia', null),
+    final (titulo, acao) = switch (_modo) {
+      TecnologiaModalMode.view => ('Detalhes da tecnologia', 'Editar tecnologia'),
       TecnologiaModalMode.edit => ('Editar tecnologia', 'Salvar alterações'),
       _ => ('Nova tecnologia', 'Criar tecnologia'),
     };
@@ -74,8 +78,11 @@ class _TecnologiaModalState extends State<TecnologiaModal> {
     return PainelIdv(
       titulo: titulo,
       rotuloAcao: acao,
+      rotuloCancelar: _visualizando ? 'Fechar' : null,
       carregando: _isLoading,
-      aoConfirmar: _salvar,
+      aoConfirmar: _modo == TecnologiaModalMode.view
+          ? () => setState(() => _modo = TecnologiaModalMode.edit)
+          : _salvar,
       child: Form(
         key: _formKey,
         child: Column(
@@ -124,7 +131,7 @@ class _TecnologiaModalState extends State<TecnologiaModal> {
     setState(() => _isLoading = true);
     final provider = context.read<TecnologiasProvider>();
     try {
-      if (widget.mode == TecnologiaModalMode.edit) {
+      if (_modo == TecnologiaModalMode.edit) {
         await provider.atualizarTecnologia(widget.tecnologia!.id!, _dados);
       } else {
         await provider.criarTecnologia(_dados);

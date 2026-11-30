@@ -3,7 +3,7 @@ import 'package:fabrica_software_app/Widgets/Gestao/pagina_gestao.dart';
 import 'package:fabrica_software_app/models/usuario.dart';
 import 'package:fabrica_software_app/providers/usuarios_provider.dart';
 import 'package:fabrica_software_app/screens/Gerenciar_Projetos/Styles/style_projetos.dart';
-import 'package:fabrica_software_app/screens/Usuarios/components/Usuario_modal.dart';
+import 'package:fabrica_software_app/screens/Usuarios/components/usuario_modal.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -34,7 +34,7 @@ class _UsuariosState extends State<Usuarios> {
       };
 
   static Widget _etiquetaConta(String tipo) => switch (tipo) {
-        'Administrador' => const EtiquetaGestao('Administrador',
+        'Administrador' => EtiquetaGestao('Administrador',
             fundo: StyleProjetos.azulEscuro, corTexto: Colors.white),
         'Master' => const EtiquetaGestao('Master', fundo: Color(0xFFA9B4F0)),
         _ => EtiquetaGestao(tipo, fundo: const Color(0xFF7DC08A)),
