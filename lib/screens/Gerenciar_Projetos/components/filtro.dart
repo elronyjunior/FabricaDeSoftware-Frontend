@@ -16,9 +16,7 @@ const _opcoesStatus = ['Em processo', 'Atrasado', 'Concluído'];
 final _bordaPilula = StyleProjetos.tinta(0x59);
 
 TextStyle _fonte(
-        {double tamanho = 16,
-        FontWeight peso = FontWeight.w400,
-        Color? cor}) =>
+        {double tamanho = 16, FontWeight peso = FontWeight.w400, Color? cor}) =>
     GoogleFonts.inter(
         fontSize: tamanho, fontWeight: peso, color: cor ?? StyleProjetos.texto);
 
@@ -203,7 +201,9 @@ class _PopoverFiltrosState extends State<PopoverFiltros> {
         borderRadius: BorderRadius.circular(28),
         boxShadow: [
           BoxShadow(
-              color: StyleProjetos.tinta(0x1F), blurRadius: 30, offset: Offset(0, 12)),
+              color: StyleProjetos.tinta(0x1F),
+              blurRadius: 30,
+              offset: Offset(0, 12)),
         ],
       ),
       child: ClipRRect(
@@ -487,14 +487,20 @@ class _PopoverFiltrosState extends State<PopoverFiltros> {
 
   Widget _rodape() => Row(
         children: [
-          TextButton.icon(
-            onPressed: _limpar,
-            style: TextButton.styleFrom(
-                foregroundColor: StyleProjetos.textoSecundario),
-            icon: const Icon(Icons.refresh_rounded, size: 20),
-            label: Text('Limpar filtro',
-                style: _fonte(tamanho: 14, cor: StyleProjetos.textoSecundario)),
-          ),
+          Flexible(
+              // flex alto: o Spacer só fica com a sobra.
+              flex: 100,
+              child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: TextButton.icon(
+                    onPressed: _limpar,
+                    style: TextButton.styleFrom(
+                        foregroundColor: StyleProjetos.textoSecundario),
+                    icon: const Icon(Icons.refresh_rounded, size: 20),
+                    label: Text('Limpar filtro',
+                        style: _fonte(
+                            tamanho: 14, cor: StyleProjetos.textoSecundario)),
+                  ))),
           const Spacer(),
           ElevatedButton.icon(
             onPressed: _filtrar,

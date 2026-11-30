@@ -244,15 +244,24 @@ class _CabecalhoDocumento extends StatelessWidget {
                   style: fonteIdv(tamanho: 19, peso: FontWeight.w700)),
               if (menus.isNotEmpty || status != null) ...[
                 const SizedBox(height: 2),
-                Wrap(
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    ...menus,
-                    if (status != null)
-                      Padding(
-                          padding: const EdgeInsets.only(left: 10),
-                          child: status),
-                  ],
+                // Uma linha só (rola para o lado em tela estreita): ao
+                // quebrar em várias, o cabeçalho empurrava a folha para fora.
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      ...menus,
+                      if (status != null)
+                        Padding(
+                            padding: const EdgeInsets.only(left: 10),
+                            // Largura máxima: o texto do status encurta
+                            // com reticências em vez de esticar a linha.
+                            child: ConstrainedBox(
+                                constraints:
+                                    const BoxConstraints(maxWidth: 260),
+                                child: status)),
+                    ],
+                  ),
                 ),
               ],
             ],
@@ -974,9 +983,13 @@ class _StatusDocumento extends StatelessWidget {
         Row(mainAxisSize: MainAxisSize.min, children: [
           icone,
           const SizedBox(width: 6),
-          Text(texto,
-              style: fonteIdv(
-                  tamanho: 12.5, cor: cor ?? StyleProjetos.textoSecundario)),
+          Flexible(
+            child: Text(texto,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: fonteIdv(
+                    tamanho: 12.5, cor: cor ?? StyleProjetos.textoSecundario)),
+          ),
         ]);
     const carregando = SizedBox(
       width: 11,

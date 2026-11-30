@@ -823,7 +823,11 @@ class _MarcarPresenca extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(mainAxisSize: MainAxisSize.min, children: [
+    // scaleDown: em telas bem estreitas os dois botões encolhem juntos.
+    return FittedBox(
+        fit: BoxFit.scaleDown,
+        alignment: Alignment.centerLeft,
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
       _BotaoStatus(
         texto: compacto ? 'P' : 'Presente',
         icone: FontAwesomeIcons.circleCheck,
@@ -839,7 +843,7 @@ class _MarcarPresenca extends StatelessWidget {
         marcado: status == 'F',
         aoTocar: () => aoMudar(status == 'F' ? '' : 'F'),
       ),
-    ]);
+    ]));
   }
 }
 

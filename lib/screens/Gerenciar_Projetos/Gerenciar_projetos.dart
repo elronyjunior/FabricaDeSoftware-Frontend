@@ -499,8 +499,10 @@ class _IconeAZ extends StatelessWidget {
     return SizedBox(
       width: tamanho,
       height: tamanho,
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
+      // FittedBox: letras + seta passavam do quadrado e estouravam.
+      child: FittedBox(
+        child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
           Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -512,6 +514,7 @@ class _IconeAZ extends StatelessWidget {
           ),
           Icon(Icons.arrow_downward, size: tamanho * 0.62, color: tema.color),
         ],
+        ),
       ),
     );
   }

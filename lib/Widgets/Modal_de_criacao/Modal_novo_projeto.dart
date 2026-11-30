@@ -29,28 +29,28 @@ Future<void> abrirModalNovoProjeto(BuildContext context, {Projeto? projeto}) {
   // Abre na camada de modais: o fundo escurecido cobre a tela e o menu
   // juntos, igual a todos os outros modais.
   return CamadaModal.abrirRota<void>((_) => RawDialogRoute<void>(
-    barrierDismissible: false,
-    barrierLabel: edicao ? 'Editar projeto' : 'Novo projeto',
-    barrierColor: Colors.transparent,
-    transitionDuration: const Duration(milliseconds: 260),
-    pageBuilder: (_, __, ___) => ChangeNotifierProvider(
-      create: (_) {
-        final p = ModalCriacaoProjetoProvider();
-        edicao ? p.iniciarEdicao() : p.iniciarCriacao();
-        return p;
-      },
-      child: ModalNovoProjeto(avisos: avisos, edicao: edicao),
-    ),
-    transitionBuilder: (_, animacao, __, painel) {
-      final curva =
-          CurvedAnimation(parent: animacao, curve: Curves.easeOutCubic);
-      return SlideTransition(
-        position: Tween(begin: const Offset(0.08, 0), end: Offset.zero)
-            .animate(curva),
-        child: FadeTransition(opacity: curva, child: painel),
-      );
-    },
-  ));
+        barrierDismissible: false,
+        barrierLabel: edicao ? 'Editar projeto' : 'Novo projeto',
+        barrierColor: Colors.transparent,
+        transitionDuration: const Duration(milliseconds: 260),
+        pageBuilder: (_, __, ___) => ChangeNotifierProvider(
+          create: (_) {
+            final p = ModalCriacaoProjetoProvider();
+            edicao ? p.iniciarEdicao() : p.iniciarCriacao();
+            return p;
+          },
+          child: ModalNovoProjeto(avisos: avisos, edicao: edicao),
+        ),
+        transitionBuilder: (_, animacao, __, painel) {
+          final curva =
+              CurvedAnimation(parent: animacao, curve: Curves.easeOutCubic);
+          return SlideTransition(
+            position: Tween(begin: const Offset(0.08, 0), end: Offset.zero)
+                .animate(curva),
+            child: FadeTransition(opacity: curva, child: painel),
+          );
+        },
+      ));
 }
 
 /// Painel lateral de criação de projeto: as etapas do formulário viram abas
@@ -331,13 +331,17 @@ class _ModalNovoProjetoState extends State<ModalNovoProjeto> {
       padding: const EdgeInsets.fromLTRB(28, 22, 16, 18),
       child: Row(
         children: [
-          Text(
-            widget.edicao ? 'Editar projeto' : 'Novo projeto',
-            style: GoogleFonts.inter(
-              fontSize: 22,
-              fontWeight: FontWeight.w700,
-              color: StyleProjetos.texto,
-              letterSpacing: -0.3,
+          Flexible(
+            child: Text(
+              widget.edicao ? 'Editar projeto' : 'Novo projeto',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: GoogleFonts.inter(
+                fontSize: 22,
+                fontWeight: FontWeight.w700,
+                color: StyleProjetos.texto,
+                letterSpacing: -0.3,
+              ),
             ),
           ),
           if (_etapas[_aba].ajuda != null) ...[
@@ -354,16 +358,24 @@ class _ModalNovoProjetoState extends State<ModalNovoProjeto> {
               !_assistente.aberto)
             Padding(
               padding: const EdgeInsets.only(right: 8),
-              child: TextButton.icon(
-                onPressed: _assistente.abrir,
-                icon: const Icon(FontAwesomeIcons.wandMagicSparkles,
-                    size: 14, color: StyleProjetos.laranja),
-                label: Text('Assistente IA',
-                    style: GoogleFonts.inter(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: StyleProjetos.azulEscuro)),
-              ),
+              child: MediaQuery.sizeOf(context).width < 520
+                  // Celular: só o ícone (o texto não cabia ao lado do título).
+                  ? IconButton(
+                      tooltip: 'Assistente IA',
+                      onPressed: _assistente.abrir,
+                      icon: const Icon(FontAwesomeIcons.wandMagicSparkles,
+                          size: 16, color: StyleProjetos.laranja),
+                    )
+                  : TextButton.icon(
+                      onPressed: _assistente.abrir,
+                      icon: const Icon(FontAwesomeIcons.wandMagicSparkles,
+                          size: 14, color: StyleProjetos.laranja),
+                      label: Text('Assistente IA',
+                          style: GoogleFonts.inter(
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                              color: StyleProjetos.azulEscuro)),
+                    ),
             ),
           IconButton(
             tooltip: 'Fechar',
@@ -410,54 +422,65 @@ class _ModalNovoProjetoState extends State<ModalNovoProjeto> {
     final textoBotao =
         GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w600);
 
+    final estreito = MediaQuery.sizeOf(context).width < 520;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(28, 16, 28, 18),
+      padding:
+          EdgeInsets.fromLTRB(estreito ? 16 : 28, 16, estreito ? 16 : 28, 18),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.end,
         children: [
-          OutlinedButton(
-            onPressed: _criando ? null : _cancelar,
-            style: OutlinedButton.styleFrom(
-              foregroundColor: StyleProjetos.texto,
-              side: BorderSide(color: StyleProjetos.tinta(0x33)),
-              shape: pilula,
-              minimumSize: const Size(120, 46),
-              padding: const EdgeInsets.symmetric(horizontal: 22),
-              textStyle: textoBotao,
-            ),
-            child: const Text('Cancelar'),
-          ),
+          Flexible(
+              child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: OutlinedButton(
+                    onPressed: _criando ? null : _cancelar,
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: StyleProjetos.texto,
+                      side: BorderSide(color: StyleProjetos.tinta(0x33)),
+                      shape: pilula,
+                      minimumSize: const Size(120, 46),
+                      padding: const EdgeInsets.symmetric(horizontal: 22),
+                      textStyle: textoBotao,
+                    ),
+                    child: const Text('Cancelar'),
+                  ))),
           const SizedBox(width: 12),
-          DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: StyleProjetos.gradienteLaranja,
-              borderRadius: BorderRadius.circular(StyleProjetos.botaoRaio),
-            ),
-            child: ElevatedButton(
-              onPressed: _criando ? null : _criar,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.transparent,
-                disabledBackgroundColor: Colors.transparent,
-                shadowColor: Colors.transparent,
-                surfaceTintColor: Colors.transparent,
-                foregroundColor: Colors.white,
-                disabledForegroundColor: Colors.white70,
-                elevation: 0,
-                shape: pilula,
-                minimumSize: const Size(160, 46),
-                padding: const EdgeInsets.symmetric(horizontal: 24),
-                textStyle: textoBotao,
-              ),
-              child: _criando
-                  ? const SizedBox(
-                      width: 20,
-                      height: 20,
-                      child: CircularProgressIndicator(
-                          strokeWidth: 2, color: Colors.white),
-                    )
-                  : Text(widget.edicao ? 'Salvar alterações' : 'Criar projeto'),
-            ),
-          ),
+          Flexible(
+              child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: StyleProjetos.gradienteLaranja,
+                      borderRadius:
+                          BorderRadius.circular(StyleProjetos.botaoRaio),
+                    ),
+                    child: ElevatedButton(
+                      onPressed: _criando ? null : _criar,
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.transparent,
+                        disabledBackgroundColor: Colors.transparent,
+                        shadowColor: Colors.transparent,
+                        surfaceTintColor: Colors.transparent,
+                        foregroundColor: Colors.white,
+                        disabledForegroundColor: Colors.white70,
+                        elevation: 0,
+                        shape: pilula,
+                        minimumSize: const Size(160, 46),
+                        padding: const EdgeInsets.symmetric(horizontal: 24),
+                        textStyle: textoBotao,
+                      ),
+                      child: _criando
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                  strokeWidth: 2, color: Colors.white),
+                            )
+                          : Text(widget.edicao
+                              ? 'Salvar alterações'
+                              : 'Criar projeto'),
+                    ),
+                  ))),
         ],
       ),
     );

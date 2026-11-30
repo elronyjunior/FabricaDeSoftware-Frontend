@@ -231,6 +231,9 @@ class _TelaEquipesState extends State<_TelaEquipes> {
       pessoas.sort((a, b) => _ordemPessoas.comparar(a.nome, b.nome));
     }
 
+    final estreito = MediaQuery.sizeOf(context).width < 640;
+    final pesquisaProjetos = CampoPesquisaGestao(
+        controle: _buscaProjetos, aoMudar: (_) => setState(() {}));
     final colunaProjetos = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -250,14 +253,14 @@ class _TelaEquipesState extends State<_TelaEquipes> {
               aoTocar: () =>
                   setState(() => _ordemProjetos = _ordemProjetos.proxima),
             ),
-            const Spacer(),
-            SizedBox(
-              width: 280,
-              child: CampoPesquisaGestao(
-                  controle: _buscaProjetos, aoMudar: (_) => setState(() {})),
-            ),
+            if (!estreito) ...[
+              const Spacer(),
+              SizedBox(width: 280, child: pesquisaProjetos),
+            ],
           ],
         ),
+        // Celular: a pesquisa vai para a linha de baixo (não cabia ao lado).
+        if (estreito) ...[const SizedBox(height: 12), pesquisaProjetos],
         const SizedBox(height: 16),
         Expanded(
           child: projetos.isEmpty

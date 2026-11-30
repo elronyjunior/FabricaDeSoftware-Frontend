@@ -146,27 +146,46 @@ class PainelIdv extends StatelessWidget {
                   ),
                 Expanded(
                   child: SingleChildScrollView(
-                    padding: EdgeInsets.fromLTRB(28, abas != null ? 16 : 24, 28, 28),
+                    padding:
+                        EdgeInsets.fromLTRB(28, abas != null ? 16 : 24, 28, 28),
                     child: child,
                   ),
                 ),
                 Divider(height: 1, color: _borda),
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(28, 16, 28, 18),
+                  // Celular: margem menor e botões que encolhem juntos.
+                  padding: EdgeInsets.fromLTRB(larguraPainel < 480 ? 16 : 28,
+                      16, larguraPainel < 480 ? 16 : 28, 18),
                   child: Row(
                     children: [
                       ...acoesExtras,
                       const Spacer(),
-                      BotaoSecundarioIdv(
-                        rotulo: rotuloAcao == null ? 'Fechar' : (rotuloCancelar ?? 'Cancelar'),
-                        aoTocar: carregando ? null : fechar,
+                      Flexible(
+                        // flex alto: o Spacer só fica com a sobra.
+                        flex: 100,
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: BotaoSecundarioIdv(
+                            rotulo: rotuloAcao == null
+                                ? 'Fechar'
+                                : (rotuloCancelar ?? 'Cancelar'),
+                            aoTocar: carregando ? null : fechar,
+                          ),
+                        ),
                       ),
                       if (rotuloAcao != null) ...[
                         const SizedBox(width: 12),
-                        BotaoPrincipalIdv(
-                          rotulo: rotuloAcao!,
-                          aoTocar: aoConfirmar,
-                          carregando: carregando,
+                        Flexible(
+                          // flex alto: o Spacer só fica com a sobra.
+                          flex: 100,
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: BotaoPrincipalIdv(
+                              rotulo: rotuloAcao!,
+                              aoTocar: aoConfirmar,
+                              carregando: carregando,
+                            ),
+                          ),
                         ),
                       ],
                     ],
@@ -658,7 +677,8 @@ class AbasIdv extends StatelessWidget {
       child: LayoutBuilder(builder: (context, c) {
         // Largura que as abas precisam com a letra cheia; se não couber,
         // a escala vale para todas (nenhuma fica menor que as outras).
-        final estilo = GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w600);
+        final estilo =
+            GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w600);
         double medir(String t) {
           final tp = TextPainter(
             text: TextSpan(text: t, style: estilo),

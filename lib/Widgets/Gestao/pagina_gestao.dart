@@ -302,7 +302,10 @@ class _PaginaGestaoState<T> extends State<PaginaGestao<T>> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      _cabecalhoTabela(),
+                      // No celular cada linha vira um card com rótulos, e o
+                      // cabeçalho de colunas sai.
+                      if (MediaQuery.sizeOf(context).width >= _larguraCompacta)
+                        _cabecalhoTabela(),
                       Expanded(child: _lista(itens)),
                     ],
                   ),
@@ -620,6 +623,9 @@ class _PaginaGestaoState<T> extends State<PaginaGestao<T>> {
 // Linha da tabela
 // =====================================================================
 
+/// Abaixo desta largura de tela, as tabelas viram cards.
+const _larguraCompacta = 640.0;
+
 class _LinhaGestao extends StatefulWidget {
   const _LinhaGestao(
       {required this.colunas, required this.celulas, required this.acoes});
@@ -640,7 +646,10 @@ class _LinhaGestaoState extends State<_LinhaGestao> {
     final a = widget.acoes;
     final celulas = [
       ...widget.celulas,
-      Row(
+      // scaleDown: em colunas estreitas (tablet) os ícones encolhem juntos.
+      FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (a.aoVer != null)
@@ -657,6 +666,7 @@ class _LinhaGestaoState extends State<_LinhaGestao> {
                 cor: const Color(0xFFD62A1E),
                 aoTocar: a.aoExcluir!),
         ],
+        ),
       ),
     ];
 
@@ -674,19 +684,59 @@ class _LinhaGestaoState extends State<_LinhaGestao> {
           border:
               Border(bottom: BorderSide(color: StyleProjetos.divisoria)),
         ),
-        child: Row(
-          children: [
-            for (var i = 0; i < widget.colunas.length; i++)
-              Expanded(
-                flex: widget.colunas[i].flex,
-                child: Align(
-                  alignment: widget.colunas[i].alinhamento,
-                  child: i < celulas.length ? celulas[i] : const SizedBox(),
-                ),
+        child: MediaQuery.sizeOf(context).width < _larguraCompacta
+            ? _compacta(celulas)
+            : Row(
+                children: [
+                  for (var i = 0; i < widget.colunas.length; i++)
+                    Expanded(
+                      flex: widget.colunas[i].flex,
+                      child: Align(
+                        alignment: widget.colunas[i].alinhamento,
+                        child:
+                            i < celulas.length ? celulas[i] : const SizedBox(),
+                      ),
+                    ),
+                ],
               ),
-          ],
-        ),
       ),
+    );
+  }
+
+  /// Celular: primeira célula (nome) no topo com as ações à direita, e as
+  /// demais como "Rótulo  valor" embaixo.
+  Widget _compacta(List<Widget> celulas) {
+    final ultima = celulas.length - 1;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(children: [
+          Expanded(child: celulas.first),
+          const SizedBox(width: 8),
+          celulas[ultima],
+        ]),
+        for (var i = 1; i < ultima && i < widget.colunas.length; i++)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
+              children: [
+                SizedBox(
+                  width: 96,
+                  child: Text(widget.colunas[i].titulo,
+                      style: GoogleFonts.inter(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: StyleProjetos.textoSecundario)),
+                ),
+                Expanded(
+                  child: Align(
+                      alignment: Alignment.centerLeft, child: celulas[i]),
+                ),
+              ],
+            ),
+          ),
+      ],
     );
   }
 }
@@ -1089,8 +1139,10 @@ class _IconeAZ extends StatelessWidget {
     return SizedBox(
       width: tamanho,
       height: tamanho,
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
+      // FittedBox: letras + seta passavam do quadrado e estouravam.
+      child: FittedBox(
+        child: Row(
+        mainAxisSize: MainAxisSize.min,
         children: [
           Column(
             mainAxisAlignment: MainAxisAlignment.center,
@@ -1102,6 +1154,7 @@ class _IconeAZ extends StatelessWidget {
           ),
           Icon(Icons.arrow_downward, size: tamanho * 0.62, color: tema.color),
         ],
+        ),
       ),
     );
   }
