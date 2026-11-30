@@ -1,13 +1,15 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:fabrica_software_app/Widgets/Barra_lateral/Barra_Lateral.dart';
 import 'package:fabrica_software_app/Widgets/Layout_principal/layout_principal.dart';
 import 'package:fabrica_software_app/Widgets/Modal_de_criacao/components/idv_formulario.dart';
 import 'package:fabrica_software_app/Widgets/Modal_de_criacao/components/painel_idv.dart';
 import 'package:fabrica_software_app/models/documento_conteudo.dart';
 import 'package:fabrica_software_app/providers/documento_editor_provider.dart';
 import 'package:fabrica_software_app/providers/secao_hover_provider.dart';
+import 'package:fabrica_software_app/models/codigo_fonte.dart';
+import 'package:fabrica_software_app/screens/Documento/components/Codigo_Fonte_Viewer.dart';
+import 'package:fabrica_software_app/screens/Documento/components/moldura_documento.dart';
 import 'package:fabrica_software_app/screens/Documento/components/SecaoRevisao_Widget.dart';
 import 'package:fabrica_software_app/screens/Documento/components/Secao_Widget.dart';
 import 'package:fabrica_software_app/screens/Documento/components/Tabela_Editavel.dart';
@@ -22,6 +24,7 @@ import 'package:intl/intl.dart';
 import 'package:printing/printing.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:fabrica_software_app/Widgets/Modal_de_criacao/components/Chat_IA_Panel.dart';
 
 // =====================================================================
 // Documentos e artefatos no jeito do Google Docs, com a IDV do projeto:
@@ -41,11 +44,16 @@ class VisualizarDocumentoScreen extends StatefulWidget {
   final String nomeArquivo;
   final String arquivoUrl;
 
+  /// Nome do projeto dono do documento. Só serve ao formato "codigo" (sugere
+  /// o nome do repositório ao publicar no GitHub); opcional.
+  final String? nomeProjeto;
+
   const VisualizarDocumentoScreen({
     super.key,
     required this.documentoId,
     required this.nomeArquivo,
     required this.arquivoUrl,
+    this.nomeProjeto,
   });
 
   @override
@@ -60,6 +68,7 @@ class _VisualizarDocumentoScreenState extends State<VisualizarDocumentoScreen> {
   bool _carregando = true;
   String? _erro;
   Map<String, dynamic>? _conteudoDiagrama; // não-nulo = formato "mermaid"
+  CodigoFonte? _codigoFonte; // não-nulo = formato "codigo" (documento Código-Fonte)
 
   @override
   void initState() {
@@ -68,9 +77,10 @@ class _VisualizarDocumentoScreenState extends State<VisualizarDocumentoScreen> {
     _decidirFormatoECarregar();
   }
 
-  // "Texto" e "diagrama Mermaid" são diferentes demais para o mesmo editor
-  // (o editor é todo em volta de seções editáveis, retrabalho com IA, PDF
-  // por seção). O formato é decidido antes, pelo conteudo_json bruto.
+  // "Texto", "diagrama Mermaid" e "código" são diferentes demais para o
+  // mesmo editor (o editor é todo em volta de seções editáveis, retrabalho
+  // com IA, PDF por seção; o código é uma árvore de arquivos). O formato é
+  // decidido antes, pelo conteudo_json bruto.
   Future<void> _decidirFormatoECarregar() async {
     setState(() {
       _carregando = true;
@@ -84,6 +94,16 @@ class _VisualizarDocumentoScreenState extends State<VisualizarDocumentoScreen> {
       if (conteudo != null && conteudo['formato'] == 'mermaid') {
         setState(() {
           _conteudoDiagrama = conteudo;
+          _carregando = false;
+        });
+        return;
+      }
+
+      // Documento "Código-Fonte" (gerado em "Gerar Código com IA"): árvore de
+      // arquivos + publicação no GitHub, sem editor de seções.
+      if (conteudo != null && conteudo['formato'] == 'codigo') {
+        setState(() {
+          _codigoFonte = CodigoFonte.fromJson(conteudo);
           _carregando = false;
         });
         return;
@@ -114,16 +134,16 @@ class _VisualizarDocumentoScreenState extends State<VisualizarDocumentoScreen> {
   @override
   Widget build(BuildContext context) {
     if (_carregando) {
-      return _Moldura(
-        cabecalho: _CabecalhoDocumento(nome: widget.nomeArquivo),
+      return MolduraDocumento(
+        cabecalho: CabecalhoDocumento(nome: widget.nomeArquivo),
         corpo: const Center(
             child: CircularProgressIndicator(color: CoresIdv.laranja)),
       );
     }
 
     if (_erro != null) {
-      return _Moldura(
-        cabecalho: _CabecalhoDocumento(nome: widget.nomeArquivo),
+      return MolduraDocumento(
+        cabecalho: CabecalhoDocumento(nome: widget.nomeArquivo),
         corpo: _EstadoVazio(
           icone: FontAwesomeIcons.circleExclamation,
           titulo: _erro!,
@@ -141,6 +161,15 @@ class _VisualizarDocumentoScreenState extends State<VisualizarDocumentoScreen> {
           nomeArquivo: widget.nomeArquivo, conteudo: _conteudoDiagrama!);
     }
 
+    if (_codigoFonte != null) {
+      return CodigoFonteViewer(
+        codigo: _codigoFonte!,
+        documentoId: widget.documentoId,
+        nomeArquivo: widget.nomeArquivo,
+        nomeProjeto: widget.nomeProjeto,
+      );
+    }
+
     return MultiProvider(
       providers: [
         ChangeNotifierProvider.value(value: _hoverProvider),
@@ -148,133 +177,6 @@ class _VisualizarDocumentoScreenState extends State<VisualizarDocumentoScreen> {
       ],
       child: _EditorDocumento(
           nomeArquivo: widget.nomeArquivo, arquivoUrl: widget.arquivoUrl),
-    );
-  }
-}
-
-// =====================================================================
-// Moldura: fundo da IDV, cabeçalho, barra e corpo
-// =====================================================================
-
-class _Moldura extends StatelessWidget {
-  const _Moldura({required this.cabecalho, required this.corpo, this.barra});
-
-  final Widget cabecalho;
-  final Widget? barra;
-  final Widget corpo;
-
-  @override
-  Widget build(BuildContext context) {
-    final desktop = LayoutPrincipal.menuFixo(context);
-    return Scaffold(
-      drawer: BarraLateral.drawer(context),
-      backgroundColor: desktop ? Colors.transparent : null,
-      body: SizedBox.expand(
-        // A tela toda: com pouco conteúdo o degradê parava no meio.
-        child: DecoratedBox(
-        decoration: desktop
-            ? const BoxDecoration()
-            : BoxDecoration(gradient: StyleProjetos.gradienteFundo),
-        child: SafeArea(
-          child: Padding(
-            padding: desktop
-                ? const EdgeInsets.fromLTRB(25, 28, 36, 0)
-                : const EdgeInsets.fromLTRB(12, 12, 12, 0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                cabecalho,
-                if (barra != null) ...[const SizedBox(height: 14), barra!],
-                const SizedBox(height: 14),
-                Expanded(child: corpo),
-              ],
-            ),
-          ),
-        ),
-      )),
-    );
-  }
-}
-
-/// Voltar, ícone do arquivo, nome e, embaixo, os menus e o status (como no
-/// Docs). À direita, [acoes].
-class _CabecalhoDocumento extends StatelessWidget {
-  const _CabecalhoDocumento({
-    required this.nome,
-    this.menus = const [],
-    this.status,
-    this.acoes = const [],
-  });
-
-  final String nome;
-  final List<Widget> menus;
-  final Widget? status;
-  final List<Widget> acoes;
-
-  @override
-  Widget build(BuildContext context) {
-    // Celular: sem o ícone do arquivo e com o nome menor, para o nome e
-    // os menus terem espaço.
-    final estreito = MediaQuery.sizeOf(context).width < 600;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.center,
-      children: [
-        IconButton(
-          tooltip: 'Voltar',
-          onPressed: () => Navigator.maybePop(context),
-          icon: Icon(FontAwesomeIcons.arrowLeft,
-              color: StyleProjetos.azulEscuro),
-        ),
-        SizedBox(width: estreito ? 0 : 6),
-        if (!estreito) Container(
-          width: 42,
-          height: 42,
-          alignment: Alignment.center,
-          decoration: const BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: StyleProjetos.gradienteLaranja,
-          ),
-          child: const FaIcon(FontAwesomeIcons.fileLines,
-              size: 18, color: Colors.white),
-        ),
-        SizedBox(width: estreito ? 2 : 14),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(nome,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: fonteIdv(
-                      tamanho: estreito ? 16 : 19, peso: FontWeight.w700)),
-              if (menus.isNotEmpty || status != null) ...[
-                const SizedBox(height: 2),
-                // Uma linha só (rola para o lado em tela estreita): ao
-                // quebrar em várias, o cabeçalho empurrava a folha para fora.
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      ...menus,
-                      if (status != null)
-                        Padding(
-                            padding: const EdgeInsets.only(left: 10),
-                            // Largura máxima: o texto do status encurta
-                            // com reticências em vez de esticar a linha.
-                            child: ConstrainedBox(
-                                constraints:
-                                    const BoxConstraints(maxWidth: 260),
-                                child: status)),
-                    ],
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-        for (final a in acoes) ...[SizedBox(width: estreito ? 6 : 10), a],
-      ],
     );
   }
 }
@@ -298,6 +200,10 @@ class _EditorDocumentoState extends State<_EditorDocumento> {
 
   double _zoom = 1.0;
   bool _mostrarEstrutura = true;
+
+  // Chat com a IA para editar o documento inteiro em linguagem natural.
+  // Tela larga: painel à direita da folha; estreita: folha por baixo.
+  bool _mostrarChat = false;
   final _rolagem = ScrollController();
 
   late final DocumentoEditorProvider _p =
@@ -399,9 +305,11 @@ class _EditorDocumentoState extends State<_EditorDocumento> {
   }
 
   Future<void> _abrirNoGoogleDocs() async {
+    // Só abre links http(s): documentos que ainda não têm link externo (ex.:
+    // marcador "codigo-fonte://pendente") nunca vão para o url_launcher.
     final uri = Uri.tryParse(widget.arquivoUrl);
     final abriu = uri != null &&
-        widget.arquivoUrl.isNotEmpty &&
+        arquivoUrlAbrivel(widget.arquivoUrl) &&
         await launchUrl(uri, mode: LaunchMode.externalApplication);
     if (!abriu && mounted)
       avisar(context, 'Não foi possível abrir o Google Docs.');
@@ -442,6 +350,43 @@ class _EditorDocumentoState extends State<_EditorDocumento> {
                 _irPara(id, p);
               },
             ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  static const _placeholderChat =
+      'ex: adicione uma seção sobre backup, detalhe mais a seção 5...';
+
+  Widget _painelChat(DocumentoEditorProvider p, {VoidCallback? aoFechar}) =>
+      ListenableBuilder(
+        listenable: p,
+        builder: (_, __) => ChatIAPanel(
+          mensagens: p.mensagensChat,
+          isLoading: p.isConversando,
+          onEnviar: p.enviarMensagemChat,
+          placeholder: _placeholderChat,
+          subtitulo: 'Peça mudanças no documento inteiro.',
+          aoFechar: aoFechar,
+        ),
+      );
+
+  void _alternarChat(DocumentoEditorProvider p, bool largo) {
+    if (largo) {
+      setState(() => _mostrarChat = !_mostrarChat);
+      return;
+    }
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) => SafeArea(
+        child: SizedBox(
+          height: MediaQuery.sizeOf(ctx).height * 0.8,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+            child: _painelChat(p, aoFechar: () => Navigator.pop(ctx)),
           ),
         ),
       ),
@@ -583,6 +528,12 @@ class _EditorDocumentoState extends State<_EditorDocumento> {
               !temDoc || p.retrabalhandoComIA
                   ? null
                   : () => _retrabalharComIA(p)),
+          _ItemMenu(
+              largo && _mostrarChat
+                  ? 'Fechar conversa com a IA'
+                  : 'Conversar com a IA',
+              FontAwesomeIcons.comments,
+              !temDoc ? null : () => _alternarChat(p, largo)),
         ];
 
     final menus = [
@@ -596,14 +547,20 @@ class _EditorDocumentoState extends State<_EditorDocumento> {
       if (temDoc) _SeletorModo(modo: modo, aoMudar: p.definirModo),
       if (largo && temDoc)
         BotaoSecundarioIdv(
+          rotulo: _mostrarChat ? 'Fechar chat' : 'Conversar com a IA',
+          icone: FontAwesomeIcons.comments,
+          aoTocar: () => _alternarChat(p, largo),
+        ),
+      if (largo && temDoc)
+        BotaoSecundarioIdv(
           rotulo: 'Baixar PDF',
           icone: FontAwesomeIcons.filePdf,
           aoTocar: () => _baixarPdf(p),
         ),
     ];
 
-    final moldura = _Moldura(
-      cabecalho: _CabecalhoDocumento(
+    final moldura = MolduraDocumento(
+      cabecalho: CabecalhoDocumento(
         nome: widget.nomeArquivo,
         menus: menus,
         status: ListenableBuilder(
@@ -750,6 +707,17 @@ class _EditorDocumentoState extends State<_EditorDocumento> {
                   ],
                 ),
               ),
+              if (_mostrarChat && largo) ...[
+                const SizedBox(width: 18),
+                SizedBox(
+                  width: 320,
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 16),
+                    child: _painelChat(p,
+                        aoFechar: () => setState(() => _mostrarChat = false)),
+                  ),
+                ),
+              ],
             ],
           ),
         ),
@@ -1779,8 +1747,8 @@ class _DiagramaMermaid extends StatelessWidget {
     final semImagem = Text('Não foi possível carregar a imagem do diagrama.',
         style: fonteIdv(tamanho: 13, cor: StyleProjetos.textoSecundario));
 
-    return _Moldura(
-      cabecalho: _CabecalhoDocumento(
+    return MolduraDocumento(
+      cabecalho: CabecalhoDocumento(
         nome: nomeArquivo,
         status: Text('Diagrama · somente leitura',
             style: fonteIdv(tamanho: 12.5, cor: StyleProjetos.textoSecundario)),

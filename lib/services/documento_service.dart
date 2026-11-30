@@ -175,4 +175,31 @@ class DocumentoService {
 
     throw Exception('Tempo limite excedido aguardando o retrabalho com IA');
   }
+
+  // Chat com memória pra editar o documento inteiro em linguagem natural -
+  // complementa o retrabalharSecoesComIA (que reescreve só seções
+  // pré-selecionadas). Síncrono (sem job): a IA reenvia o documento inteiro
+  // a cada turno, então pode levar alguns segundos.
+  Future<Map<String, dynamic>> chatDocumento({
+    String? sessionId,
+    required String mensagem,
+    required Map<String, dynamic> documento,
+  }) async {
+    final token = await AuthService.instance.token;
+    final headers = ApiConfig.getAuthHeaders(token);
+
+    final url = Uri.parse('${ApiConfig.baseUrl}/ai/chat-documento');
+    final response = await http.post(
+      url,
+      headers: headers,
+      body: jsonEncode({'sessionId': sessionId, 'mensagem': mensagem, 'documento': documento}),
+    );
+
+    if (response.statusCode != 200) {
+      final erro = jsonDecode(utf8.decode(response.bodyBytes));
+      throw Exception(erro['error'] ?? 'Erro no chat do documento (${response.statusCode})');
+    }
+
+    return jsonDecode(utf8.decode(response.bodyBytes));
+  }
 }
