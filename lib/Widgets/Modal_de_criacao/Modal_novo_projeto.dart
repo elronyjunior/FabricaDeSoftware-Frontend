@@ -331,28 +331,35 @@ class _ModalNovoProjetoState extends State<ModalNovoProjeto> {
       padding: const EdgeInsets.fromLTRB(28, 22, 16, 18),
       child: Row(
         children: [
-          Flexible(
-            child: Text(
-              widget.edicao ? 'Editar projeto' : 'Novo projeto',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.inter(
-                fontSize: 22,
-                fontWeight: FontWeight.w700,
-                color: StyleProjetos.texto,
-                letterSpacing: -0.3,
-              ),
+          // Título e "?" ficam com o resto da linha (o X no canto direito);
+          // o título só corta se faltar espaço de verdade.
+          Expanded(
+            child: Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    widget.edicao ? 'Editar projeto' : 'Novo projeto',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: GoogleFonts.inter(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w700,
+                      color: StyleProjetos.texto,
+                      letterSpacing: -0.3,
+                    ),
+                  ),
+                ),
+                if (_etapas[_aba].ajuda != null) ...[
+                  const SizedBox(width: 10),
+                  AjudaIdv(
+                    // Chave por aba: o balão troca de texto junto com a aba.
+                    key: ValueKey(_aba),
+                    texto: _etapas[_aba].ajuda!,
+                  ),
+                ],
+              ],
             ),
           ),
-          if (_etapas[_aba].ajuda != null) ...[
-            const SizedBox(width: 10),
-            AjudaIdv(
-              // Chave por aba: o balão troca de texto junto com a aba.
-              key: ValueKey(_aba),
-              texto: _etapas[_aba].ajuda!,
-            ),
-          ],
-          const Spacer(),
           if (_assistenteNoCabecalho &&
               _assistente.disponivel &&
               !_assistente.aberto)

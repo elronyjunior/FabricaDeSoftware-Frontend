@@ -48,7 +48,10 @@ class ComponentsConfiguracaoInicalProjeto {
     );
   }
 
-  static BoxDecoration inputBoxDecoration = BoxDecoration(
+  // Getter (não variável): calculada a cada uso, segue o tema atual. Como
+  // variável ficava com as cores de quando foi lida a primeira vez
+  // (campos brancos no modo escuro).
+  static BoxDecoration get inputBoxDecoration => BoxDecoration(
     color: fundoCampo,
     borderRadius: BorderRadius.circular(12),
     border: Border.all(color: bordaCampo),

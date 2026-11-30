@@ -12,7 +12,7 @@ import 'package:google_fonts/google_fonts.dart';
 // adicionar, editar e ver (Clientes, Recursos, Tecnologias...).
 // =====================================================================
 
-final _borda = StyleProjetos.tinta(0x1F);
+Color get _borda => StyleProjetos.tinta(0x1F);
 
 /// Tema da IDV para o conteúdo dos painéis: Inter, azul-escuro e nada com
 /// sombra.
@@ -156,40 +156,7 @@ class PainelIdv extends StatelessWidget {
                   // Celular: margem menor e botões que encolhem juntos.
                   padding: EdgeInsets.fromLTRB(larguraPainel < 480 ? 16 : 28,
                       16, larguraPainel < 480 ? 16 : 28, 18),
-                  child: Row(
-                    children: [
-                      ...acoesExtras,
-                      const Spacer(),
-                      Flexible(
-                        // flex alto: o Spacer só fica com a sobra.
-                        flex: 100,
-                        child: FittedBox(
-                          fit: BoxFit.scaleDown,
-                          child: BotaoSecundarioIdv(
-                            rotulo: rotuloAcao == null
-                                ? 'Fechar'
-                                : (rotuloCancelar ?? 'Cancelar'),
-                            aoTocar: carregando ? null : fechar,
-                          ),
-                        ),
-                      ),
-                      if (rotuloAcao != null) ...[
-                        const SizedBox(width: 12),
-                        Flexible(
-                          // flex alto: o Spacer só fica com a sobra.
-                          flex: 100,
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: BotaoPrincipalIdv(
-                              rotulo: rotuloAcao!,
-                              aoTocar: aoConfirmar,
-                              carregando: carregando,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
+                  child: _rodape(fechar, larguraPainel),
                 ),
               ],
             ),
@@ -214,6 +181,63 @@ class PainelIdv extends StatelessWidget {
           child: painel,
         ),
       ),
+    );
+  }
+
+  /// Botões do rodapé. Em painel estreito (celular) as ações extras
+  /// (ex.: "Cadastrar novo recurso") ficam numa linha própria e Cancelar e
+  /// a ação principal dividem a largura (antes encolhiam até ficar ilegíveis).
+  Widget _rodape(VoidCallback fechar, double larguraPainel) {
+    Widget caber(Widget w) =>
+        FittedBox(fit: BoxFit.scaleDown, child: w);
+    final cancelar = BotaoSecundarioIdv(
+      rotulo: rotuloAcao == null ? 'Fechar' : (rotuloCancelar ?? 'Cancelar'),
+      aoTocar: carregando ? null : fechar,
+    );
+    final principal = rotuloAcao == null
+        ? null
+        : BotaoPrincipalIdv(
+            rotulo: rotuloAcao!,
+            aoTocar: aoConfirmar,
+            carregando: carregando,
+          );
+
+    if (larguraPainel < 560) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (acoesExtras.isNotEmpty) ...[
+            Wrap(spacing: 8, runSpacing: 4, children: acoesExtras),
+            const SizedBox(height: 10),
+          ],
+          Row(children: [
+            Expanded(child: caber(cancelar)),
+            if (principal != null) ...[
+              const SizedBox(width: 12),
+              Expanded(child: caber(principal)),
+            ],
+          ]),
+        ],
+      );
+    }
+    return Row(
+      children: [
+        ...acoesExtras,
+        // Botões encostados à direita e encolhendo juntos se faltar espaço.
+        Expanded(
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              Flexible(child: caber(cancelar)),
+              if (principal != null) ...[
+                const SizedBox(width: 12),
+                Flexible(child: caber(principal)),
+              ],
+            ],
+          ),
+        ),
+      ],
     );
   }
 }
@@ -386,7 +410,23 @@ class ConfirmacaoIdv extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cor = perigo ? CoresIdv.vermelho : StyleProjetos.laranja;
+    // Celular: botões um embaixo do outro, na largura toda (lado a lado
+    // estouravam a tela).
+    final estreito = MediaQuery.sizeOf(context).width < 480;
+    final cancelar = BotaoSecundarioIdv(
+      rotulo: 'Cancelar',
+      aoTocar: carregando ? null : () => Navigator.pop(context),
+    );
+    final confirmar = BotaoPrincipalIdv(
+      rotulo: rotuloAcao,
+      aoTocar: aoConfirmar,
+      carregando: carregando,
+      perigo: perigo,
+    );
     return Dialog(
+      insetPadding: estreito
+          ? const EdgeInsets.symmetric(horizontal: 16, vertical: 24)
+          : const EdgeInsets.symmetric(horizontal: 40, vertical: 24),
       backgroundColor: StyleProjetos.superficie,
       surfaceTintColor: Colors.transparent,
       shape: RoundedRectangleBorder(
@@ -398,7 +438,9 @@ class ConfirmacaoIdv extends StatelessWidget {
         child: SizedBox(
           width: 460,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(28, 28, 28, 22),
+            padding: estreito
+                ? const EdgeInsets.fromLTRB(22, 24, 22, 20)
+                : const EdgeInsets.fromLTRB(28, 28, 28, 22),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -429,22 +471,24 @@ class ConfirmacaoIdv extends StatelessWidget {
                     style: fonteIdv(
                         cor: StyleProjetos.textoSecundario, altura: 1.45)),
                 const SizedBox(height: 26),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    BotaoSecundarioIdv(
-                      rotulo: 'Cancelar',
-                      aoTocar: carregando ? null : () => Navigator.pop(context),
-                    ),
-                    const SizedBox(width: 12),
-                    BotaoPrincipalIdv(
-                      rotulo: rotuloAcao,
-                      aoTocar: aoConfirmar,
-                      carregando: carregando,
-                      perigo: perigo,
-                    ),
-                  ],
-                ),
+                if (estreito)
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      confirmar,
+                      const SizedBox(height: 10),
+                      cancelar,
+                    ],
+                  )
+                else
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      Flexible(child: cancelar),
+                      const SizedBox(width: 12),
+                      Flexible(child: confirmar),
+                    ],
+                  ),
               ],
             ),
           ),
@@ -691,6 +735,37 @@ class AbasIdv extends StatelessWidget {
         final larguras = [for (final r in rotulos) medir(r)];
         final total = larguras.fold<double>(0, (a, b) => a + b);
         final escala = total > c.maxWidth ? c.maxWidth / total : 1.0;
+        // Celular: encolher todas deixava a letra minúscula. Abaixo de 85%
+        // as abas ficam no tamanho de leitura e rolam para o lado (a
+        // escolhida aparece sozinha).
+        if (escala < 0.85) {
+          final chave = GlobalKey();
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            final ctx = chave.currentContext;
+            if (ctx != null) {
+              Scrollable.ensureVisible(ctx,
+                  alignment: 0.5, duration: const Duration(milliseconds: 200));
+            }
+          });
+          return SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              children: [
+                for (var i = 0; i < rotulos.length; i++)
+                  SizedBox(
+                    key: i == atual ? chave : null,
+                    width: larguras[i] * 14 / 15,
+                    child: _Aba(
+                      rotulo: rotulos[i],
+                      selecionada: i == atual,
+                      tamanho: 14,
+                      onTap: aoTocar == null ? null : () => aoTocar!(i),
+                    ),
+                  ),
+              ],
+            ),
+          );
+        }
         return Row(
           children: [
             for (var i = 0; i < rotulos.length; i++)

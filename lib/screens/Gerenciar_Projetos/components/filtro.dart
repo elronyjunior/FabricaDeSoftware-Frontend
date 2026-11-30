@@ -13,7 +13,7 @@ import 'package:provider/provider.dart';
 // Os mesmos status que o card calcula (Projeto.statusCalculado).
 const _opcoesStatus = ['Em processo', 'Atrasado', 'Concluído'];
 
-final _bordaPilula = StyleProjetos.tinta(0x59);
+Color get _bordaPilula => StyleProjetos.tinta(0x59);
 
 TextStyle _fonte(
         {double tamanho = 16, FontWeight peso = FontWeight.w400, Color? cor}) =>
@@ -485,11 +485,12 @@ class _PopoverFiltrosState extends State<PopoverFiltros> {
         _focoCliente.unfocus();
       });
 
+  // spaceBetween (e não Spacer): o Flexible frouxo não deixa sobra para um
+  // Spacer, e o "Filtrar" grudava no "Limpar filtro".
   Widget _rodape() => Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Flexible(
-              // flex alto: o Spacer só fica com a sobra.
-              flex: 100,
               child: FittedBox(
                   fit: BoxFit.scaleDown,
                   child: TextButton.icon(
@@ -501,7 +502,7 @@ class _PopoverFiltrosState extends State<PopoverFiltros> {
                         style: _fonte(
                             tamanho: 14, cor: StyleProjetos.textoSecundario)),
                   ))),
-          const Spacer(),
+          const SizedBox(width: 12),
           ElevatedButton.icon(
             onPressed: _filtrar,
             style: ElevatedButton.styleFrom(
