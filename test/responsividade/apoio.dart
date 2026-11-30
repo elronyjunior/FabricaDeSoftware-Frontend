@@ -172,6 +172,13 @@ final Map<String, Object> rotasApi = {
       'projeto_id': '1',
       'situacao': 'pendente'
     },
+    {
+      'id': '3',
+      'nome': 'Pagamento com cartão de crédito parcelado',
+      'descricao': 'Bandeiras Visa e Master',
+      'projeto_id': '1',
+      'situacao': 'em_progresso'
+    },
   ],
   '/testes': [
     {

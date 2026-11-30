@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:fabrica_software_app/Widgets/Layout_principal/layout_principal.dart';
 import 'package:fabrica_software_app/Widgets/Modal_de_criacao/Modal_novo_projeto.dart';
+import 'package:fabrica_software_app/Widgets/Modal_de_criacao/components/painel_idv.dart';
 import 'package:fabrica_software_app/screens/Gerenciar_Projetos/components/filtro.dart';
 import 'package:fabrica_software_app/models/projeto.dart';
 import 'package:fabrica_software_app/screens/Documento/Visualizar_Documento_Screen.dart';
@@ -126,6 +127,22 @@ Future<void> _paineis(
     await _esperar(tester);
   }
 
+  // Confirmação de exclusão (os botões estouravam no celular).
+  antes = coletor.erros.length;
+  mostrarDialogo(
+    context: navigatorKey.currentContext!,
+    builder: (_) => ConfirmacaoIdv(
+      titulo: 'Remover seção',
+      mensagem: 'Esta seção e tudo o que estiver dentro dela serão removidos.',
+      rotuloAcao: 'Remover seção',
+      aoConfirmar: () {},
+    ),
+  );
+  await _esperar(tester);
+  anotar(antes, 'Confirmação de exclusão');
+  navigatorKey.currentState!.pop();
+  await _esperar(tester);
+
   for (final (rota, botao) in [
     (RotasApp.clientes, 'Novo Cliente'),
     (RotasApp.recursos, 'Novo Recurso'),
@@ -142,6 +159,30 @@ Future<void> _paineis(
     anotar(antes, botao);
     CamadaModal.fechar();
     await _esperar(tester);
+  }
+}
+
+/// Abas do projeto (cada uma tem tabela, indicadores e ações).
+Future<void> _abasProjeto(
+    WidgetTester tester, ColetorErros coletor, String tam) async {
+  for (final aba in [
+    'Requisitos',
+    'Tecnologias',
+    'Recursos',
+    'Testes',
+    'Artefatos',
+    'Treinamentos'
+  ]) {
+    final alvo = find.text(aba);
+    if (alvo.evaluate().isEmpty) continue;
+    final antes = coletor.erros.length;
+    await tester.ensureVisible(alvo.first);
+    await tester.pump();
+    await tester.tap(alvo.first, warnIfMissed: false);
+    await _esperar(tester);
+    for (final erro in coletor.erros.skip(antes).toSet()) {
+      relatorio.add('$tam | Projeto: $aba | $erro');
+    }
   }
 }
 
@@ -168,6 +209,9 @@ void testar(String grupo, {required bool logado, required bool escuro}) {
             await abrir(tester, e.key, e.value);
             for (final erro in coletor.erros.skip(antes).toSet()) {
               relatorio.add('${t.key} | ${e.key} | $erro');
+            }
+            if (e.key == '/visualizar-projeto') {
+              await _abasProjeto(tester, coletor, t.key);
             }
           }
           if (logado) await _paineis(tester, coletor, t.key);
