@@ -1,0 +1,707 @@
+import 'dart:async';
+
+import 'package:fabrica_software_app/models/codigo_fonte.dart';
+import 'package:fabrica_software_app/screens/Documento/Gerar_Codigo_Modal.dart';
+import 'package:fabrica_software_app/services/base_api_service.dart';
+import 'package:fabrica_software_app/services/codigo_service.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+/// Fake da API de geração. Herda o polling REAL de CodigoApi: só o acesso ao
+/// backend (contexto, iniciar, status) é falso e roteirizado pelo teste.
+class _ApiFalsa extends CodigoApi {
+  _ApiFalsa({ContextoCodigo? contexto}) : contexto = contexto ?? _contextoCompleto();
+
+  ContextoCodigo contexto;
+
+  /// Se definido, o contexto só chega quando o teste completar este Completer.
+  Completer<ContextoCodigo>? contextoPendente;
+
+  /// Erros a lançar, em ordem, nas próximas chamadas de getContextoCodigo.
+  final List<Object> errosDeContexto = [];
+  int chamadasContexto = 0;
+
+  /// Respostas de iniciarGeracaoCodigo, em ordem (a última se repete).
+  final List<Object> inicios = [const IniciarGeracaoResultado(jobId: 'job-1')];
+
+  /// Se definido, iniciarGeracaoCodigo só responde quando o teste completar.
+  Completer<IniciarGeracaoResultado>? inicioPendente;
+  final List<Map<String, dynamic>> iniciadas = [];
+
+  /// Respostas de statusGeracaoCodigo (StatusGeracaoCodigo ou erro a lançar),
+  /// em ordem; a última se repete.
+  final List<Object> statuses = [];
+  final List<String> jobsConsultados = [];
+
+  @override
+  Future<ContextoCodigo> getContextoCodigo(int projetoId) async {
+    chamadasContexto++;
+    if (errosDeContexto.isNotEmpty) throw errosDeContexto.removeAt(0);
+    final pendente = contextoPendente;
+    if (pendente != null) return pendente.future;
+    return contexto;
+  }
+
+  @override
+  Future<IniciarGeracaoResultado> iniciarGeracaoCodigo({
+    required int projetoId,
+    String? instrucoesExtras,
+    List<int>? documentosIds,
+  }) async {
+    iniciadas.add({
+      'projetoId': projetoId,
+      'instrucoesExtras': instrucoesExtras,
+      'documentosIds': documentosIds,
+    });
+    final pendente = inicioPendente;
+    if (pendente != null) return pendente.future;
+
+    final item = inicios.length > 1 ? inicios.removeAt(0) : inicios.first;
+    if (item is IniciarGeracaoResultado) return item;
+    throw item;
+  }
+
+  @override
+  Future<StatusGeracaoCodigo> statusGeracaoCodigo(String jobId) async {
+    jobsConsultados.add(jobId);
+    final item = statuses.length > 1 ? statuses.removeAt(0) : statuses.first;
+    if (item is StatusGeracaoCodigo) return item;
+    throw item;
+  }
+}
+
+ContextoCodigo _contextoCompleto({bool comTecnologias = true, int requisitos = 14}) {
+  return ContextoCodigo(
+    projeto: const ProjetoContexto(id: 7, nome: 'Loja Virtual'),
+    tecnologias: comTecnologias
+        ? const [
+            TecnologiaContexto(nome: 'Node.js', categoria: 'Backend'),
+            TecnologiaContexto(nome: 'PostgreSQL', categoria: 'Banco de dados'),
+          ]
+        : const [],
+    documentos: [
+      DocumentoFonteContexto(
+        id: 11,
+        tipo: 'Arquitetura',
+        titulo: 'Arquitetura v2',
+        dataCriacao: DateTime(2026, 10, 1),
+        selecionado: true,
+      ),
+      DocumentoFonteContexto(
+        id: 12,
+        tipo: 'API',
+        titulo: 'Contrato da API v1',
+        dataCriacao: DateTime(2026, 10, 2),
+        selecionado: false,
+      ),
+    ],
+    requisitosTotal: requisitos,
+  );
+}
+
+StatusGeracaoCodigo _processing(String stage, {ProgressoGeracao? progress}) {
+  return StatusGeracaoCodigo(id: 'job-1', status: 'processing', stage: stage, progress: progress);
+}
+
+StatusGeracaoCodigo _done({int total = 24, int problemas = 1, int? documentoId = 42}) {
+  return StatusGeracaoCodigo(
+    id: 'job-1',
+    status: 'done',
+    stage: 'salvando_documento',
+    result: ResultadoGeracaoCodigo(
+      message: 'Código gerado com sucesso',
+      documento: DocumentoGerado(
+        id: documentoId,
+        projetoId: 7,
+        tipo: 'Código-Fonte',
+        nomeDoArquivo: 'Código-Fonte - Loja Virtual',
+        arquivoUrl: 'codigo-fonte://pendente',
+      ),
+      resumo: ResumoGeracao(arquivosTotal: total, arquivosOk: total - problemas, arquivosComProblema: problemas, camadas: 4),
+    ),
+  );
+}
+
+/// Abre o modal por showDialog (como a tela faz) e devolve um "captador" do
+/// resultado do pop.
+class _Host {
+  Object? resultado = 'ainda-aberto';
+  int sucessos = 0;
+}
+
+Future<_Host> _abrirModal(
+  WidgetTester tester,
+  _ApiFalsa api, {
+  Size tamanho = const Size(1000, 1100),
+}) async {
+  tester.view.physicalSize = tamanho;
+  tester.view.devicePixelRatio = 1.0;
+  addTearDown(tester.view.reset);
+
+  final host = _Host();
+  await tester.pumpWidget(
+    MaterialApp(
+      home: Builder(
+        builder: (context) => Scaffold(
+          body: Center(
+            child: ElevatedButton(
+              onPressed: () async {
+                host.resultado = await showDialog<DocumentoGerado>(
+                  context: context,
+                  builder: (_) => ModalGerarCodigoIA(
+                    projetoId: 7,
+                    service: api,
+                    onSuccess: () => host.sucessos++,
+                  ),
+                );
+              },
+              child: const Text('abrir'),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  await tester.tap(find.text('abrir'));
+  await tester.pump(); // monta a rota
+  await tester.pump(const Duration(milliseconds: 400)); // termina a animação
+  return host;
+}
+
+Finder _botao(String texto) => find.ancestor(of: find.text(texto), matching: find.bySubtype<ButtonStyleButton>());
+
+bool _habilitado(WidgetTester tester, String texto) => tester.widget<ButtonStyleButton>(_botao(texto)).enabled;
+
+/// Avança o tempo em passos curtos: assenta microtasks e animações sem
+/// depender de pumpAndSettle (o indicador de progresso nunca "assenta").
+Future<void> _avancar(WidgetTester tester, [Duration duracao = const Duration(seconds: 2)]) async {
+  await tester.pump(duracao);
+  await tester.pump(const Duration(milliseconds: 400));
+}
+
+Future<void> _tocarGerar(WidgetTester tester) async {
+  await tester.tap(find.text('Gerar código'));
+  await tester.pump(); // setState -> fase "gerando" + chamada do serviço
+  await tester.pump(); // microtasks: iniciar + 1ª consulta de status
+}
+
+LinearProgressIndicator _barra(WidgetTester tester) {
+  return tester.widget<LinearProgressIndicator>(find.byKey(const Key('barra-progresso')));
+}
+
+void main() {
+  group('carregamento do contexto', () {
+    testWidgets('mostra o carregamento e depois o formulário', (tester) async {
+      final api = _ApiFalsa()..contextoPendente = Completer<ContextoCodigo>();
+      await _abrirModal(tester, api);
+
+      expect(find.text('Carregando dados do projeto…'), findsOneWidget);
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(_habilitado(tester, 'Gerar código'), isFalse); // ainda não dá para gerar
+
+      api.contextoPendente!.complete(_contextoCompleto());
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.text('Carregando dados do projeto…'), findsNothing);
+      expect(find.text('Stack do projeto'), findsOneWidget);
+      expect(_habilitado(tester, 'Gerar código'), isTrue);
+    });
+
+    testWidgets('mostra stack, requisitos, documentos fonte e o aviso fixo da IA', (tester) async {
+      final api = _ApiFalsa();
+      await _abrirModal(tester, api);
+
+      expect(find.text('Gerar Código com IA'), findsOneWidget); // título
+      expect(find.text('Node.js'), findsOneWidget);
+      expect(find.text('PostgreSQL'), findsOneWidget);
+      expect(find.byKey(const Key('aviso-sem-stack')), findsNothing);
+      expect(find.text('14 requisitos cadastrados serão enviados à IA.'), findsOneWidget);
+
+      // Documentos fonte: checkbox + título + tag do tipo.
+      expect(find.text('Arquitetura v2'), findsOneWidget);
+      expect(find.text('Contrato da API v1'), findsOneWidget);
+      expect(find.text('Arquitetura'), findsOneWidget); // tag
+      expect(find.text('API'), findsOneWidget); // tag
+      expect(tester.widget<CheckboxListTile>(find.byKey(const Key('fonte-11'))).value, isTrue); // padrão = selecionado
+      expect(tester.widget<CheckboxListTile>(find.byKey(const Key('fonte-12'))).value, isFalse);
+
+      expect(find.text('Instruções extras (opcional)'), findsOneWidget);
+      expect(
+        find.text('Código gerado por IA: revise antes de usar. Pode levar de 5 a 15 minutos.'),
+        findsOneWidget,
+      );
+      expect(find.text('Gerar código'), findsOneWidget);
+    });
+
+    testWidgets('sem tecnologias: aviso amarelo, mas permite seguir', (tester) async {
+      final api = _ApiFalsa(contexto: _contextoCompleto(comTecnologias: false));
+      await _abrirModal(tester, api);
+
+      expect(find.byKey(const Key('aviso-sem-stack')), findsOneWidget);
+      expect(
+        find.textContaining('Nenhuma tecnologia cadastrada: a IA vai escolher a stack, mas o resultado costuma ser melhor com a stack definida'),
+        findsOneWidget,
+      );
+      expect(_habilitado(tester, 'Gerar código'), isTrue);
+    });
+
+    testWidgets('contagem de requisitos: singular e nenhum', (tester) async {
+      var api = _ApiFalsa(contexto: _contextoCompleto(requisitos: 1));
+      await _abrirModal(tester, api);
+      expect(find.text('1 requisito cadastrado será enviado à IA.'), findsOneWidget);
+
+      await tester.pumpWidget(const SizedBox());
+      api = _ApiFalsa(contexto: _contextoCompleto(requisitos: 0));
+      await _abrirModal(tester, api);
+      expect(find.textContaining('Nenhum requisito cadastrado'), findsOneWidget);
+    });
+
+    testWidgets('sem documentos candidatos mostra a explicação', (tester) async {
+      final api = _ApiFalsa(contexto: const ContextoCodigo(requisitosTotal: 3));
+      await _abrirModal(tester, api);
+
+      expect(find.textContaining('Nenhum documento do projeto disponível como fonte'), findsOneWidget);
+      expect(_habilitado(tester, 'Gerar código'), isTrue);
+    });
+
+    testWidgets('erro: mostra a mensagem e "Tentar de novo" recarrega', (tester) async {
+      final api = _ApiFalsa()..errosDeContexto.add(ApiException('Projeto não encontrado.', 404));
+      await _abrirModal(tester, api);
+
+      expect(find.text('Projeto não encontrado.'), findsOneWidget);
+      expect(find.text('Tentar de novo'), findsOneWidget);
+      expect(find.text('Stack do projeto'), findsNothing);
+      expect(_habilitado(tester, 'Gerar código'), isFalse);
+
+      await tester.tap(find.text('Tentar de novo'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(api.chamadasContexto, 2);
+      expect(find.text('Projeto não encontrado.'), findsNothing);
+      expect(find.text('Stack do projeto'), findsOneWidget);
+      expect(_habilitado(tester, 'Gerar código'), isTrue);
+    });
+
+    testWidgets('erro genérico de rede não vaza "Exception: ..." para o usuário', (tester) async {
+      final api = _ApiFalsa()..errosDeContexto.add(StateError('detalhe técnico interno'));
+      await _abrirModal(tester, api);
+
+      expect(find.textContaining('detalhe técnico interno'), findsNothing);
+      expect(find.text('Não foi possível carregar os dados do projeto.'), findsOneWidget);
+    });
+  });
+
+  group('seleção e envio dos dados', () {
+    testWidgets('documentos marcados e instruções extras chegam ao serviço', (tester) async {
+      final api = _ApiFalsa()..statuses.add(_processing('montando_contexto'));
+      await _abrirModal(tester, api);
+
+      await tester.tap(find.byKey(const Key('fonte-12'))); // marca a API
+      await tester.tap(find.byKey(const Key('fonte-11'))); // desmarca a Arquitetura
+      await tester.pump();
+      expect(tester.widget<CheckboxListTile>(find.byKey(const Key('fonte-12'))).value, isTrue);
+      expect(tester.widget<CheckboxListTile>(find.byKey(const Key('fonte-11'))).value, isFalse);
+
+      await tester.enterText(find.byKey(const Key('instrucoes-extras')), 'Use TypeScript e testes com Jest');
+      await _tocarGerar(tester);
+
+      expect(api.iniciadas, hasLength(1));
+      expect(api.iniciadas.single['projetoId'], 7);
+      expect(api.iniciadas.single['documentosIds'], [12]);
+      expect(api.iniciadas.single['instrucoesExtras'], 'Use TypeScript e testes com Jest');
+    });
+
+    testWidgets('o padrão (selecionado) vai como documentosIds', (tester) async {
+      final api = _ApiFalsa()..statuses.add(_processing('montando_contexto'));
+      await _abrirModal(tester, api);
+
+      await _tocarGerar(tester);
+
+      expect(api.iniciadas.single['documentosIds'], [11]);
+    });
+
+    testWidgets('instruções extras são limitadas a 2000 caracteres', (tester) async {
+      final api = _ApiFalsa();
+      await _abrirModal(tester, api);
+
+      await tester.enterText(find.byKey(const Key('instrucoes-extras')), 'a' * 2500);
+      await tester.pump();
+
+      final campo = tester.widget<TextField>(find.byKey(const Key('instrucoes-extras')));
+      expect(campo.controller!.text.length, 2000);
+      expect(find.text('2000/2000'), findsOneWidget);
+    });
+  });
+
+  group('progresso da geração', () {
+    testWidgets('barra indeterminada antes do plano e DETERMINADA depois, com rótulos em pt-BR', (tester) async {
+      final api = _ApiFalsa()
+        ..statuses.addAll([
+          _processing('montando_contexto'),
+          _processing('planejando_arquitetura'),
+          _processing(
+            'gerando_codigo',
+            progress: const ProgressoGeracao(camada: 2, camadasTotal: 4, camadaNome: 'Serviços', arquivosConcluidos: 12, arquivosTotal: 24),
+          ),
+          _processing(
+            'verificando_consistencia',
+            progress: const ProgressoGeracao(camada: 4, camadasTotal: 4, camadaNome: 'Rotas', arquivosConcluidos: 24, arquivosTotal: 24),
+          ),
+          _processing(
+            'salvando_documento',
+            progress: const ProgressoGeracao(camada: 4, camadasTotal: 4, camadaNome: 'Rotas', arquivosConcluidos: 24, arquivosTotal: 24),
+          ),
+          _done(),
+        ]);
+      await _abrirModal(tester, api);
+      await _tocarGerar(tester);
+
+      // Botão em andamento e aviso de que dá para fechar.
+      expect(find.text('Gerando...'), findsOneWidget);
+      expect(_habilitado(tester, 'Gerando...'), isFalse);
+      expect(find.textContaining('Você pode fechar esta janela'), findsOneWidget);
+
+      // 1) montando_contexto: indeterminada
+      expect(find.text('Lendo requisitos e documentos do projeto…'), findsOneWidget);
+      expect(_barra(tester).value, isNull);
+      expect(find.textContaining('%'), findsNothing);
+
+      // 2) planejando_arquitetura: ainda indeterminada
+      await _avancar(tester);
+      expect(find.text('Planejando a arquitetura e os arquivos…'), findsOneWidget);
+      expect(_barra(tester).value, isNull);
+
+      // 3) gerando_codigo: determinada = arquivosConcluidos / arquivosTotal
+      await _avancar(tester);
+      expect(find.text('Gerando código — camada 2/4 (Serviços) · 12/24 arquivos'), findsOneWidget);
+      expect(_barra(tester).value, closeTo(0.5, 0.001));
+      expect(find.text('50%'), findsOneWidget);
+
+      // 4) verificando_consistencia (só aparece quando há imports a consertar):
+      //    o progresso continua com os valores finais, então a barra segue cheia.
+      await _avancar(tester);
+      expect(find.text('Verificando a consistência entre os arquivos…'), findsOneWidget);
+      expect(_barra(tester).value, closeTo(1.0, 0.001));
+      expect(find.text('100%'), findsOneWidget);
+
+      // 5) salvando_documento
+      await _avancar(tester);
+      expect(find.text('Salvando o código gerado…'), findsOneWidget);
+      expect(_barra(tester).value, closeTo(1.0, 0.001));
+      expect(find.text('100%'), findsOneWidget);
+
+      expect(api.jobsConsultados.toSet(), {'job-1'}); // sempre o mesmo job
+    });
+
+    testWidgets('sucesso: resumo "24 arquivos gerados, 1 com problema" e botões Abrir código / Fechar', (tester) async {
+      final api = _ApiFalsa()..statuses.addAll([_processing('montando_contexto'), _done()]);
+      final host = await _abrirModal(tester, api);
+      await _tocarGerar(tester);
+      await _avancar(tester);
+
+      expect(find.text('Código gerado!'), findsOneWidget);
+      expect(find.byKey(const Key('resumo-geracao')), findsOneWidget);
+      expect(find.text('24 arquivos gerados, 1 com problema'), findsOneWidget);
+      expect(find.textContaining('Alguns arquivos foram gerados com problema'), findsOneWidget);
+      expect(find.text('Abrir código'), findsOneWidget);
+      expect(find.text('Fechar'), findsOneWidget);
+      expect(host.sucessos, 1); // a lista de trás foi avisada para recarregar
+      expect(find.byKey(const Key('barra-progresso')), findsNothing);
+    });
+
+    testWidgets('sucesso sem problemas não mostra o aviso de arquivos com problema', (tester) async {
+      final api = _ApiFalsa()..statuses.add(_done(total: 10, problemas: 0));
+      await _abrirModal(tester, api);
+      await _tocarGerar(tester);
+      await _avancar(tester);
+
+      expect(find.text('10 arquivos gerados'), findsOneWidget);
+      expect(find.textContaining('Alguns arquivos foram gerados com problema'), findsNothing);
+    });
+
+    testWidgets('"Abrir código" fecha o modal devolvendo o documento criado', (tester) async {
+      final api = _ApiFalsa()..statuses.add(_done());
+      final host = await _abrirModal(tester, api);
+      await _tocarGerar(tester);
+      await _avancar(tester);
+
+      await tester.tap(find.text('Abrir código'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      expect(find.byType(ModalGerarCodigoIA), findsNothing);
+      final documento = host.resultado as DocumentoGerado;
+      expect(documento.id, 42);
+      expect(documento.nomeDoArquivo, 'Código-Fonte - Loja Virtual');
+    });
+
+    testWidgets('"Fechar" fecha o modal sem pedir para abrir o código', (tester) async {
+      final api = _ApiFalsa()..statuses.add(_done());
+      final host = await _abrirModal(tester, api);
+      await _tocarGerar(tester);
+      await _avancar(tester);
+
+      await tester.tap(find.text('Fechar'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      expect(find.byType(ModalGerarCodigoIA), findsNothing);
+      expect(host.resultado, isNull);
+      expect(host.sucessos, 1);
+    });
+
+    testWidgets('se o resultado não trouxe o id do documento, "Abrir código" fica desabilitado', (tester) async {
+      final api = _ApiFalsa()..statuses.add(_done(documentoId: null));
+      await _abrirModal(tester, api);
+      await _tocarGerar(tester);
+      await _avancar(tester);
+
+      expect(_habilitado(tester, 'Abrir código'), isFalse);
+      expect(_habilitado(tester, 'Fechar'), isTrue);
+    });
+  });
+
+  group('reanexo ao job ativo (409)', () {
+    testWidgets('reanexa, avisa e acompanha o job existente sem mostrar erro', (tester) async {
+      final api = _ApiFalsa()
+        ..inicios.setAll(0, [const IniciarGeracaoResultado(jobId: 'job-ativo', reanexado: true)])
+        ..statuses.addAll([
+          _processing('gerando_codigo', progress: const ProgressoGeracao(camada: 1, camadasTotal: 3, camadaNome: 'Modelos', arquivosConcluidos: 5, arquivosTotal: 10)),
+          _done(),
+        ]);
+      final host = await _abrirModal(tester, api);
+      await _tocarGerar(tester);
+
+      expect(find.byKey(const Key('aviso-reanexado')), findsOneWidget);
+      expect(find.textContaining('Já havia uma geração em andamento'), findsOneWidget);
+      expect(find.byKey(const Key('erro-geracao')), findsNothing);
+      expect(find.text('Gerando código — camada 1/3 (Modelos) · 5/10 arquivos'), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 400)); // termina a animação da barra (0 -> 50%)
+      expect(_barra(tester).value, closeTo(0.5, 0.001));
+
+      await _avancar(tester);
+
+      // O polling usou o jobId do 409 e terminou em sucesso.
+      expect(api.jobsConsultados.toSet(), {'job-ativo'});
+      expect(find.text('Código gerado!'), findsOneWidget);
+      expect(find.byKey(const Key('erro-geracao')), findsNothing);
+      expect(host.sucessos, 1);
+    });
+
+    testWidgets('sem reanexo o aviso não aparece', (tester) async {
+      final api = _ApiFalsa()..statuses.add(_processing('montando_contexto'));
+      await _abrirModal(tester, api);
+      await _tocarGerar(tester);
+
+      expect(find.byKey(const Key('aviso-reanexado')), findsNothing);
+    });
+  });
+
+  group('erros durante a geração', () {
+    testWidgets('job com erro: mostra a mensagem e "Tentar de novo" inicia outra geração', (tester) async {
+      final api = _ApiFalsa()
+        ..statuses.addAll([
+          const StatusGeracaoCodigo(id: 'job-1', status: 'error', stage: 'gerando_codigo', error: 'A IA devolveu um plano inválido'),
+          _done(),
+        ]);
+      final host = await _abrirModal(tester, api);
+      await _tocarGerar(tester);
+
+      expect(find.byKey(const Key('erro-geracao')), findsOneWidget);
+      expect(find.text('A IA devolveu um plano inválido'), findsOneWidget);
+      expect(find.text('Tentar de novo'), findsOneWidget);
+      expect(find.text('Gerando...'), findsNothing); // saiu do estado "gerando"
+      expect(host.sucessos, 0);
+
+      await tester.tap(find.text('Tentar de novo'));
+      await tester.pump();
+      await tester.pump();
+
+      expect(api.iniciadas, hasLength(2));
+      expect(find.text('Código gerado!'), findsOneWidget);
+      expect(find.byKey(const Key('erro-geracao')), findsNothing);
+      expect(host.sucessos, 1);
+    });
+
+    testWidgets('job que termina em erro com texto do backend (limite da API da Claude): mostra o texto COMO ESTÁ, no topo', (tester) async {
+      const mensagem =
+          'O limite de uso da API da Claude foi atingido (limite de tokens por minuto). Aguarde alguns minutos e tente novamente.';
+      final api = _ApiFalsa()
+        ..statuses.addAll([
+          _processing('gerando_codigo', progress: const ProgressoGeracao(camada: 1, camadasTotal: 3, camadaNome: 'Modelos', arquivosConcluidos: 2, arquivosTotal: 10)),
+          const StatusGeracaoCodigo(id: 'job-1', status: 'error', stage: 'gerando_codigo', error: mensagem),
+        ]);
+      final host = await _abrirModal(tester, api);
+      await _tocarGerar(tester);
+      await _avancar(tester);
+
+      // Texto exatamente como veio do backend (sem prefixo "Exception:" nem "Erro:").
+      expect(find.text(mensagem), findsOneWidget);
+      expect(find.byKey(const Key('erro-geracao')), findsOneWidget);
+      expect(find.textContaining('Exception'), findsNothing);
+      expect(find.byKey(const Key('barra-progresso')), findsNothing); // saiu do estado "gerando"
+      expect(find.text('Tentar de novo'), findsOneWidget);
+      expect(host.sucessos, 0);
+
+      // O erro aparece ANTES do formulário (o corpo rola; no fim ele ficaria escondido).
+      final topoDoErro = tester.getTopLeft(find.byKey(const Key('erro-geracao'))).dy;
+      final topoDoFormulario = tester.getTopLeft(find.text('Stack do projeto')).dy;
+      expect(topoDoErro, lessThan(topoDoFormulario));
+    });
+
+    testWidgets('job que sumiu (404 no meio) mostra "geração expirada/perdida"', (tester) async {
+      final api = _ApiFalsa()
+        ..statuses.addAll([
+          _processing('gerando_codigo'),
+          GeracaoExpiradaException(),
+        ]);
+      await _abrirModal(tester, api);
+      await _tocarGerar(tester);
+      await _avancar(tester);
+
+      expect(find.byKey(const Key('erro-geracao')), findsOneWidget);
+      expect(find.textContaining('A geração expirou ou foi perdida'), findsOneWidget);
+      expect(find.text('Tentar de novo'), findsOneWidget);
+    });
+
+    testWidgets('erro ao iniciar (ex.: 400 de validação) mostra a mensagem do backend', (tester) async {
+      final api = _ApiFalsa()..inicios.insert(0, ApiException('instrucoesExtras deve ter no máximo 2000 caracteres', 400));
+      await _abrirModal(tester, api);
+      await _tocarGerar(tester);
+
+      expect(find.text('instrucoesExtras deve ter no máximo 2000 caracteres'), findsOneWidget);
+      expect(find.text('Tentar de novo'), findsOneWidget);
+    });
+
+    testWidgets('falha de rede no polling não vaza texto técnico', (tester) async {
+      final api = _ApiFalsa()..statuses.add(StateError('detalhe técnico'));
+      // Erro não-ApiException vale como transitório; com limite baixo desiste rápido.
+      await _abrirModal(tester, api);
+      await _tocarGerar(tester);
+      for (var i = 0; i < 6; i++) {
+        await _avancar(tester);
+      }
+
+      expect(find.textContaining('detalhe técnico'), findsNothing);
+      expect(find.byKey(const Key('erro-geracao')), findsOneWidget);
+    });
+  });
+
+  group('fechar o modal durante a geração', () {
+    testWidgets('cancela o polling (sem timers pendentes) e o job segue no servidor', (tester) async {
+      final api = _ApiFalsa()..statuses.add(_processing('gerando_codigo'));
+      final host = await _abrirModal(tester, api);
+      await _tocarGerar(tester);
+
+      final consultasAntes = api.jobsConsultados.length;
+      expect(consultasAntes, greaterThanOrEqualTo(1));
+
+      // O botão "Fechar janela" continua habilitado durante a geração.
+      expect(_habilitado(tester, 'Fechar janela'), isTrue);
+      await tester.tap(find.text('Fechar janela'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(ModalGerarCodigoIA), findsNothing);
+      expect(host.resultado, isNull);
+
+      // Passado bastante tempo, nenhuma nova consulta e nenhuma exceção.
+      await tester.pump(const Duration(seconds: 30));
+      expect(api.jobsConsultados.length, consultasAntes);
+      expect(tester.takeException(), isNull);
+      expect(host.sucessos, 0);
+    });
+
+    testWidgets('resposta que chega depois do dispose não causa setState nem erro', (tester) async {
+      final pendente = Completer<IniciarGeracaoResultado>();
+      final api = _ApiFalsa()
+        ..inicioPendente = pendente
+        ..statuses.add(_processing('gerando_codigo'));
+      final host = await _abrirModal(tester, api);
+      await _tocarGerar(tester); // POST ainda em voo
+
+      await tester.tap(find.text('Fechar janela'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(ModalGerarCodigoIA), findsNothing);
+
+      // O POST responde depois que o modal já foi destruído.
+      pendente.complete(const IniciarGeracaoResultado(jobId: 'job-1'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 10));
+
+      expect(api.jobsConsultados, isEmpty); // nem chegou a consultar o status
+      expect(tester.takeException(), isNull);
+      expect(host.sucessos, 0);
+    });
+
+    testWidgets('fechar pelo X do cabeçalho também cancela', (tester) async {
+      final api = _ApiFalsa()..statuses.add(_processing('planejando_arquitetura'));
+      await _abrirModal(tester, api);
+      await _tocarGerar(tester);
+      final consultasAntes = api.jobsConsultados.length;
+
+      await tester.tap(find.byTooltip('Fechar'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump(const Duration(seconds: 20));
+
+      expect(find.byType(ModalGerarCodigoIA), findsNothing);
+      expect(api.jobsConsultados.length, consultasAntes);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('contexto que responde depois do dispose é ignorado', (tester) async {
+      final api = _ApiFalsa()..contextoPendente = Completer<ContextoCodigo>();
+      await _abrirModal(tester, api);
+
+      await tester.tap(find.byTooltip('Fechar'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+
+      api.contextoPendente!.complete(_contextoCompleto());
+      await tester.pump();
+
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('responsividade', () {
+    testWidgets('em tela estreita (390 px) não estoura o layout em nenhuma fase', (tester) async {
+      final api = _ApiFalsa()
+        ..contexto = ContextoCodigo(
+          tecnologias: const [
+            TecnologiaContexto(nome: 'Node.js'),
+            TecnologiaContexto(nome: 'PostgreSQL'),
+            TecnologiaContexto(nome: 'React'),
+            TecnologiaContexto(nome: 'Docker'),
+          ],
+          documentos: [
+            DocumentoFonteContexto(
+              id: 1,
+              tipo: 'Casos de Uso',
+              titulo: 'Documento de casos de uso com um título bem comprido para forçar quebra de linha no modal',
+              selecionado: true,
+            ),
+          ],
+          requisitosTotal: 120,
+        )
+        ..statuses.addAll([
+          _processing('gerando_codigo', progress: const ProgressoGeracao(camada: 3, camadasTotal: 7, camadaNome: 'Controladores e middlewares', arquivosConcluidos: 30, arquivosTotal: 80)),
+          _done(total: 80, problemas: 5),
+        ]);
+      await _abrirModal(tester, api, tamanho: const Size(390, 800));
+      expect(tester.takeException(), isNull);
+
+      await _tocarGerar(tester);
+      expect(find.textContaining('Gerando código — camada 3/7'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+
+      await _avancar(tester);
+      expect(find.text('80 arquivos gerados, 5 com problema'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  });
+}

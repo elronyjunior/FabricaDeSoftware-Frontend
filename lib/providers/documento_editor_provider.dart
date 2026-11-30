@@ -6,6 +6,7 @@ import 'package:fabrica_software_app/models/revisao_documento.dart';
 import 'package:fabrica_software_app/services/documento_service.dart';
 import 'package:fabrica_software_app/providers/secao_hover_provider.dart';
 import 'package:fabrica_software_app/screens/Documento/components/texto_documento.dart';
+import 'package:fabrica_software_app/Widgets/Modal_de_criacao/components/Chat_IA_Panel.dart';
 
 // Dono do estado do editor de documento: a árvore em si, modo de edição,
 // seleção atual e todas as mutações. Criado localmente na tela do editor
@@ -79,6 +80,13 @@ class DocumentoEditorProvider extends ChangeNotifier {
   final Set<int> secoesSelecionadasParaRetrabalho = {};
   bool retrabalhandoComIA = false;
   String? estagioRetrabalho;
+
+  // Chat com memória pra editar o documento inteiro em linguagem natural -
+  // complementa o retrabalho por seleção acima. Sessão própria (sessionId),
+  // independente das sessões de chat dos passos do wizard.
+  String? _chatSessionId;
+  bool isConversando = false;
+  final List<ChatMensagem> mensagensChat = [];
 
   // Snapshot do documento no momento em que foi carregado nesta sessão, só
   // para a visão "Ver Alterações". Vive na memória, nunca é enviado ao
@@ -499,6 +507,55 @@ class DocumentoEditorProvider extends ChangeNotifier {
     doc.reanotar();
     _sincronizarProfundidades();
     _marcarAlterado();
+  }
+
+  // Chat com memória: a pessoa descreve em linguagem natural qualquer
+  // mudança no documento (não precisa selecionar seções antes, ao contrário
+  // de retrabalharSelecionadasComIA). Cada turno reenvia o documento ATUAL
+  // inteiro (a pessoa pode ter editado manualmente entre uma mensagem e
+  // outra) e recebe de volta o documento COMPLETO já atualizado - por isso a
+  // árvore inteira é substituída (localIds novos), não mesclada seção por
+  // seção. Isso também zera o snapshot da "Ver Alterações": cada turno de
+  // chat vira o novo "antes" do diff, e a seleção de retrabalho é limpa (os
+  // localIds antigos não existem mais).
+  Future<void> enviarMensagemChat(String mensagem) async {
+    final doc = documento;
+    if (doc == null || isConversando) return;
+
+    mensagensChat.add(ChatMensagem(texto: mensagem, deUsuario: true));
+    isConversando = true;
+    notifyListeners();
+
+    try {
+      final resultado = await _service.chatDocumento(
+        sessionId: _chatSessionId,
+        mensagem: mensagem,
+        documento: doc.toJson(),
+      );
+
+      _chatSessionId = resultado['sessionId'] as String? ?? _chatSessionId;
+
+      final novoDocumentoJson = resultado['documento'] as Map<String, dynamic>?;
+      if (novoDocumentoJson != null) {
+        documento = DocumentoConteudo.fromJson(novoDocumentoJson);
+        _snapshot = SnapshotDocumento.capturar(documento!);
+        selectedSecaoId = null;
+        secoesSelecionadasParaRetrabalho.clear();
+        _sincronizarProfundidades();
+        isDirty = true;
+        if (!editMode) editMode = true; // pra "Salvar" ficar visível imediatamente
+      }
+
+      final respostaChat = resultado['resposta_chat'] as String?;
+      if (respostaChat != null && respostaChat.trim().isNotEmpty) {
+        mensagensChat.add(ChatMensagem(texto: respostaChat, deUsuario: false));
+      }
+    } catch (e) {
+      mensagensChat.add(ChatMensagem(texto: 'Erro ao processar sua mensagem: $e', deUsuario: false));
+    } finally {
+      isConversando = false;
+      notifyListeners();
+    }
   }
 
   // Adiciona uma nova seção de nível 1 direto na raiz do documento — usada
