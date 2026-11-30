@@ -4,6 +4,7 @@ import 'package:fabrica_software_app/Widgets/Layout_principal/layout_principal.d
 import 'package:fabrica_software_app/Widgets/Modal_de_criacao/components/idv_formulario.dart';
 import 'package:fabrica_software_app/Widgets/Modal_de_criacao/components/painel_idv.dart';
 import 'package:fabrica_software_app/Widgets/Modal_de_criacao/Modal_novo_projeto.dart';
+import 'package:fabrica_software_app/models/codigo_fonte.dart';
 import 'package:fabrica_software_app/models/documento.dart';
 import 'package:fabrica_software_app/models/enums.dart';
 import 'package:fabrica_software_app/models/projeto.dart';
@@ -13,6 +14,7 @@ import 'package:fabrica_software_app/models/teste.dart';
 import 'package:fabrica_software_app/models/treinamento.dart';
 import 'package:fabrica_software_app/providers/projetos_provider.dart';
 import 'package:fabrica_software_app/screens/Documento/Criar_Doc_Modal.dart';
+import 'package:fabrica_software_app/screens/Documento/Gerar_Codigo_Modal.dart';
 import 'package:fabrica_software_app/screens/Documento/Visualizar_Documento_Screen.dart';
 import 'package:fabrica_software_app/screens/Gerenciar_Projetos/Styles/style_projetos.dart';
 import 'package:fabrica_software_app/screens/Gerenciar_Projetos/components/escala_design.dart';
@@ -284,12 +286,13 @@ class _VisualizarProjetoScreenState extends State<VisualizarProjetoScreen> {
     required String nome,
     required Future<void> Function() acao,
     required String sucesso,
+    String? mensagem,
   }) async {
     final confirmou = await mostrarDialogo<bool>(
       context: context,
       builder: (ctx) => ConfirmacaoIdv(
         titulo: titulo,
-        mensagem: '$nome será excluído. Essa ação não pode ser desfeita.',
+        mensagem: mensagem ?? '$nome será excluído. Essa ação não pode ser desfeita.',
         rotuloAcao: titulo,
         aoConfirmar: () => Navigator.pop(ctx, true),
       ),
@@ -321,27 +324,66 @@ class _VisualizarProjetoScreenState extends State<VisualizarProjetoScreen> {
     if (mounted) _carregar();
   }
 
+  /// "Gerar Código com IA": o modal devolve o documento criado quando a
+  /// pessoa toca em "Abrir código" (e a lista já é recarregada assim que a
+  /// geração termina).
+  Future<void> _gerarCodigo() async {
+    final gerado = await mostrarDialogo<DocumentoGerado>(
+      context: context,
+      builder: (_) => ModalGerarCodigoIA(projetoId: p.id ?? 0, onSuccess: _carregar),
+    );
+    if (!mounted) return;
+    final id = gerado?.id;
+    if (gerado == null || id == null) {
+      // A geração pode terminar com o modal fechado: atualiza a lista.
+      _carregar();
+      return;
+    }
+    await _abrirPagina(VisualizarDocumentoScreen(
+      documentoId: id,
+      nomeArquivo: gerado.nomeDoArquivo ?? 'Código-Fonte',
+      arquivoUrl: gerado.arquivoUrl ?? '',
+      nomeProjeto: p.nomeProjeto,
+    ));
+  }
+
   /// Abre o documento: no editor do app (com conteúdo salvo) ou o arquivo
   /// do Google Docs (documentos antigos).
+  ///
+  /// "Código-Fonte" SEMPRE abre o visualizador do app: o arquivo_url dele só
+  /// é um link depois de publicado no GitHub; antes disso é um marcador
+  /// (codigo-fonte://pendente) que nunca pode ir ao url_launcher.
   Future<void> _abrirDocumento(Documento d) async {
-    if (d.temConteudoEditavel && d.id != null) {
+    if (d.id != null && (d.temConteudoEditavel || ehTipoCodigoFonte(d.tipo))) {
       await _abrirPagina(VisualizarDocumentoScreen(
         documentoId: d.id!,
         nomeArquivo: d.nomeDoArquivo,
         arquivoUrl: d.arquivoUrl,
+        nomeProjeto: p.nomeProjeto,
       ));
       return;
     }
-    final uri = Uri.tryParse(d.arquivoUrl);
+    await _abrirLinkExterno(d.arquivoUrl, 'Não foi possível abrir o documento.');
+  }
+
+  /// Só abre links http(s) de verdade.
+  Future<void> _abrirLinkExterno(String url, String erro) async {
+    final uri = Uri.tryParse(url);
     final abriu = uri != null &&
-        d.arquivoUrl.isNotEmpty &&
+        arquivoUrlAbrivel(url) &&
         await launchUrl(uri, mode: LaunchMode.externalApplication);
-    if (!abriu) avisarApp('Não foi possível abrir o documento.');
+    if (!abriu) avisarApp(erro);
   }
 
   Future<void> _excluirDocumento(Documento d) => _confirmarExclusao(
         titulo: 'Excluir documento',
         nome: d.nomeDoArquivo,
+        // Código gerado não tem arquivo no Drive; o repositório no GitHub
+        // (se publicado) continua existindo.
+        mensagem: ehTipoCodigoFonte(d.tipo)
+            ? 'O registro do código gerado será apagado. O repositório no GitHub '
+                '(se já foi publicado) não será apagado. Essa ação não pode ser desfeita.'
+            : null,
         acao: () => DocumentosService.instance.excluirDocumento(d.id!),
         sucesso: 'Documento excluído.',
       );
@@ -822,10 +864,26 @@ class _VisualizarProjetoScreenState extends State<VisualizarProjetoScreen> {
       subtitulo: _documentos.length == 1
           ? '1 documento'
           : '${_documentos.length} documentos',
-      acao: BotaoSecundarioIdv(
-          rotulo: 'Novo documento',
-          icone: FontAwesomeIcons.wandMagicSparkles,
-          aoTocar: _novoDocumento),
+      // Em tela estreita os dois botões quebram um embaixo do outro.
+      acao: ConstrainedBox(
+        constraints: BoxConstraints(
+            maxWidth: MediaQuery.sizeOf(context).width * 0.55),
+        child: Wrap(
+          alignment: WrapAlignment.end,
+          spacing: 10,
+          runSpacing: 8,
+          children: [
+            BotaoSecundarioIdv(
+                rotulo: 'Gerar Código com IA',
+                icone: FontAwesomeIcons.code,
+                aoTocar: _gerarCodigo),
+            BotaoSecundarioIdv(
+                rotulo: 'Novo documento',
+                icone: FontAwesomeIcons.wandMagicSparkles,
+                aoTocar: _novoDocumento),
+          ],
+        ),
+      ),
       child: TabelaRelatorio(
         colunas: const ['Documento', 'Tipo', 'Criado em', 'Aprovação', ''],
         pesos: const [4, 2, 2, 2, 1],
@@ -835,7 +893,13 @@ class _VisualizarProjetoScreenState extends State<VisualizarProjetoScreen> {
             [
               CelulaRelatorio(d.nomeDoArquivo,
                   abaixo: d.descricao, forte: true),
-              CelulaRelatorio(_ou(d.tipo, '—')),
+              // Código gerado: diz se já foi publicado no GitHub.
+              CelulaRelatorio(_ou(d.tipo, '—'),
+                  abaixo: !ehTipoCodigoFonte(d.tipo)
+                      ? null
+                      : arquivoUrlAbrivel(d.arquivoUrl)
+                          ? 'Publicado no GitHub'
+                          : 'Não publicado'),
               CelulaRelatorio(d.dataCriacao == null
                   ? '—'
                   : dataCurta.format(d.dataCriacao!)),
@@ -849,6 +913,15 @@ class _VisualizarProjetoScreenState extends State<VisualizarProjetoScreen> {
                   () => _abrirDocumento(d),
                   false
                 ),
+                // Repositório no GitHub (só código já publicado).
+                if (ehTipoCodigoFonte(d.tipo) && arquivoUrlAbrivel(d.arquivoUrl))
+                  (
+                    FontAwesomeIcons.github,
+                    'Abrir repositório no GitHub',
+                    () => _abrirLinkExterno(d.arquivoUrl,
+                        'Não foi possível abrir o repositório.'),
+                    false
+                  ),
                 (
                   FontAwesomeIcons.trashCan,
                   'Excluir documento',
