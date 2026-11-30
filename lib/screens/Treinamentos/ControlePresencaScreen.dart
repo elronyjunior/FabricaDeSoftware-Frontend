@@ -2,6 +2,7 @@ import 'package:fabrica_software_app/Widgets/Barra_lateral/Barra_Lateral.dart';
 import 'package:fabrica_software_app/Widgets/Layout_principal/layout_principal.dart';
 import 'package:fabrica_software_app/Widgets/Modal_de_criacao/components/idv_formulario.dart';
 import 'package:fabrica_software_app/Widgets/Modal_de_criacao/components/painel_idv.dart';
+import 'package:fabrica_software_app/config/tema_app.dart';
 import 'package:fabrica_software_app/providers/controle_presenca_provider.dart';
 import 'package:fabrica_software_app/screens/Gerenciar_Projetos/Styles/style_projetos.dart';
 import 'package:fabrica_software_app/screens/Gerenciar_Projetos/components/escala_design.dart';
@@ -83,7 +84,9 @@ class _ControlePresencaScreenState extends State<ControlePresencaScreen> {
           child: Scaffold(
             drawer: BarraLateral.drawer(context),
             backgroundColor: desktop ? Colors.transparent : null,
-            body: DecoratedBox(
+            body: SizedBox.expand(
+        // A tela toda: com pouco conteúdo o degradê parava no meio.
+        child: DecoratedBox(
               decoration: desktop
                   ? const BoxDecoration()
                   : BoxDecoration(gradient: StyleProjetos.gradienteFundo),
@@ -96,7 +99,7 @@ class _ControlePresencaScreenState extends State<ControlePresencaScreen> {
                       )
                     : _conteudo(provider, false),
               ),
-            ),
+            )),
           ),
         ),
       ),
@@ -194,23 +197,7 @@ class _ControlePresencaScreenState extends State<ControlePresencaScreen> {
       ),
     ];
 
-    if (!desktop) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          for (final k in itens) ...[k, const SizedBox(height: 12)]
-        ],
-      );
-    }
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (var i = 0; i < itens.length; i++) ...[
-          if (i > 0) const SizedBox(width: 18),
-          Expanded(child: itens[i]),
-        ],
-      ],
-    );
+    return GradeIndicadores(itens);
   }
 
   // ------------------------------------------------------------------ Lista
@@ -218,14 +205,16 @@ class _ControlePresencaScreenState extends State<ControlePresencaScreen> {
   Widget _lista(ControlePresencaProvider p, bool desktop) {
     final dia = _diaAtual(p);
     final n = p.alunos.length;
+    // Celular: rótulos curtos e os dois botões dividindo a largura.
+    final estreito = MediaQuery.sizeOf(context).width < 600;
     final acoes = [
       BotaoSecundarioIdv(
-        rotulo: 'Importar lista',
+        rotulo: estreito ? 'Importar' : 'Importar lista',
         icone: FontAwesomeIcons.fileImport,
         aoTocar: p.ocupado ? null : () => _importarLista(p),
       ),
       BotaoSecundarioIdv(
-        rotulo: 'Novo participante',
+        rotulo: estreito ? 'Participante' : 'Novo participante',
         icone: FontAwesomeIcons.userPlus,
         aoTocar: p.ocupado ? null : () => _novoParticipante(p),
       ),
@@ -245,7 +234,13 @@ class _ControlePresencaScreenState extends State<ControlePresencaScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (!desktop) ...[
-            Wrap(spacing: 10, runSpacing: 10, children: acoes),
+            Row(children: [
+              for (var i = 0; i < acoes.length; i++) ...[
+                if (i > 0) const SizedBox(width: 10),
+                Expanded(
+                    child: FittedBox(fit: BoxFit.scaleDown, child: acoes[i])),
+              ],
+            ]),
             const SizedBox(height: 18),
           ],
           if (p.ocupado) ...[
@@ -473,11 +468,12 @@ class _Cabecalho extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final estreito = MediaQuery.sizeOf(context).width < 600;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Padding(
-          padding: EdgeInsets.only(top: desktop ? 6 : 0, right: 10),
+          padding: EdgeInsets.only(top: desktop ? 6 : 0, right: estreito ? 2 : 10),
           child: IconButton(
             tooltip: 'Voltar',
             onPressed: () => Navigator.maybePop(context),
@@ -495,14 +491,21 @@ class _Cabecalho extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: desktop
                     ? StyleProjetos.titulo
-                    : StyleProjetos.titulo.copyWith(fontSize: 24),
+                    : StyleProjetos.titulo
+                        .copyWith(fontSize: estreito ? 21 : 24),
               ),
               const SizedBox(height: 8),
               Text('Controle de presença', style: StyleProjetos.cardCliente),
+              // Celular: o status vai para baixo do título (ao lado, o
+              // título quebrava letra a letra).
+              if (direita != null && estreito) ...[
+                const SizedBox(height: 6),
+                direita!,
+              ],
             ],
           ),
         ),
-        if (direita != null)
+        if (direita != null && !estreito)
           Padding(
             padding: EdgeInsets.only(top: desktop ? 18 : 6, left: 12),
             child: direita,
@@ -628,32 +631,40 @@ class _SeletorDias extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Wrap(
-      spacing: 8,
-      runSpacing: 8,
+    // Celular: o rótulo vai para cima, as pílulas ficam menores e
+    // "Adicionar dia" vira só o "+" no fim da lista.
+    final estreito = MediaQuery.sizeOf(context).width < 600;
+    final rotulo = Text('Dias de aula',
+        style: fonteIdv(
+            tamanho: 12.5, peso: FontWeight.w600, cor: CoresIdv.textoSecundario));
+    final pilulas = Wrap(
+      spacing: estreito ? 6 : 8,
+      runSpacing: estreito ? 6 : 8,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        Padding(
-          padding: const EdgeInsets.only(right: 4),
-          child: Text('Dias de aula',
-              style: fonteIdv(
-                  tamanho: 12.5,
-                  peso: FontWeight.w600,
-                  cor: CoresIdv.textoSecundario)),
-        ),
+        if (!estreito)
+          Padding(padding: const EdgeInsets.only(right: 4), child: rotulo),
         for (var i = 0; i < dias.length; i++)
           _Pilula(
             texto: dias[i],
             selecionada: i == atual,
+            compacta: estreito,
             aoTocar: () => aoEscolher(i),
           ),
         _Pilula(
-          texto: 'Adicionar dia',
+          texto: estreito ? '' : 'Adicionar dia',
+          dica: 'Adicionar dia',
           icone: FontAwesomeIcons.plus,
           destaque: true,
+          compacta: estreito,
           aoTocar: aoAdicionar,
         ),
       ],
+    );
+    if (!estreito) return pilulas;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [rotulo, const SizedBox(height: 8), pilulas],
     );
   }
 }
@@ -664,14 +675,18 @@ class _Pilula extends StatelessWidget {
     required this.aoTocar,
     this.selecionada = false,
     this.destaque = false,
+    this.compacta = false,
     this.icone,
+    this.dica,
   });
 
   final String texto;
   final VoidCallback aoTocar;
   final bool selecionada;
   final bool destaque;
+  final bool compacta;
   final IconData? icone;
+  final String? dica;
 
   @override
   Widget build(BuildContext context) {
@@ -680,16 +695,20 @@ class _Pilula extends StatelessWidget {
         : destaque
             ? StyleProjetos.laranja
             : StyleProjetos.texto;
-    return Material(
+    // Escolhido: azul da marca no claro; no escuro o azul sumia no fundo,
+    // então vira laranja.
+    final corEscolhida =
+        TemaApp.escuro.value ? StyleProjetos.laranja : StyleProjetos.azulFundo;
+    final pilula = Material(
       color: selecionada
-          ? StyleProjetos.azulFundo
+          ? corEscolhida
           : destaque
               ? CoresIdv.laranjaSuave
               : StyleProjetos.superficie,
       shape: StadiumBorder(
         side: BorderSide(
           color: selecionada
-              ? StyleProjetos.azulFundo
+              ? corEscolhida
               : destaque
                   ? Colors.transparent
                   : StyleProjetos.tinta(0x33),
@@ -699,18 +718,26 @@ class _Pilula extends StatelessWidget {
         customBorder: const StadiumBorder(),
         onTap: aoTocar,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+          padding: compacta
+              ? EdgeInsets.symmetric(
+                  horizontal: texto.isEmpty ? 10 : 11, vertical: 6)
+              : const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             if (icone != null) ...[
               FaIcon(icone, size: 11, color: cor),
-              const SizedBox(width: 6),
+              if (texto.isNotEmpty) const SizedBox(width: 6),
             ],
-            Text(texto,
-                style: fonteIdv(tamanho: 13, peso: FontWeight.w600, cor: cor)),
+            if (texto.isNotEmpty)
+              Text(texto,
+                  style: fonteIdv(
+                      tamanho: compacta ? 12.5 : 13,
+                      peso: FontWeight.w600,
+                      cor: cor)),
           ]),
         ),
       ),
     );
+    return dica == null ? pilula : Tooltip(message: dica!, child: pilula);
   }
 }
 

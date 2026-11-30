@@ -116,10 +116,13 @@ class _VisualizarProjetoScreenState extends State<VisualizarProjetoScreen> {
       pegar(_Aba.recursos, () => RecursoProjetoService().getRecursosProjeto()),
       pegar(_Aba.recursos, () => RecursosService.instance.listarRecursos()),
       pegar(_Aba.testes, () => TesteService().getTestesByProjeto(id)),
-      pegar(_Aba.artefatos, () => DocumentosService.instance.listarPorProjeto(id)),
+      pegar(_Aba.artefatos,
+          () => DocumentosService.instance.listarPorProjeto(id)),
       pegar(_Aba.treinamentos, () => TreinamentoService().getTreinamentos()),
-      pegar(_Aba.requisitos, () => _VinculosDoProjeto('/requisitos-projeto').doProjeto(id)),
-      pegar(_Aba.tecnologias, () => _VinculosDoProjeto('/tecnologias-projeto').doProjeto(id)),
+      pegar(_Aba.requisitos,
+          () => _VinculosDoProjeto('/requisitos-projeto').doProjeto(id)),
+      pegar(_Aba.tecnologias,
+          () => _VinculosDoProjeto('/tecnologias-projeto').doProjeto(id)),
       _recarregarProjeto(id),
     ]);
     if (!mounted) return;
@@ -181,7 +184,8 @@ class _VisualizarProjetoScreenState extends State<VisualizarProjetoScreen> {
       context: context,
       builder: (ctx) => ConfirmacaoIdv(
         titulo: 'Excluir projeto',
-        mensagem: '${p.nomeProjeto} será excluído. Essa ação não pode ser desfeita.',
+        mensagem:
+            '${p.nomeProjeto} será excluído. Essa ação não pode ser desfeita.',
         rotuloAcao: 'Excluir projeto',
         aoConfirmar: () => Navigator.pop(ctx, true),
       ),
@@ -269,7 +273,8 @@ class _VisualizarProjetoScreenState extends State<VisualizarProjetoScreen> {
       );
 
   /// Controle de presença (planilha do treinamento).
-  void _presenca(Treinamento treinamento) => _abrirPagina(ControlePresencaScreen(
+  void _presenca(Treinamento treinamento) =>
+      _abrirPagina(ControlePresencaScreen(
         treinamentoId: treinamento.id ?? 0,
         tituloTreinamento: treinamento.nome,
       ));
@@ -302,8 +307,7 @@ class _VisualizarProjetoScreenState extends State<VisualizarProjetoScreen> {
   Future<void> _novoDocumento() async {
     await mostrarDialogo(
       context: context,
-      builder: (_) =>
-          ModalCriarDocIA(projetoId: p.id ?? 0, onSuccess: () {}),
+      builder: (_) => ModalCriarDocIA(projetoId: p.id ?? 0, onSuccess: () {}),
     );
     if (mounted) _carregar();
   }
@@ -351,7 +355,9 @@ class _VisualizarProjetoScreenState extends State<VisualizarProjetoScreen> {
     return Scaffold(
       drawer: BarraLateral.drawer(context),
       backgroundColor: desktop ? Colors.transparent : null,
-      body: DecoratedBox(
+      body: SizedBox.expand(
+        // A tela toda: com pouco conteúdo o degradê parava no meio.
+        child: DecoratedBox(
         decoration: desktop
             ? const BoxDecoration()
             : BoxDecoration(gradient: StyleProjetos.gradienteFundo),
@@ -364,7 +370,7 @@ class _VisualizarProjetoScreenState extends State<VisualizarProjetoScreen> {
                 )
               : _conteudo(false),
         ),
-      ),
+      )),
     );
   }
 
@@ -508,7 +514,8 @@ class _VisualizarProjetoScreenState extends State<VisualizarProjetoScreen> {
           : Column(
               children: [
                 for (var i = 0; i < membros.length; i++)
-                  _Pessoa(nome: membros[i].nome, ultima: i == membros.length - 1),
+                  _Pessoa(
+                      nome: membros[i].nome, ultima: i == membros.length - 1),
               ],
             ),
     );
@@ -517,8 +524,8 @@ class _VisualizarProjetoScreenState extends State<VisualizarProjetoScreen> {
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          for (final k in indicadores) ...[k, const SizedBox(height: 12)],
-          const SizedBox(height: 8),
+          GradeIndicadores(indicadores),
+          const SizedBox(height: 16),
           sobre,
           const SizedBox(height: 16),
           planejamento,
@@ -570,7 +577,11 @@ class _VisualizarProjetoScreenState extends State<VisualizarProjetoScreen> {
     }
     final previsto = p.dataFinalPrevisto;
     if (previsto == null) {
-      return (valor: 'Sem prazo', complemento: null, detalhe: 'Previsão não definida');
+      return (
+        valor: 'Sem prazo',
+        complemento: null,
+        detalhe: 'Previsão não definida'
+      );
     }
     final hoje = DateUtils.dateOnly(DateTime.now());
     final dias = DateUtils.dateOnly(previsto).difference(hoje).inDays;
@@ -621,13 +632,20 @@ class _VisualizarProjetoScreenState extends State<VisualizarProjetoScreen> {
           ? '1 requisito'
           : '${_requisitos.length} requisitos',
       child: TabelaRelatorio(
-        colunas: const ['Código', 'Requisito', 'Tipo', 'Prioridade', 'Aprovação'],
+        colunas: const [
+          'Código',
+          'Requisito',
+          'Tipo',
+          'Prioridade',
+          'Aprovação'
+        ],
         pesos: const [1, 5, 2, 1, 2],
         vazio: 'Nenhum requisito vinculado a este projeto.',
         linhas: [
           for (final r in _requisitos)
             [
-              CelulaRelatorio(_ou(r['codigo_requisito']?.toString(), '—'), forte: true),
+              CelulaRelatorio(_ou(r['codigo_requisito']?.toString(), '—'),
+                  forte: true),
               CelulaRelatorio(_ou(r['descricao']?.toString(), 'Sem descrição')),
               CelulaRelatorio(_ou(r['tipo']?.toString(), '—')),
               CelulaRelatorio(_prioridade(r['prioridade'])),
@@ -677,7 +695,13 @@ class _VisualizarProjetoScreenState extends State<VisualizarProjetoScreen> {
         aoTocar: _gerenciarRecursos,
       ),
       child: TabelaRelatorio(
-        colunas: const ['Recurso', 'Quantidade', 'Cobrança', 'Período', 'Custo estimado'],
+        colunas: const [
+          'Recurso',
+          'Quantidade',
+          'Cobrança',
+          'Período',
+          'Custo estimado'
+        ],
         pesos: const [3, 1, 2, 2, 2],
         vazio: 'Nenhum recurso vinculado. Use "Gerenciar recursos".',
         linhas: [
@@ -711,8 +735,10 @@ class _VisualizarProjetoScreenState extends State<VisualizarProjetoScreen> {
   // ---------------------------------------------------------------- Testes
 
   Widget _abaTestes(bool desktop) {
-    final concluidos =
-        _testes.where((t) => t.situacao.toLowerCase() == 'concluido').length;
+    int contar(bool Function(String) teste) =>
+        _testes.where((t) => teste(_EtiquetaSituacao.chave(t.situacao))).length;
+    final concluidos = contar((c) => c == 'concluido');
+    final emExecucao = contar((c) => c.startsWith('em_'));
     final pendentes = _testes.length - concluidos;
     final taxa =
         _testes.isEmpty ? 0 : (concluidos * 100 / _testes.length).round();
@@ -733,7 +759,9 @@ class _VisualizarProjetoScreenState extends State<VisualizarProjetoScreen> {
           icone: FontAwesomeIcons.clock,
           titulo: 'Pendentes',
           valor: '$pendentes',
-          detalhe: 'aguardando execução'),
+          detalhe: emExecucao == 0
+              ? 'ainda não concluídos'
+              : '$emExecucao em execução'),
       IndicadorRelatorio(
           icone: FontAwesomeIcons.percent,
           titulo: 'Progresso',
@@ -745,7 +773,9 @@ class _VisualizarProjetoScreenState extends State<VisualizarProjetoScreen> {
     final lista = CartaoRelatorio(
       titulo: 'Testes do projeto',
       acao: BotaoSecundarioIdv(
-          rotulo: 'Novo teste', icone: FontAwesomeIcons.plus, aoTocar: _novoTeste),
+          rotulo: 'Novo teste',
+          icone: FontAwesomeIcons.plus,
+          aoTocar: _novoTeste),
       child: TabelaRelatorio(
         colunas: const ['Teste', 'Situação', ''],
         pesos: const [6, 2, 1],
@@ -756,9 +786,18 @@ class _VisualizarProjetoScreenState extends State<VisualizarProjetoScreen> {
               CelulaRelatorio(t.nome, abaixo: t.descricao, forte: true),
               _EtiquetaSituacao(t.situacao),
               _AcoesLinha([
-                (FontAwesomeIcons.penToSquare, 'Editar teste', () => _editarTeste(t), false),
-                (FontAwesomeIcons.trashCan, 'Excluir teste',
-                    () => _excluirTeste(t), true),
+                (
+                  FontAwesomeIcons.penToSquare,
+                  'Editar teste',
+                  () => _editarTeste(t),
+                  false
+                ),
+                (
+                  FontAwesomeIcons.trashCan,
+                  'Excluir teste',
+                  () => _excluirTeste(t),
+                  true
+                ),
               ]),
             ],
         ],
@@ -768,7 +807,7 @@ class _VisualizarProjetoScreenState extends State<VisualizarProjetoScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _linhaIndicadores(indicadores, desktop),
+        GradeIndicadores(indicadores),
         const SizedBox(height: 20),
         lista,
       ],
@@ -794,18 +833,28 @@ class _VisualizarProjetoScreenState extends State<VisualizarProjetoScreen> {
         linhas: [
           for (final d in _documentos)
             [
-              CelulaRelatorio(d.nomeDoArquivo, abaixo: d.descricao, forte: true),
+              CelulaRelatorio(d.nomeDoArquivo,
+                  abaixo: d.descricao, forte: true),
               CelulaRelatorio(_ou(d.tipo, '—')),
-              CelulaRelatorio(
-                  d.dataCriacao == null ? '—' : dataCurta.format(d.dataCriacao!)),
+              CelulaRelatorio(d.dataCriacao == null
+                  ? '—'
+                  : dataCurta.format(d.dataCriacao!)),
               d.dataAprovacao == null
-                  ? const _Etiqueta('Em revisão', aprovado: false)
-                  : const _Etiqueta('Aprovado', aprovado: true),
+                  ? const _Etiqueta.aprovacao('Em revisão', aprovado: false)
+                  : const _Etiqueta.aprovacao('Aprovado', aprovado: true),
               _AcoesLinha([
-                (FontAwesomeIcons.eye, 'Abrir documento',
-                    () => _abrirDocumento(d), false),
-                (FontAwesomeIcons.trashCan, 'Excluir documento',
-                    () => _excluirDocumento(d), true),
+                (
+                  FontAwesomeIcons.eye,
+                  'Abrir documento',
+                  () => _abrirDocumento(d),
+                  false
+                ),
+                (
+                  FontAwesomeIcons.trashCan,
+                  'Excluir documento',
+                  () => _excluirDocumento(d),
+                  true
+                ),
               ]),
             ],
         ],
@@ -828,7 +877,14 @@ class _VisualizarProjetoScreenState extends State<VisualizarProjetoScreen> {
           icone: FontAwesomeIcons.plus,
           aoTocar: _novoTreinamento),
       child: TabelaRelatorio(
-        colunas: const ['Treinamento', 'Tipo', 'Período', 'Carga', 'Instrutor', ''],
+        colunas: const [
+          'Treinamento',
+          'Tipo',
+          'Período',
+          'Carga',
+          'Instrutor',
+          ''
+        ],
         pesos: const [3, 2, 2, 1, 2, 2],
         vazio: 'Nenhum treinamento. Use "Novo treinamento".',
         linhas: [
@@ -842,37 +898,32 @@ class _VisualizarProjetoScreenState extends State<VisualizarProjetoScreen> {
                     ? null
                     : 'até ${dataCurta.format(t.dataTermino!)}',
               ),
-              CelulaRelatorio(t.duracaoHoras == null ? '—' : '${t.duracaoHoras} h'),
+              CelulaRelatorio(
+                  t.duracaoHoras == null ? '—' : '${t.duracaoHoras} h'),
               CelulaRelatorio(_ou(t.instrutor, '—')),
               _AcoesLinha([
-                (FontAwesomeIcons.calendarCheck, 'Controle de presença',
-                    () => _presenca(t), false),
-                (FontAwesomeIcons.penToSquare, 'Editar treinamento',
-                    () => _editarTreinamento(t), false),
-                (FontAwesomeIcons.trashCan, 'Excluir treinamento',
-                    () => _excluirTreinamento(t), true),
+                (
+                  FontAwesomeIcons.calendarCheck,
+                  'Controle de presença',
+                  () => _presenca(t),
+                  false
+                ),
+                (
+                  FontAwesomeIcons.penToSquare,
+                  'Editar treinamento',
+                  () => _editarTreinamento(t),
+                  false
+                ),
+                (
+                  FontAwesomeIcons.trashCan,
+                  'Excluir treinamento',
+                  () => _excluirTreinamento(t),
+                  true
+                ),
               ]),
             ],
         ],
       ),
-    );
-  }
-
-  Widget _linhaIndicadores(List<Widget> itens, bool desktop) {
-    if (!desktop) {
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [for (final k in itens) ...[k, const SizedBox(height: 12)]],
-      );
-    }
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        for (var i = 0; i < itens.length; i++) ...[
-          if (i > 0) const SizedBox(width: 18),
-          Expanded(child: itens[i]),
-        ],
-      ],
     );
   }
 }
@@ -950,7 +1001,8 @@ class _Cabecalho extends StatelessWidget {
                       borderRadius: BorderRadius.circular(11),
                     ),
                     child: Text(status,
-                        style: StyleProjetos.pill.copyWith(color: estilo.corTexto)),
+                        style: StyleProjetos.pill
+                            .copyWith(color: estilo.corTexto)),
                   ),
                   Text(
                     _ou(projeto.clienteNome, 'Cliente não informado'),
@@ -1008,7 +1060,8 @@ class _Info extends StatelessWidget {
   Widget build(BuildContext context) {
     return _InfoWidget(
       rotulo,
-      Text(valor, style: fonteIdv(tamanho: 14, peso: FontWeight.w500, altura: 1.45)),
+      Text(valor,
+          style: fonteIdv(tamanho: 14, peso: FontWeight.w500, altura: 1.45)),
       largo: largo,
     );
   }
@@ -1028,13 +1081,17 @@ class _InfoWidget extends StatelessWidget {
       children: [
         Text(rotulo,
             style: fonteIdv(
-                tamanho: 12, peso: FontWeight.w500, cor: CoresIdv.textoSecundario)),
+                tamanho: 12,
+                peso: FontWeight.w500,
+                cor: CoresIdv.textoSecundario)),
         const SizedBox(height: 4),
         valor,
       ],
     );
-    return largo ? coluna : ConstrainedBox(
-        constraints: const BoxConstraints(minWidth: 120), child: coluna);
+    return largo
+        ? coluna
+        : ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 120), child: coluna);
   }
 }
 
@@ -1045,15 +1102,29 @@ class _Complexidade extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final (texto, fundo, cor) = switch (valor) {
-      ComplexidadeProjeto.alta => ('Alta', const Color(0xFFFDECEA), const Color(0xFFB42318)),
-      ComplexidadeProjeto.media => ('Média', const Color(0xFFFFF4EC), const Color(0xFFC24A00)),
-      ComplexidadeProjeto.baixa => ('Baixa', const Color(0xFFE7F6EC), const Color(0xFF1E6B41)),
+      ComplexidadeProjeto.alta => (
+          'Alta',
+          const Color(0xFFFDECEA),
+          const Color(0xFFB42318)
+        ),
+      ComplexidadeProjeto.media => (
+          'Média',
+          const Color(0xFFFFF4EC),
+          const Color(0xFFC24A00)
+        ),
+      ComplexidadeProjeto.baixa => (
+          'Baixa',
+          const Color(0xFFE7F6EC),
+          const Color(0xFF1E6B41)
+        ),
       _ => ('Não definida', CoresIdv.azulSuave, StyleProjetos.textoSecundario),
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
-      decoration: BoxDecoration(color: fundo, borderRadius: BorderRadius.circular(999)),
-      child: Text(texto, style: fonteIdv(tamanho: 12, peso: FontWeight.w600, cor: cor)),
+      decoration:
+          BoxDecoration(color: fundo, borderRadius: BorderRadius.circular(999)),
+      child: Text(texto,
+          style: fonteIdv(tamanho: 12, peso: FontWeight.w600, cor: cor)),
     );
   }
 }
@@ -1065,9 +1136,9 @@ class _LinhaData extends StatelessWidget {
   final String vazio;
 
   @override
-  Widget build(BuildContext context) => _LinhaTexto(
-      rotulo, data == null ? vazio : dataCurta.format(data!),
-      apagado: data == null);
+  Widget build(BuildContext context) =>
+      _LinhaTexto(rotulo, data == null ? vazio : dataCurta.format(data!),
+          apagado: data == null);
 }
 
 class _LinhaTexto extends StatelessWidget {
@@ -1152,35 +1223,77 @@ class _Pessoa extends StatelessWidget {
   }
 }
 
+/// Situação do teste com a cor de cada estado (a chave vem do back:
+/// pendente, em_progresso, concluido ou falha).
 class _EtiquetaSituacao extends StatelessWidget {
   const _EtiquetaSituacao(this.situacao);
   final String situacao;
 
+  static String chave(String bruto) => bruto
+      .trim()
+      .toLowerCase()
+      .replaceAll(RegExp(r'[\s-]+'), '_')
+      .replaceAll('í', 'i')
+      .replaceAll('ç', 'c')
+      .replaceAll('ã', 'a')
+      .replaceAll('ú', 'u');
+
   @override
   Widget build(BuildContext context) {
-    final concluido = situacao.toLowerCase() == 'concluido';
-    return _Etiqueta(concluido ? 'Concluído' : 'Pendente', aprovado: concluido);
+    final (texto, fundo, cor) = switch (chave(situacao)) {
+      'concluido' => (
+          'Concluído',
+          const Color(0xFFE7F6EC),
+          const Color(0xFF1E6B41)
+        ),
+      'em_progresso' || 'em_execucao' || 'em_andamento' => (
+          'Em execução',
+          const Color(0xFFE3ECFF),
+          const Color(0xFF1D4ED8)
+        ),
+      'falha' || 'erro' || 'falha_erro' => (
+          'Falha',
+          const Color(0xFFFDECEA),
+          const Color(0xFFB3261E)
+        ),
+      _ => ('Pendente', const Color(0xFFFFF7A1), const Color(0xFF0F1030)),
+    };
+    return _Etiqueta(texto, fundo: fundo, cor: cor);
   }
 }
 
 class _Etiqueta extends StatelessWidget {
-  const _Etiqueta(this.texto, {required this.aprovado});
+  const _Etiqueta(this.texto, {required this.fundo, required this.cor});
+
+  const _Etiqueta.aprovacao(this.texto, {required bool aprovado})
+      : fundo = aprovado ? const Color(0xFFE7F6EC) : const Color(0xFFFFF7A1),
+        cor = aprovado ? const Color(0xFF1E6B41) : const Color(0xFF0F1030);
+
   final String texto;
-  final bool aprovado;
+  final Color fundo;
+  final Color cor;
 
   @override
   Widget build(BuildContext context) {
+    // Diminui para caber na coluna em vez de quebrar a palavra.
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: _pilula(),
+    );
+  }
+
+  Widget _pilula() {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
       decoration: BoxDecoration(
-        color: aprovado ? const Color(0xFFE7F6EC) : const Color(0xFFFFF7A1),
+        color: fundo,
         borderRadius: BorderRadius.circular(999),
       ),
       child: Text(texto,
-          style: fonteIdv(
-              tamanho: 12,
-              peso: FontWeight.w600,
-              cor: aprovado ? const Color(0xFF1E6B41) : StyleProjetos.azulMarca)),
+          maxLines: 1,
+          softWrap: false,
+          style: fonteIdv(tamanho: 12, peso: FontWeight.w600, cor: cor)),
     );
   }
 }
@@ -1225,20 +1338,27 @@ class _AcoesLinha extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.end,
-      children: [
-        for (final (icone, dica, aoTocar, perigo) in acoes)
-          IconButton(
-            tooltip: dica,
-            onPressed: aoTocar,
-            visualDensity: VisualDensity.compact,
-            // Mesmos ícones e cores das ações do card de projeto.
-            icon: FaIcon(icone,
-                size: 16,
-                color: perigo ? const Color(0xFFD62A1E) : StyleProjetos.azulEscuro),
-          ),
-      ],
+    // Diminui para caber na coluna (tablet) em vez de estourar.
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerRight,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final (icone, dica, aoTocar, perigo) in acoes)
+            IconButton(
+              tooltip: dica,
+              onPressed: aoTocar,
+              visualDensity: VisualDensity.compact,
+              // Mesmos ícones e cores das ações do card de projeto.
+              icon: FaIcon(icone,
+                  size: 16,
+                  color: perigo
+                      ? const Color(0xFFD62A1E)
+                      : StyleProjetos.azulEscuro),
+            ),
+        ],
+      ),
     );
   }
 }

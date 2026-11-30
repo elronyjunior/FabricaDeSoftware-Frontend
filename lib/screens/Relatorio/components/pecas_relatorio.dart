@@ -12,18 +12,19 @@ import 'package:intl/intl.dart';
 // =====================================================================
 
 final moeda = NumberFormat.currency(locale: 'pt_BR', symbol: 'R\$');
-final moedaCurta =
-    NumberFormat.compactCurrency(locale: 'pt_BR', symbol: 'R\$', decimalDigits: 1);
+final moedaCurta = NumberFormat.compactCurrency(
+    locale: 'pt_BR', symbol: 'R\$', decimalDigits: 1);
 final dataCurta = DateFormat('dd/MM/yyyy');
 
 /// Valor curto ("R\$ 1,6 mi"); abaixo de mil, o valor inteiro ("R\$ 0,00").
-String dinheiroCurto(num v) => v.abs() < 1000 ? moeda.format(v) : moedaCurta.format(v);
+String dinheiroCurto(num v) =>
+    v.abs() < 1000 ? moeda.format(v) : moedaCurta.format(v);
 
 const azulClaro = Color(0xFFA9B4F0);
+
 /// Trilho das barras (cinza claro; no escuro, branco bem translúcido).
-Color get trilho => TemaApp.escuro.value
-    ? StyleProjetos.tinta(0x1F)
-    : const Color(0xFFE4E6F0);
+Color get trilho =>
+    TemaApp.escuro.value ? StyleProjetos.tinta(0x1F) : const Color(0xFFE4E6F0);
 
 Color corDoStatus(String status) => switch (status) {
       'Concluído' => StyleProjetos.azulEscuro,
@@ -73,7 +74,8 @@ class CartaoRelatorio extends StatelessWidget {
                     if (subtitulo != null) ...[
                       const SizedBox(height: 3),
                       Text(subtitulo!,
-                          style: _texto(12.5, cor: StyleProjetos.textoSecundario)),
+                          style:
+                              _texto(12.5, cor: StyleProjetos.textoSecundario)),
                     ],
                   ],
                 ),
@@ -90,6 +92,65 @@ class CartaoRelatorio extends StatelessWidget {
 }
 
 /// Indicador grande (KPI). [destaque] usa o fundo azul-escuro.
+/// Indicadores em grade: todos lado a lado quando cabem; senão, de dois
+/// em dois (com número ímpar, o primeiro ocupa a linha toda). Assim o
+/// tablet e o celular não mostram um cartão gigante por linha.
+class GradeIndicadores extends StatelessWidget {
+  const GradeIndicadores(this.itens, {super.key});
+  final List<Widget> itens;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, c) {
+      final espaco = c.maxWidth < 600 ? 10.0 : 18.0;
+      List<List<Widget>> linhas;
+      if (c.maxWidth >= itens.length * 200 + (itens.length - 1) * espaco) {
+        linhas = [itens];
+      } else {
+        linhas = [];
+        var i = 0;
+        if (itens.length.isOdd) linhas.add([itens[i++]]);
+        for (; i < itens.length; i += 2) {
+          linhas.add(itens.sublist(i, (i + 2).clamp(0, itens.length)));
+        }
+      }
+      final porLinha =
+          linhas.map((l) => l.length).reduce((a, b) => a > b ? a : b);
+      final largura = (c.maxWidth - espaco * (porLinha - 1)) / porLinha;
+      final grade = Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var l = 0; l < linhas.length; l++) ...[
+            if (l > 0) SizedBox(height: espaco),
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  for (var i = 0; i < linhas[l].length; i++) ...[
+                    if (i > 0) SizedBox(width: espaco),
+                    Expanded(child: linhas[l][i]),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ],
+      );
+      return _IndicadorCompacto(compacto: largura < 220, child: grade);
+    });
+  }
+}
+
+/// Avisa os indicadores da grade que estão em meia largura de celular
+/// (LayoutBuilder não funciona dentro do IntrinsicHeight da grade).
+class _IndicadorCompacto extends InheritedWidget {
+  const _IndicadorCompacto({required this.compacto, required super.child});
+  final bool compacto;
+
+  @override
+  bool updateShouldNotify(_IndicadorCompacto old) => old.compacto != compacto;
+}
+
 class IndicadorRelatorio extends StatelessWidget {
   const IndicadorRelatorio({
     super.key,
@@ -113,11 +174,23 @@ class IndicadorRelatorio extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final corTexto = destaque ? Colors.white : StyleProjetos.texto;
-    final corSecundaria =
-        destaque ? Colors.white.withOpacity(0.7) : StyleProjetos.textoSecundario;
+    final corSecundaria = destaque
+        ? Colors.white.withOpacity(0.7)
+        : StyleProjetos.textoSecundario;
 
+    // Meia largura do celular: mais enxuto.
+    final compacto = context
+            .dependOnInheritedWidgetOfExactType<_IndicadorCompacto>()
+            ?.compacto ??
+        false;
+    return _conteudo(compacto, corTexto, corSecundaria);
+  }
+
+  Widget _conteudo(bool compacto, Color corTexto, Color corSecundaria) {
     return Container(
-      padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+      padding: compacto
+          ? const EdgeInsets.fromLTRB(14, 14, 14, 14)
+          : const EdgeInsets.fromLTRB(20, 18, 20, 18),
       decoration: destaque
           ? BoxDecoration(
               borderRadius: BorderRadius.circular(18),
@@ -142,43 +215,47 @@ class IndicadorRelatorio extends StatelessWidget {
           Row(
             children: [
               Container(
-                width: 34,
-                height: 34,
+                width: compacto ? 28 : 34,
+                height: compacto ? 28 : 34,
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   gradient: destaque ? StyleProjetos.gradienteLaranja : null,
                   color: destaque ? null : StyleProjetos.azulFundo,
                 ),
-                child: Icon(icone, size: 17, color: Colors.white),
+                child:
+                    Icon(icone, size: compacto ? 14 : 17, color: Colors.white),
               ),
-              const SizedBox(width: 10),
+              SizedBox(width: compacto ? 8 : 10),
               Expanded(
                 child: Text(titulo,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: _texto(13.5, peso: FontWeight.w600, cor: corTexto)),
+                    style: _texto(compacto ? 12.5 : 13.5,
+                        peso: FontWeight.w600, cor: corTexto)),
               ),
             ],
           ),
-          const SizedBox(height: 14),
+          SizedBox(height: compacto ? 10 : 14),
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
             child: Text.rich(TextSpan(children: [
               TextSpan(
                   text: valor,
-                  style: _texto(28, peso: FontWeight.w700, cor: corTexto)
+                  style: _texto(compacto ? 22 : 28,
+                          peso: FontWeight.w700, cor: corTexto)
                       .copyWith(letterSpacing: -0.5)),
               if (complemento != null)
                 TextSpan(
                     text: complemento,
-                    style: _texto(16, peso: FontWeight.w500, cor: corSecundaria)),
+                    style: _texto(compacto ? 13 : 16,
+                        peso: FontWeight.w500, cor: corSecundaria)),
             ])),
           ),
           if (detalhe != null) ...[
             const SizedBox(height: 4),
             Text(detalhe!,
-                maxLines: 1,
+                maxLines: compacto ? 2 : 1,
                 overflow: TextOverflow.ellipsis,
                 style: _texto(12, cor: corSecundaria)),
           ],
@@ -220,11 +297,15 @@ class GraficoColunas extends StatelessWidget {
           drawVerticalLine: false,
           horizontalInterval: passo,
           getDrawingHorizontalLine: (_) => FlLine(
-              color: StyleProjetos.tinta(0x1A), strokeWidth: 1, dashArray: [4, 4]),
+              color: StyleProjetos.tinta(0x1A),
+              strokeWidth: 1,
+              dashArray: [4, 4]),
         ),
         titlesData: FlTitlesData(
-          topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-          rightTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+          topTitles:
+              const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+          rightTitles:
+              const AxisTitles(sideTitles: SideTitles(showTitles: false)),
           leftTitles: AxisTitles(
             sideTitles: SideTitles(
               showTitles: true,
@@ -247,7 +328,9 @@ class GraficoColunas extends StatelessWidget {
                   padding: const EdgeInsets.only(top: 8),
                   child: Text(itens[i].rotulo,
                       style: _texto(11,
-                          peso: i == indiceMaior ? FontWeight.w600 : FontWeight.w400,
+                          peso: i == indiceMaior
+                              ? FontWeight.w600
+                              : FontWeight.w400,
                           cor: i == indiceMaior
                               ? StyleProjetos.texto
                               : StyleProjetos.textoSecundario)),
@@ -260,14 +343,16 @@ class GraficoColunas extends StatelessWidget {
           touchTooltipData: BarTouchTooltipData(
             getTooltipColor: (_) => StyleProjetos.azulEscuro,
             tooltipRoundedRadius: 10,
-            tooltipPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            tooltipPadding:
+                const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             getTooltipItem: (group, _, rod, __) => BarTooltipItem(
               '${itens[group.x].detalhe ?? itens[group.x].rotulo}\n',
               _texto(11, cor: Colors.white70),
               children: [
                 TextSpan(
                     text: _fmt(rod.toY),
-                    style: _texto(13, peso: FontWeight.w700, cor: Colors.white)),
+                    style:
+                        _texto(13, peso: FontWeight.w700, cor: Colors.white)),
               ],
             ),
           ),
@@ -285,11 +370,16 @@ class GraficoColunas extends StatelessWidget {
                       ? const LinearGradient(
                           begin: Alignment.bottomCenter,
                           end: Alignment.topCenter,
-                          colors: [StyleProjetos.laranja, StyleProjetos.laranjaClaro])
+                          colors: [
+                              StyleProjetos.laranja,
+                              StyleProjetos.laranjaClaro
+                            ])
                       : null,
                   color: i == indiceMaior ? null : azulClaro,
                   backDrawRodData: BackgroundBarChartRodData(
-                      show: true, toY: teto, color: TemaApp.escuro.value
+                      show: true,
+                      toY: teto,
+                      color: TemaApp.escuro.value
                           ? trilho
                           : trilho.withOpacity(0.55)),
                 ),
@@ -341,7 +431,10 @@ class GraficoRosca extends StatelessWidget {
               for (final f in fatias)
                 if (f.valor > 0)
                   PieChartSectionData(
-                      value: f.valor, color: f.cor, radius: 20, showTitle: false),
+                      value: f.valor,
+                      color: f.cor,
+                      radius: 20,
+                      showTitle: false),
             ],
           )),
           Column(
@@ -370,14 +463,16 @@ class GraficoRosca extends StatelessWidget {
                 Container(
                     width: 10,
                     height: 10,
-                    decoration: BoxDecoration(color: f.cor, shape: BoxShape.circle)),
+                    decoration:
+                        BoxDecoration(color: f.cor, shape: BoxShape.circle)),
                 const SizedBox(width: 8),
                 Text(f.rotulo, style: _texto(13)),
                 const SizedBox(width: 10),
                 Text(
                   '${f.valor.toStringAsFixed(0)} · ${(f.valor / total * 100).round()}%',
                   style: _texto(12.5,
-                      peso: FontWeight.w600, cor: StyleProjetos.textoSecundario),
+                      peso: FontWeight.w600,
+                      cor: StyleProjetos.textoSecundario),
                 ),
               ],
             ),
@@ -401,7 +496,8 @@ class GraficoRosca extends StatelessWidget {
 
 /// Lista com barras horizontais (ranking).
 class BarrasHorizontais extends StatelessWidget {
-  const BarrasHorizontais({super.key, required this.itens, required this.formatar});
+  const BarrasHorizontais(
+      {super.key, required this.itens, required this.formatar});
 
   final List<ItemGrafico> itens;
   final String Function(double) formatar;
@@ -438,8 +534,9 @@ class BarrasHorizontais extends StatelessWidget {
                     value: (itens[i].valor / maior).clamp(0.0, 1.0),
                     minHeight: 8,
                     backgroundColor: trilho,
-                    valueColor: AlwaysStoppedAnimation(
-                        i == 0 ? StyleProjetos.laranja : StyleProjetos.azulEscuro),
+                    valueColor: AlwaysStoppedAnimation(i == 0
+                        ? StyleProjetos.laranja
+                        : StyleProjetos.azulEscuro),
                   ),
                 ),
               ],
@@ -488,7 +585,17 @@ class TabelaRelatorio extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (linhas.isEmpty) return SemDados(texto: vazio);
-    int peso(int i) => pesos != null && i < pesos!.length ? pesos![i] : 1;
+    // Pela largura da tela (LayoutBuilder não funciona dentro do
+    // IntrinsicHeight dos painéis lado a lado).
+    return MediaQuery.sizeOf(context).width < 600 ? _empilhada() : _colunas();
+  }
+
+  int _peso(int i) => pesos != null && i < pesos!.length ? pesos![i] : 1;
+
+  /// A última coluna sem título é a das ações (editar, excluir...).
+  bool get _temAcoes => colunas.length > 1 && colunas.last.trim().isEmpty;
+
+  Widget _colunas() {
     return Column(
       children: [
         Padding(
@@ -496,10 +603,13 @@ class TabelaRelatorio extends StatelessWidget {
           child: Row(children: [
             for (var i = 0; i < colunas.length; i++)
               Expanded(
-                flex: peso(i),
+                flex: _peso(i),
                 child: Text(colunas[i],
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: _texto(12,
-                        peso: FontWeight.w600, cor: StyleProjetos.textoSecundario)),
+                        peso: FontWeight.w600,
+                        cor: StyleProjetos.textoSecundario)),
               ),
           ]),
         ),
@@ -508,14 +618,74 @@ class TabelaRelatorio extends StatelessWidget {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 12),
             decoration: BoxDecoration(
-                border: Border(bottom: BorderSide(color: StyleProjetos.tinta(0x14)))),
+                border: Border(
+                    bottom: BorderSide(color: StyleProjetos.tinta(0x14)))),
             child: Row(children: [
               for (var i = 0; i < linha.length; i++)
                 Expanded(
-                  flex: peso(i),
-                  child: Align(alignment: Alignment.centerLeft, child: linha[i]),
+                  flex: _peso(i),
+                  child: _celula(linha[i],
+                      direita: _temAcoes && i == linha.length - 1),
                 ),
             ]),
+          ),
+      ],
+    );
+  }
+
+  /// A coluna das ações fica encostada à direita.
+  static Widget _celula(Widget w, {bool direita = false}) => Align(
+      alignment: direita ? Alignment.centerRight : Alignment.centerLeft,
+      child: w);
+
+  /// Celular: cada linha vira um bloco. A primeira célula é o título (com
+  /// as ações à direita) e as outras aparecem com o nome da coluna em cima.
+  Widget _empilhada() {
+    final fim = _temAcoes ? colunas.length - 1 : colunas.length;
+    return Column(
+      children: [
+        Divider(height: 1, color: StyleProjetos.tinta(0x1F)),
+        for (final linha in linhas)
+          Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 14),
+            decoration: BoxDecoration(
+                border: Border(
+                    bottom: BorderSide(color: StyleProjetos.tinta(0x14)))),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(children: [
+                  Expanded(child: linha.first),
+                  if (_temAcoes && linha.length == colunas.length) linha.last,
+                ]),
+                if (fim > 1) ...[
+                  const SizedBox(height: 10),
+                  Wrap(
+                    spacing: 22,
+                    runSpacing: 10,
+                    children: [
+                      for (var i = 1; i < fim && i < linha.length; i++)
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 260),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(colunas[i],
+                                  style: _texto(11,
+                                      peso: FontWeight.w600,
+                                      cor: StyleProjetos.textoSecundario)),
+                              const SizedBox(height: 3),
+                              linha[i],
+                            ],
+                          ),
+                        ),
+                    ],
+                  ),
+                ],
+              ],
+            ),
           ),
       ],
     );
@@ -524,7 +694,8 @@ class TabelaRelatorio extends StatelessWidget {
 
 /// Texto de uma célula da tabela (com segunda linha opcional).
 class CelulaRelatorio extends StatelessWidget {
-  const CelulaRelatorio(this.texto, {super.key, this.abaixo, this.forte = false});
+  const CelulaRelatorio(this.texto,
+      {super.key, this.abaixo, this.forte = false});
   final String texto;
   final String? abaixo;
   final bool forte;

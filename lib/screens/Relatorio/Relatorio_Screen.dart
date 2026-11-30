@@ -85,7 +85,9 @@ class _TelaRelatoriosState extends State<_TelaRelatorios> {
     return Scaffold(
       drawer: BarraLateral.drawer(context),
       backgroundColor: desktop ? Colors.transparent : null,
-      body: DecoratedBox(
+      body: SizedBox.expand(
+        // A tela toda: com pouco conteúdo o degradê parava no meio.
+        child: DecoratedBox(
         decoration: desktop
             ? const BoxDecoration()
             : BoxDecoration(gradient: StyleProjetos.gradienteFundo),
@@ -98,7 +100,7 @@ class _TelaRelatoriosState extends State<_TelaRelatorios> {
                 )
               : _conteudo(false),
         ),
-      ),
+      )),
     );
   }
 
@@ -167,6 +169,30 @@ class _TelaRelatoriosState extends State<_TelaRelatorios> {
                 ),
               ),
             );
+            // Celular: título e Filtro, depois períodos com o recarregar ao
+            // lado e a pesquisa embaixo, na largura toda.
+            if (c.maxWidth < 600) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Align(alignment: Alignment.centerLeft, child: titulo),
+                  const SizedBox(height: 14),
+                  Row(children: [
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: periodo,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    recarregar,
+                  ]),
+                  const SizedBox(height: 14),
+                  pesquisa,
+                ],
+              );
+            }
             if (c.maxWidth < 860) {
               return Wrap(
                 spacing: 12,
@@ -327,7 +353,7 @@ class _AbaResumo extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _linha([
+        GradeIndicadores([
           IndicadorRelatorio(
             destaque: true,
             icone: FontAwesomeIcons.sackDollar,
@@ -357,7 +383,7 @@ class _AbaResumo extends StatelessWidget {
                 ? 'Nenhum teste no filtro'
                 : '${dados.testesPorSituacao['concluido']} de ${dados.testes.length} testes',
           ),
-        ], quebra: 900),
+        ],),
         _espaco,
         _linha([
           CartaoRelatorio(
@@ -516,7 +542,7 @@ class _AbaTestes extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _linha([
+        GradeIndicadores([
           IndicadorRelatorio(
             destaque: true,
             icone: FontAwesomeIcons.clipboardCheck,
@@ -543,7 +569,7 @@ class _AbaTestes extends StatelessWidget {
             valor: '${por['falha']}',
             detalhe: 'Precisam de correção',
           ),
-        ], quebra: 900),
+        ],),
         _espaco,
         _linha([
           CartaoRelatorio(
@@ -601,7 +627,7 @@ class _AbaTreinamentos extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _linha([
+        GradeIndicadores([
           IndicadorRelatorio(
             destaque: true,
             icone: FontAwesomeIcons.graduationCap,
@@ -623,7 +649,7 @@ class _AbaTreinamentos extends StatelessWidget {
             complemento: ' h',
             detalhe: 'Soma de todos os treinamentos',
           ),
-        ], quebra: 900),
+        ],),
         _espaco,
         _linha([
           CartaoRelatorio(
@@ -830,6 +856,13 @@ class _BotaoExportar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (acaoCompacta(context)) {
+      return BotaoLaranjaRedondo(
+          icone: FontAwesomeIcons.fileArrowDown,
+          dica: 'Exportar PDF',
+          aoTocar: aoTocar,
+          carregando: carregando);
+    }
     return DecoratedBox(
       decoration: BoxDecoration(
         gradient: StyleProjetos.gradienteLaranja,
