@@ -11,7 +11,7 @@ import 'apoio.dart';
 // e troca de tela: antes quebrava com `_dependents.isEmpty`.
 void main() {
   if (!temFontes) {
-    test('hover dos cards', () {}, skip: 'Baixe as fontes');
+    test('hover dos cards', () {}, skip: 'Rode: dart run tool/baixar_fontes_teste.dart');
     return;
   }
   setUpAll(carregarFontes);

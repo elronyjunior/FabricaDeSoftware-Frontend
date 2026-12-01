@@ -37,6 +37,11 @@ jobs:
         # --fatal-infos ligado de volta; por enquanto só travamos em erro real.
         run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
+      - name: Baixar as fontes dos testes de tela
+        # Sem a Inter de verdade, o teste de responsividade (todas as telas em
+        # 10 tamanhos) e o de hover dos cards são pulados.
+        run: dart run tool/baixar_fontes_teste.dart
+
       - name: Rodar testes com cobertura
         run: flutter test --coverage
 
