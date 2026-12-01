@@ -331,6 +331,8 @@ class BuscaSelecaoIdv extends StatefulWidget {
     this.textoVazio = 'Nada cadastrado.',
     this.textoNenhumSelecionado = 'Nada selecionado ainda.',
     this.unico = false,
+    this.mostrarSelecionados = true,
+    this.chaveItem,
   });
 
   final List<dynamic> itens;
@@ -347,6 +349,13 @@ class BuscaSelecaoIdv extends StatefulWidget {
 
   /// Escolha de um item só (ex.: cliente): a lista fecha ao escolher.
   final bool unico;
+
+  /// false: não mostra as etiquetas dos escolhidos embaixo do campo (quem
+  /// usa mostra em outro lugar, ex.: painel lateral).
+  final bool mostrarSelecionados;
+
+  /// Chave de cada linha da lista (testes).
+  final Key? Function(dynamic item)? chaveItem;
 
   @override
   State<BuscaSelecaoIdv> createState() => _BuscaSelecaoIdvState();
@@ -428,6 +437,9 @@ class _BuscaSelecaoIdvState extends State<BuscaSelecaoIdv> {
                   )
                 : const SizedBox(width: double.infinity),
           ),
+          if (!widget.mostrarSelecionados)
+            const SizedBox.shrink()
+          else ...[
           const SizedBox(height: 12),
           if (selecionados.isEmpty)
             Text(widget.textoNenhumSelecionado,
@@ -447,6 +459,7 @@ class _BuscaSelecaoIdvState extends State<BuscaSelecaoIdv> {
                 ],
               ),
             ),
+          ],
         ],
       ),
     );
@@ -617,6 +630,7 @@ class _BuscaSelecaoIdvState extends State<BuscaSelecaoIdv> {
       // Fundo do tema: branco fixo deixava a lista branca no modo escuro.
       color: marcado ? CoresIdv.azulSuave : CoresIdv.superficie,
       child: InkWell(
+        key: widget.chaveItem?.call(item),
         onTap: () {
           widget.aoAlternar(item);
           if (widget.unico) {
