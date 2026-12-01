@@ -215,7 +215,36 @@ final Map<String, Object> rotasApi = {
       'tipo': 'Não Funcional'
     },
   ],
+  '/ai/gerar-codigo/contexto/1': {
+    'projeto': {'id': 1, 'nome': 'Sistema Veterinário', 'tipo': 'Web'},
+    'tecnologias': [
+      {'nome': 'Flutter', 'categoria': 'Front-end'},
+      {'nome': 'Node.js', 'categoria': 'Back-end'},
+      {'nome': 'PostgreSQL', 'categoria': 'Banco'},
+    ],
+    'documentos': [
+      {'id': 21, 'tipo': 'API', 'titulo': 'Contrato da API v1', 'data_criacao': '2026-11-11', 'selecionado': true},
+      {'id': 22, 'tipo': 'Modelagem', 'titulo': 'Modelo de dados v2', 'data_criacao': '2026-11-12', 'selecionado': true},
+      {'id': 23, 'tipo': 'Casos de Uso', 'titulo': 'Diagrama de casos de uso v3', 'data_criacao': '2026-11-13', 'selecionado': false},
+      {'id': 24, 'tipo': 'Arquitetura', 'titulo': 'Arquitetura de Software v4', 'data_criacao': '2026-11-14', 'selecionado': false},
+      {'id': 25, 'tipo': 'API', 'titulo': 'Contrato da API v5', 'data_criacao': '2026-11-15', 'selecionado': false},
+      {'id': 26, 'tipo': 'Modelagem', 'titulo': 'Modelo de dados v6', 'data_criacao': '2026-11-16', 'selecionado': false},
+      {'id': 27, 'tipo': 'Casos de Uso', 'titulo': 'Diagrama de casos de uso v7', 'data_criacao': '2026-11-17', 'selecionado': false},
+      {'id': 28, 'tipo': 'Arquitetura', 'titulo': 'Arquitetura de Software v8', 'data_criacao': '2026-11-18', 'selecionado': false},
+    ],
+    'requisitos_total': 3,
+  },
+  '/github/status': {'configurado': true, 'conectado': true, 'login': 'mkrosz'},
   '/documentos/projeto/1': [
+    {
+      'id': '10',
+      'tipo': 'Código-Fonte',
+      'arquivo_url': 'codigo-fonte://pendente',
+      'nome_do_arquivo': 'Código-Fonte - Sistema Veterinário',
+      'data_criacao': '2026-11-30',
+      'projeto_id': '1',
+      'tem_conteudo_editavel': true
+    },
     {
       'id': '9',
       'tipo': 'Arquitetura',

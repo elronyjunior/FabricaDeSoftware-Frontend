@@ -10,6 +10,7 @@ import 'package:fabrica_software_app/screens/Gerenciar_Projetos/components/visua
 import 'package:fabrica_software_app/screens/Treinamentos/ControlePresencaScreen.dart';
 import 'package:fabrica_software_app/screens/Gerenciar_Projetos/components/painel_requisito.dart';
 import 'package:fabrica_software_app/services/requisitos_projeto_service.dart';
+import 'package:fabrica_software_app/screens/Documento/Gerar_Codigo_Modal.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -129,6 +130,29 @@ Future<void> _paineis(
     await _esperar(tester);
   }
 
+  // Gerar código, com os requisitos abertos ao lado.
+  antes = coletor.erros.length;
+  mostrarDialogo(
+    context: navigatorKey.currentContext!,
+    builder: (_) => ModalGerarCodigoIA(
+      projetoId: 1,
+      requisitos: [
+        for (final r in rotasApi['/requisitos-projeto/projeto/1'] as List)
+          RequisitoDoProjeto.daLinha(r as Map<String, dynamic>)
+      ],
+    ),
+  );
+  await _esperar(tester);
+  final ver = find.byKey(const Key('ver-requisitos'));
+  if (ver.evaluate().isNotEmpty) {
+    await tester.ensureVisible(ver);
+    await tester.tap(ver, warnIfMissed: false);
+    await _esperar(tester);
+  }
+  anotar(antes, 'Gerar código');
+  CamadaModal.fechar();
+  await _esperar(tester);
+
   // Painel do requisito (editar).
   antes = coletor.erros.length;
   abrirPainelRequisito(navigatorKey.currentContext!,
@@ -186,6 +210,7 @@ Future<void> _abasProjeto(
     'Recursos',
     'Testes',
     'Artefatos',
+    'Código',
     'Treinamentos'
   ]) {
     final alvo = find.text(aba);

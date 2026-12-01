@@ -226,9 +226,27 @@ Future<void> _carregarFormulario(WidgetTester tester) async {
   await tester.pump(const Duration(milliseconds: 300));
 }
 
+/// "No GitHub" e, se a conta já estiver conectada, o tipo de repositório.
 Future<void> _escolherDestino(WidgetTester tester, String rotulo) async {
-  await tester.ensureVisible(find.text(rotulo));
-  await tester.tap(find.text(rotulo));
+  final github = find.byKey(const Key('destino-github'));
+  await tester.ensureVisible(github);
+  await tester.tap(github);
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 300));
+  final opcao = find.text(rotulo);
+  if (opcao.evaluate().isEmpty) return; // sem conta: aparece "Conectar GitHub"
+  await tester.ensureVisible(opcao.first);
+  await tester.tap(opcao.first);
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 300));
+}
+
+/// Abre o select de documentos (lista todos, sem precisar pesquisar).
+Future<void> _abrirDocumentos(WidgetTester tester) async {
+  final campo = find.descendant(
+      of: find.byKey(const Key('selecao-documentos')), matching: find.byType(TextField));
+  await tester.ensureVisible(campo);
+  await tester.tap(campo);
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 300));
 }
@@ -399,13 +417,19 @@ void main() {
       expect(find.byKey(const Key('aviso-sem-stack')), findsNothing);
       expect(find.text('14 requisitos cadastrados serão enviados à IA.'), findsOneWidget);
 
-      // Documentos fonte: checkbox + título + tag do tipo.
+      // Documentos fonte: select com pesquisa; o padrão já vem marcado.
+      expect(find.text('1 de 2 selecionados'), findsOneWidget);
+      await _abrirDocumentos(tester);
       expect(find.text('Arquitetura v2'), findsOneWidget);
       expect(find.text('Contrato da API v1'), findsOneWidget);
-      expect(find.text('Arquitetura'), findsOneWidget); // tag
-      expect(find.text('API'), findsOneWidget); // tag
-      expect(tester.widget<CheckboxListTile>(find.byKey(const Key('fonte-11'))).value, isTrue); // padrão = selecionado
-      expect(tester.widget<CheckboxListTile>(find.byKey(const Key('fonte-12'))).value, isFalse);
+      expect(find.text('ARQUITETURA  ·  1'), findsOneWidget); // grupo do tipo
+      expect(find.text('API  ·  1'), findsOneWidget);
+
+      // Os escolhidos aparecem no painel ao lado.
+      await tester.tap(find.byKey(const Key('ver-documentos')));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byKey(const Key('painel-documentos')), findsOneWidget);
+      expect(find.text('1 documento vai para a IA'), findsOneWidget);
 
       expect(find.text('Instruções extras (opcional)'), findsOneWidget);
       expect(
@@ -479,11 +503,20 @@ void main() {
       final api = _ApiFalsa()..statuses.add(_processing('montando_contexto'));
       await _abrirModal(tester, api);
 
+      await _abrirDocumentos(tester);
       await tester.tap(find.byKey(const Key('fonte-12'))); // marca a API
+      await tester.pump();
       await tester.tap(find.byKey(const Key('fonte-11'))); // desmarca a Arquitetura
       await tester.pump();
-      expect(tester.widget<CheckboxListTile>(find.byKey(const Key('fonte-12'))).value, isTrue);
-      expect(tester.widget<CheckboxListTile>(find.byKey(const Key('fonte-11'))).value, isFalse);
+      expect(find.text('1 de 2 selecionados'), findsOneWidget);
+
+      // Pesquisa pelo tipo.
+      await tester.enterText(
+          find.descendant(of: find.byKey(const Key('selecao-documentos')), matching: find.byType(TextField)),
+          'api');
+      await tester.pump();
+      expect(find.text('Contrato da API v1'), findsOneWidget);
+      expect(find.text('Arquitetura v2'), findsNothing);
 
       await tester.enterText(find.byKey(const Key('instrucoes-extras')), 'Use TypeScript e testes com Jest');
       await _tocarGerar(tester);
