@@ -8,6 +8,8 @@ import 'package:fabrica_software_app/models/projeto.dart';
 import 'package:fabrica_software_app/screens/Documento/Visualizar_Documento_Screen.dart';
 import 'package:fabrica_software_app/screens/Gerenciar_Projetos/components/visualizador_Projetos_Screen.dart';
 import 'package:fabrica_software_app/screens/Treinamentos/ControlePresencaScreen.dart';
+import 'package:fabrica_software_app/screens/Gerenciar_Projetos/components/painel_requisito.dart';
+import 'package:fabrica_software_app/services/requisitos_projeto_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
@@ -126,6 +128,19 @@ Future<void> _paineis(
     CamadaModal.fechar();
     await _esperar(tester);
   }
+
+  // Painel do requisito (editar).
+  antes = coletor.erros.length;
+  abrirPainelRequisito(navigatorKey.currentContext!,
+      projetoId: 1,
+      modo: ModoRequisito.editar,
+      requisito: RequisitoDoProjeto.daLinha(
+          (rotasApi['/requisitos-projeto/projeto/1'] as List).first
+              as Map<String, dynamic>));
+  await _esperar(tester);
+  anotar(antes, 'Editar requisito');
+  CamadaModal.fechar();
+  await _esperar(tester);
 
   // Confirmação de exclusão (os botões estouravam no celular).
   antes = coletor.erros.length;
