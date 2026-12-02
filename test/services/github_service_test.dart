@@ -189,6 +189,27 @@ void main() {
       expect(corpos[1], {'nomeRepo': 'loja-virtual', 'privado': true});
     });
 
+    test('pages: true vai no corpo e o resultado do Pages volta lido', () async {
+      late http.Request capturada;
+
+      final resultado = await comHttpFalso(
+        (requisicao) async {
+          capturada = requisicao;
+          return respostaJson(200, {
+            'repositorio': {..._repositorioPublicado(), 'pages_url': 'https://maria.github.io/loja-virtual/'},
+            'publicados': 3,
+            'ignorados': <Object>[],
+            'pages': {'ativado': true, 'url': 'https://maria.github.io/loja-virtual/', 'pasta': '/'},
+          });
+        },
+        () => GithubService().publicar(5, nomeRepo: 'loja-virtual', privado: false, pages: true),
+      );
+
+      expect(corpoDaRequisicao(capturada), {'nomeRepo': 'loja-virtual', 'privado': false, 'pages': true});
+      expect(resultado.pages!.ativado, isTrue);
+      expect(resultado.repositorio.pagesUrl, 'https://maria.github.io/loja-virtual/');
+    });
+
     test('resposta 200 sem repositório é inválida', () async {
       final chamada = comHttpFalso(
         (_) async => respostaJson(200, {'publicados': 3}),

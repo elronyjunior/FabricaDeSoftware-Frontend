@@ -39,6 +39,10 @@ enum _TipoCaixa { aviso, erro, info }
 /// obrigatório no POST). O formulário mostra o nome do repositório existente
 /// (somente leitura) e envia esse nome.
 ///
+/// GitHub Pages ([projetoWeb]): só em projeto do tipo Web aparece a opção
+/// "Publicar como site"; com o repositório privado, um aviso explica que no
+/// plano gratuito o Pages só funciona em repositório público.
+///
 /// Resultado do pop: o [RepositorioGithub] publicado (mesmo se o usuário
 /// fechar o diálogo tocando fora), ou null se nada foi publicado.
 class PublicarGithubDialog extends StatefulWidget {
@@ -52,6 +56,9 @@ class PublicarGithubDialog extends StatefulWidget {
   /// ou criado mas com o envio dos arquivos incompleto.
   final RepositorioGithub? repositorioExistente;
 
+  /// O projeto é do tipo Web: só então dá para ligar o GitHub Pages.
+  final bool projetoWeb;
+
   /// Injetáveis para testes.
   final GithubApi? service;
   final AbrirUrlExterna? abrirUrl;
@@ -63,6 +70,7 @@ class PublicarGithubDialog extends StatefulWidget {
     required this.documentoId,
     required this.nomeBase,
     this.repositorioExistente,
+    this.projetoWeb = false,
     this.service,
     this.abrirUrl,
     this.intervaloPolling = const Duration(seconds: 2),
@@ -89,6 +97,7 @@ class _PublicarGithubDialogState extends State<PublicarGithubDialog> {
   bool _desconectando = false;
 
   bool _privado = true;
+  bool _pages = false;
   bool _publicando = false;
   String? _erroNome; // 409 nome_em_uso
   String? _erroPublicacao;
@@ -103,6 +112,10 @@ class _PublicarGithubDialogState extends State<PublicarGithubDialog> {
   RepositorioGithub? _repositorioParcial;
 
   bool get _republicando => widget.repositorioExistente != null;
+
+  /// A opção do GitHub Pages aparece só em projeto Web e quando o site ainda
+  /// não está ligado (republicar mantém o link que já existe).
+  bool get _mostrarPages => widget.projetoWeb && widget.repositorioExistente?.pagesUrl == null;
 
   /// O que o diálogo devolve ao fechar: o repositório publicado, ou o criado
   /// pela metade, ou null.
@@ -355,6 +368,7 @@ class _PublicarGithubDialogState extends State<PublicarGithubDialog> {
         nomeRepo: _nome,
         privado: _privado,
         descricao: descricao.isEmpty ? null : descricao,
+        pages: _mostrarPages && _pages,
       );
       if (!mounted) return;
       setState(() {
@@ -640,6 +654,15 @@ class _PublicarGithubDialogState extends State<PublicarGithubDialog> {
         'num único commit.';
   }
 
+  String _textoAvisoPagesPrivado() {
+    const base = 'No plano gratuito do GitHub, o Pages só funciona em repositório público: o código é publicado '
+        'mesmo assim, mas o site pode não ser ligado.';
+    return _republicando
+        ? 'Este repositório é privado. $base Para ter o site, deixe o repositório público no GitHub '
+            '(Settings → General) e publique de novo.'
+        : 'Repositório privado. $base Para garantir o site, desmarque "Repositório privado".';
+  }
+
   Widget _buildFormulario() {
     final erroDoNome = _erroDoNome;
 
@@ -724,6 +747,29 @@ class _PublicarGithubDialogState extends State<PublicarGithubDialog> {
               style: fonteIdv(tamanho: 12.5, cor: StyleProjetos.textoSecundario),
             ),
           ),
+        ],
+        if (_mostrarPages) ...[
+          SwitchListTile(
+            key: const Key('switch-pages'),
+            contentPadding: EdgeInsets.zero,
+            value: _pages,
+            activeTrackColor: CoresIdv.laranja,
+            onChanged: _publicando ? null : (valor) => setState(() => _pages = valor),
+            title: Text('Publicar como site (GitHub Pages)', style: fonteIdv(tamanho: 14, peso: FontWeight.w600)),
+            subtitle: Text(
+              'O GitHub serve o HTML do projeto num endereço público (usuario.github.io/repositorio).',
+              style: fonteIdv(tamanho: 12.5, cor: StyleProjetos.textoSecundario),
+            ),
+          ),
+          if (_pages && _privado) ...[
+            const SizedBox(height: 4),
+            _buildCaixa(
+              key: const Key('aviso-pages-privado'),
+              tipo: _TipoCaixa.aviso,
+              icone: FontAwesomeIcons.triangleExclamation,
+              texto: _textoAvisoPagesPrivado(),
+            ),
+          ],
         ],
         const SizedBox(height: 10),
         _buildCaixa(
@@ -824,6 +870,21 @@ class _PublicarGithubDialogState extends State<PublicarGithubDialog> {
             style: fonteIdv(
               tamanho: 12.5,
               cor: resultado.ci!.incluido ? StyleProjetos.textoSecundario : StyleProjetos.laranja,
+              altura: 1.4,
+            ),
+          ),
+        ],
+        if (resultado.pages != null) ...[
+          const SizedBox(height: 10),
+          Text(
+            resultado.pages!.ativado
+                ? '${resultado.pages!.descricao}\n${resultado.pages!.url}'
+                : resultado.pages!.descricao,
+            key: const Key('resultado-pages'),
+            textAlign: TextAlign.center,
+            style: fonteIdv(
+              tamanho: 12.5,
+              cor: resultado.pages!.ativado ? StyleProjetos.textoSecundario : StyleProjetos.laranja,
               altura: 1.4,
             ),
           ),
@@ -936,8 +997,16 @@ class _PublicarGithubDialogState extends State<PublicarGithubDialog> {
           ),
         ];
       case _Passo.publicado:
+        final pages = _resultado?.pages;
         return [
           fechar,
+          if (pages != null && pages.ativado)
+            BotaoSecundarioIdv(
+              key: const Key('abrir-site'),
+              rotulo: 'Abrir site',
+              icone: FontAwesomeIcons.globe,
+              aoTocar: () => _abrirRepositorio(pages.url),
+            ),
           BotaoPrincipalIdv(
             rotulo: 'Abrir no GitHub',
             aoTocar: () => _abrirRepositorio(_resultado?.repositorio.url),

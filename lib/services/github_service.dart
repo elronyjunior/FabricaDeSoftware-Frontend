@@ -79,12 +79,14 @@ abstract class GithubApi {
   /// pode escrever (412 se não conectada).
   Future<ListaRepositoriosGithub> listarRepositorios();
 
-  /// POST /documentos/:id/publicar-github
+  /// POST /documentos/:id/publicar-github. [pages] liga o GitHub Pages depois
+  /// do envio (só projeto do tipo Web: o backend responde 400 nos outros).
   Future<ResultadoPublicacao> publicar(
     int documentoId, {
     required String nomeRepo,
     required bool privado,
     String? descricao,
+    bool pages = false,
   });
 }
 
@@ -139,12 +141,14 @@ class GithubService implements GithubApi {
     required String nomeRepo,
     required bool privado,
     String? descricao,
+    bool pages = false,
   }) async {
     final texto = descricao?.trim();
     final corpo = <String, dynamic>{
       'nomeRepo': nomeRepo,
       'privado': privado,
       if (texto != null && texto.isNotEmpty) 'descricao': texto,
+      if (pages) 'pages': true,
     };
 
     final resposta = await _http.post('/documentos/$documentoId/publicar-github', corpo);

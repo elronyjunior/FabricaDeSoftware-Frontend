@@ -84,6 +84,7 @@ Future<void> _montar(
   GithubApi? github,
   _AbrirUrlFalso? abrirUrl,
   String? nomeProjeto = 'Loja Virtual',
+  bool projetoWeb = false,
 }) async {
   tester.view.physicalSize = tamanho;
   tester.view.devicePixelRatio = 1.0;
@@ -101,6 +102,7 @@ Future<void> _montar(
         documentoId: 9,
         nomeArquivo: 'Código-Fonte - Loja Virtual',
         nomeProjeto: nomeProjeto,
+        projetoWeb: projetoWeb,
         githubService: github,
         abrirUrl: abrirUrl?.call,
       ),
@@ -640,6 +642,43 @@ void main() {
       await tester.tap(find.text('Ver repositório'), warnIfMissed: false);
       await tester.pump();
       expect(abrir.abertas, isEmpty);
+    });
+
+    testWidgets('com o GitHub Pages ligado: "Ver site" abre o endereço do site', (tester) async {
+      final abrir = _AbrirUrlFalso();
+      final base = repositorioPublicadoDeTeste(privado: false);
+      final comSite = RepositorioGithub(
+        url: base.url,
+        owner: base.owner,
+        nome: base.nome,
+        branch: base.branch,
+        commitSha: base.commitSha,
+        publicadoEm: base.publicadoEm,
+        pagesUrl: 'https://maria.github.io/loja-virtual/',
+      );
+      await _montar(tester, _codigo(repositorio: comSite), abrirUrl: abrir);
+
+      await tester.tap(find.byKey(const Key('btn-ver-site')));
+      await tester.pump();
+      expect(abrir.abertas, [Uri.parse('https://maria.github.io/loja-virtual/')]);
+    });
+
+    testWidgets('sem o Pages: não há "Ver site"', (tester) async {
+      await _montar(tester, _codigo(repositorio: repositorioPublicadoDeTeste()));
+      expect(find.byKey(const Key('btn-ver-site')), findsNothing);
+    });
+
+    testWidgets('projeto Web: o diálogo de publicar oferece o GitHub Pages', (tester) async {
+      await _montar(tester, _codigo(), github: GithubApiFalsa(), projetoWeb: true);
+      await _abrirPublicacao(tester, const Key('btn-publicar'));
+      expect(find.byKey(const Key('switch-pages')), findsOneWidget);
+    });
+
+    testWidgets('projeto que não é Web: o diálogo não oferece o Pages', (tester) async {
+      await _montar(tester, _codigo(), github: GithubApiFalsa());
+      await _abrirPublicacao(tester, const Key('btn-publicar'));
+      expect(find.byKey(const Key('nome-repositorio')), findsOneWidget);
+      expect(find.byKey(const Key('switch-pages')), findsNothing);
     });
 
     testWidgets('falha ao abrir o navegador mostra um SnackBar', (tester) async {

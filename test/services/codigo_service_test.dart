@@ -168,11 +168,16 @@ void main() {
             projetoId: 1,
             repositorio: const DestinoCodigo.existente(nomeCompleto: 'maria/site'),
           );
+          await _servico().iniciarGeracaoCodigo(
+            projetoId: 1,
+            repositorio: const DestinoCodigo.novo(nome: 'site', privado: false, pages: true),
+          );
         },
       );
 
       expect(corpos[0]['repositorio'], {'tipo': 'novo', 'nome': 'loja-virtual', 'privado': false});
       expect(corpos[1]['repositorio'], {'tipo': 'existente', 'nome_completo': 'maria/site'});
+      expect(corpos[2]['repositorio'], {'tipo': 'novo', 'nome': 'site', 'privado': false, 'pages': true});
     });
 
     test('destino inválido (412 sem GitHub conectado) vira erro com a mensagem do backend', () async {

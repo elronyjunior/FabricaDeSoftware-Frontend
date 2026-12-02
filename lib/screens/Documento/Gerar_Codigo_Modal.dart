@@ -111,6 +111,7 @@ class _ModalGerarCodigoIAState extends State<ModalGerarCodigoIA> {
   // Destino no GitHub
   _Destino _destino = _Destino.sistema;
   bool _privado = true;
+  bool _pages = false;
   bool _nomeRepoEditado = false;
   bool _carregandoGithub = true;
   GithubStatus? _githubStatus;
@@ -164,7 +165,11 @@ class _ModalGerarCodigoIAState extends State<ModalGerarCodigoIA> {
 
   DestinoCodigo? get _destinoEscolhido => switch (_destino) {
         _Destino.sistema => null,
-        _Destino.novo => DestinoCodigo.novo(nome: _nomeRepoController.text.trim(), privado: _privado),
+        _Destino.novo => DestinoCodigo.novo(
+            nome: _nomeRepoController.text.trim(),
+            privado: _privado,
+            pages: _projetoWeb && _pages,
+          ),
         _Destino.existente => DestinoCodigo.existente(nomeCompleto: _repoSelecionado!.nomeCompleto),
       };
 
@@ -1050,15 +1055,36 @@ class _ModalGerarCodigoIAState extends State<ModalGerarCodigoIA> {
             texto: github.ci!.descricao,
           ),
         ],
-        if (arquivoUrlAbrivel(url)) ...[
+        if (github.ok && github.pages != null) ...[
           const SizedBox(height: 10),
-          Align(
-            alignment: Alignment.center,
-            child: BotaoSecundarioIdv(
-              rotulo: github.ok ? 'Abrir no GitHub' : 'Abrir repositório',
-              icone: FontAwesomeIcons.arrowUpRightFromSquare,
-              aoTocar: () => _abrirNoGithub(url),
-            ),
+          _Caixa(
+            key: const Key('resultado-pages'),
+            tipo: github.pages!.ativado ? _TipoCaixa.info : _TipoCaixa.aviso,
+            icone: github.pages!.ativado ? FontAwesomeIcons.globe : FontAwesomeIcons.circleInfo,
+            texto: github.pages!.descricao,
+          ),
+        ],
+        if (arquivoUrlAbrivel(url) || (github.pages?.ativado ?? false)) ...[
+          const SizedBox(height: 10),
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 10,
+            runSpacing: 8,
+            children: [
+              if (arquivoUrlAbrivel(url))
+                BotaoSecundarioIdv(
+                  rotulo: github.ok ? 'Abrir no GitHub' : 'Abrir repositório',
+                  icone: FontAwesomeIcons.arrowUpRightFromSquare,
+                  aoTocar: () => _abrirNoGithub(url),
+                ),
+              if (github.pages?.ativado ?? false)
+                BotaoSecundarioIdv(
+                  key: const Key('abrir-site'),
+                  rotulo: 'Abrir site',
+                  icone: FontAwesomeIcons.globe,
+                  aoTocar: () => _abrirNoGithub(github.pages!.url),
+                ),
+            ],
           ),
         ],
       ],
@@ -1185,6 +1211,9 @@ class _ModalGerarCodigoIAState extends State<ModalGerarCodigoIA> {
     );
   }
 
+  /// Só projeto do tipo Web pode publicar o código como site (GitHub Pages).
+  bool get _projetoWeb => projetoEhWeb(_contexto?.projeto.tipo);
+
   Widget _buildRepositorioNovo() {
     final login = _githubStatus?.login;
     final erroNome = validarNomeRepo(_nomeRepoController.text);
@@ -1229,6 +1258,37 @@ class _ModalGerarCodigoIAState extends State<ModalGerarCodigoIA> {
             ),
           ],
         ),
+        if (_projetoWeb) ...[
+          Row(
+            children: [
+              Switch(
+                key: const Key('publicar-pages'),
+                value: _pages,
+                activeThumbColor: CoresIdv.azul,
+                onChanged: (valor) => setState(() => _pages = valor),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  'Publicar como site (GitHub Pages): o HTML fica num endereço público.',
+                  style: fonteIdv(tamanho: 13, cor: CoresIdv.textoSecundario),
+                ),
+              ),
+            ],
+          ),
+          if (_pages && _privado) ...[
+            const SizedBox(height: 4),
+            const _Caixa(
+              key: Key('aviso-pages-privado'),
+              tipo: _TipoCaixa.aviso,
+              icone: FontAwesomeIcons.triangleExclamation,
+              texto: 'Repositório privado: no plano gratuito do GitHub, o Pages só funciona em repositório '
+                  'público. O código é publicado mesmo assim, mas o site pode não ser ligado. Para garantir '
+                  'o site, deixe o repositório público.',
+            ),
+            const SizedBox(height: 8),
+          ],
+        ],
         Text(
           'O repositório é criado na sua conta do GitHub assim que o código ficar pronto.',
           style: fonteIdv(tamanho: 12, cor: CoresIdv.textoSecundario, altura: 1.4),

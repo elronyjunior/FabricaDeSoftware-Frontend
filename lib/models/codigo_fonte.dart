@@ -23,6 +23,14 @@ bool ehTipoCodigoFonte(String? tipo) {
   return _semAcentos(tipo.trim().toLowerCase()) == 'codigo-fonte';
 }
 
+/// true se o tipo do projeto (projetos.tipo) é "Web": só ele pode publicar o
+/// código como site no GitHub Pages. "Web e Mobile" não conta (mesma regra do
+/// backend).
+bool projetoEhWeb(String? tipo) {
+  if (tipo == null) return false;
+  return _semAcentos(tipo.trim().toLowerCase()) == 'web';
+}
+
 /// Regra de segurança para `arquivo_url`: antes de publicar, o backend grava
 /// um marcador que NÃO é URL (`codigo-fonte://pendente`). Só dá para abrir
 /// (url_launcher) o que for http/https com host.
@@ -148,6 +156,9 @@ class RepositorioGithub {
   final String? commitSha;
   final DateTime? publicadoEm;
 
+  /// Endereço do site no GitHub Pages, quando ele foi ligado.
+  final String? pagesUrl;
+
   const RepositorioGithub({
     required this.url,
     this.owner,
@@ -156,6 +167,7 @@ class RepositorioGithub {
     this.branch,
     this.commitSha,
     this.publicadoEm,
+    this.pagesUrl,
   });
 
   factory RepositorioGithub.fromJson(Map<String, dynamic> json) {
@@ -170,6 +182,7 @@ class RepositorioGithub {
       branch: lerTextoOpcional(json['branch']),
       commitSha: lerTextoOpcional(json['commit_sha']),
       publicadoEm: lerData(json['publicado_em']),
+      pagesUrl: lerTextoOpcional(json['pages_url']),
     );
   }
 
@@ -203,6 +216,7 @@ class RepositorioGithub {
       branch: branch,
       commitSha: commitSha,
       publicadoEm: DateTime.now().toUtc(),
+      pagesUrl: pagesUrl,
     );
   }
 
@@ -814,20 +828,25 @@ class DestinoCodigo {
   final String? nome;
   final bool privado;
 
+  /// Repositório novo: ligar o GitHub Pages depois do envio (só projeto Web;
+  /// o backend recusa nos outros tipos e em repositório existente).
+  final bool pages;
+
   /// Repositório existente: "dono/repositorio" (o código vai num branch novo).
   final String? nomeCompleto;
 
-  const DestinoCodigo.novo({required String this.nome, this.privado = true})
+  const DestinoCodigo.novo({required String this.nome, this.privado = true, this.pages = false})
       : tipo = 'novo',
         nomeCompleto = null;
 
   const DestinoCodigo.existente({required String this.nomeCompleto})
       : tipo = 'existente',
         nome = null,
-        privado = true;
+        privado = true,
+        pages = false;
 
   Map<String, dynamic> toJson() => tipo == 'novo'
-      ? {'tipo': 'novo', 'nome': nome, 'privado': privado}
+      ? {'tipo': 'novo', 'nome': nome, 'privado': privado, if (pages) 'pages': true}
       : {'tipo': 'existente', 'nome_completo': nomeCompleto};
 }
 
@@ -849,6 +868,9 @@ class ResultadoGithubGeracao {
   /// Se o workflow do GitHub Actions (CI) foi junto; null em backends antigos.
   final ResultadoCi? ci;
 
+  /// GitHub Pages: null quando não foi pedido.
+  final ResultadoPages? pages;
+
   const ResultadoGithubGeracao({
     required this.ok,
     this.repositorio,
@@ -857,6 +879,7 @@ class ResultadoGithubGeracao {
     this.repositorioUrl,
     this.publicados = 0,
     this.ci,
+    this.pages,
   });
 
   static ResultadoGithubGeracao? tryFromJson(dynamic json) {
@@ -871,6 +894,7 @@ class ResultadoGithubGeracao {
       repositorioUrl: lerTextoOpcional(mapa['repositorio_url']),
       publicados: lerInt(mapa['publicados']) ?? 0,
       ci: ResultadoCi.tryFromJson(mapa['ci']),
+      pages: ResultadoPages.tryFromJson(mapa['pages']),
     );
   }
 
@@ -1106,4 +1130,31 @@ class ResultadoCi {
   String get descricao => incluido
       ? 'Workflow do GitHub Actions incluído (${caminho ?? '.github/workflows'}): ele instala, compila e roda os testes a cada push.'
       : 'Sem workflow do GitHub Actions: ${motivo ?? 'não foi incluído.'}';
+}
+
+/// `pages` da publicação: se o GitHub Pages foi ligado (e o endereço do
+/// site) ou, se não foi, por quê. Uma falha aqui não desfaz a publicação.
+class ResultadoPages {
+  final bool ativado;
+  final String? url;
+  final String? motivo;
+
+  const ResultadoPages({required this.ativado, this.url, this.motivo});
+
+  static ResultadoPages? tryFromJson(dynamic json) {
+    final mapa = lerMapa(json);
+    if (mapa == null) return null;
+    final url = lerTextoOpcional(mapa['url']);
+    return ResultadoPages(
+      // Sem URL não há site para abrir: trata como não ligado.
+      ativado: (lerBool(mapa['ativado']) ?? false) && url != null,
+      url: url,
+      motivo: lerTextoOpcional(mapa['motivo']),
+    );
+  }
+
+  /// Frase curta para a tela.
+  String get descricao => ativado
+      ? 'Site publicado no GitHub Pages (pode levar 1 ou 2 minutos para abrir).'
+      : 'O GitHub Pages não foi ligado: ${motivo ?? 'motivo não informado.'}';
 }

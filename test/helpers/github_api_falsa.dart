@@ -86,12 +86,14 @@ class GithubApiFalsa implements GithubApi {
     required String nomeRepo,
     required bool privado,
     String? descricao,
+    bool pages = false,
   }) async {
     publicacoes.add({
       'documentoId': documentoId,
       'nomeRepo': nomeRepo,
       'privado': privado,
       'descricao': descricao,
+      'pages': pages,
     });
     final pendente = publicacaoPendente;
     if (pendente != null) return pendente.future;

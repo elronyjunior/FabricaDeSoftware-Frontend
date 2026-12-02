@@ -75,9 +75,9 @@ class _ApiFalsa extends CodigoApi {
   }
 }
 
-ContextoCodigo _contextoCompleto({bool comTecnologias = true, int requisitos = 14}) {
+ContextoCodigo _contextoCompleto({bool comTecnologias = true, int requisitos = 14, String? tipoProjeto}) {
   return ContextoCodigo(
-    projeto: const ProjetoContexto(id: 7, nome: 'Loja Virtual'),
+    projeto: ProjetoContexto(id: 7, nome: 'Loja Virtual', tipo: tipoProjeto),
     tecnologias: comTecnologias
         ? const [
             TecnologiaContexto(nome: 'Node.js', categoria: 'Backend'),
@@ -1109,6 +1109,100 @@ void main() {
 
       expect(find.textContaining('Sem workflow do GitHub Actions'), findsOneWidget);
       expect(find.textContaining('conecte o GitHub de novo'), findsOneWidget);
+    });
+  });
+
+  group('GitHub Pages (só projeto Web)', () {
+    Future<void> ligarPages(WidgetTester tester) async {
+      await tester.ensureVisible(find.byKey(const Key('publicar-pages')));
+      await tester.tap(find.byKey(const Key('publicar-pages')));
+      await tester.pump();
+    }
+
+    testWidgets('projeto que não é Web: repositório novo sem a opção do Pages', (tester) async {
+      final api = _ApiFalsa(contexto: _contextoCompleto(tipoProjeto: 'Mobile'))..statuses.add(_done());
+      await _abrirModal(tester, api, github: GithubApiFalsa());
+      await _carregarFormulario(tester);
+      await _escolherDestino(tester, 'Repositório novo');
+
+      expect(find.byKey(const Key('publicar-pages')), findsNothing);
+      await _tocarGerar(tester);
+      expect(api.iniciadas.single['repositorio'], {'tipo': 'novo', 'nome': 'loja-virtual', 'privado': true});
+    });
+
+    testWidgets('projeto Web: avisa com repositório privado e envia pages', (tester) async {
+      final api = _ApiFalsa(contexto: _contextoCompleto(tipoProjeto: 'Web'))..statuses.add(_done());
+      await _abrirModal(tester, api, github: GithubApiFalsa());
+      await _carregarFormulario(tester);
+      await _escolherDestino(tester, 'Repositório novo');
+
+      expect(find.byKey(const Key('publicar-pages')), findsOneWidget);
+      expect(find.byKey(const Key('aviso-pages-privado')), findsNothing);
+
+      await ligarPages(tester);
+      expect(find.byKey(const Key('aviso-pages-privado')), findsOneWidget);
+      expect(find.textContaining('o Pages só funciona em repositório'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('repositorio-privado'))); // vira público
+      await tester.pump();
+      expect(find.byKey(const Key('aviso-pages-privado')), findsNothing);
+
+      await _tocarGerar(tester);
+      expect(
+        api.iniciadas.single['repositorio'],
+        {'tipo': 'novo', 'nome': 'loja-virtual', 'privado': false, 'pages': true},
+      );
+    });
+
+    testWidgets('projeto Web: repositório existente não oferece o Pages', (tester) async {
+      final api = _ApiFalsa(contexto: _contextoCompleto(tipoProjeto: 'web'));
+      await _abrirModal(tester, api, github: GithubApiFalsa());
+      await _carregarFormulario(tester);
+      await _escolherDestino(tester, 'Repositório existente');
+
+      expect(find.byKey(const Key('publicar-pages')), findsNothing);
+    });
+
+    Future<void> gerarComPages(WidgetTester tester, Map<String, dynamic> pages, {List<Uri>? urls}) async {
+      final api = _ApiFalsa(contexto: _contextoCompleto(tipoProjeto: 'Web'))
+        ..statuses.add(_doneComGithub({
+          'ok': true,
+          'publicados': 3,
+          'repositorio': {
+            'url': 'https://github.com/maria/loja-virtual',
+            'owner': 'maria',
+            'nome': 'loja-virtual',
+            'branch': 'main',
+            'commit_sha': 'abc1234567',
+          },
+          'pages': pages,
+        }));
+      await _abrirModal(tester, api, github: GithubApiFalsa(), urlsAbertas: urls);
+      await _carregarFormulario(tester);
+      await _escolherDestino(tester, 'Repositório novo');
+      await ligarPages(tester);
+      await _tocarGerar(tester);
+      await _avancar(tester);
+    }
+
+    testWidgets('site ligado: mostra e "Abrir site" abre o endereço do Pages', (tester) async {
+      final urls = <Uri>[];
+      await gerarComPages(tester, {'ativado': true, 'url': 'https://maria.github.io/loja-virtual/'}, urls: urls);
+
+      expect(find.byKey(const Key('resultado-pages')), findsOneWidget);
+      expect(find.textContaining('Site publicado no GitHub Pages'), findsOneWidget);
+
+      await tester.ensureVisible(find.byKey(const Key('abrir-site')));
+      await tester.tap(find.byKey(const Key('abrir-site')));
+      await tester.pump();
+      expect(urls, [Uri.parse('https://maria.github.io/loja-virtual/')]);
+    });
+
+    testWidgets('site não ligado: mostra o motivo, sem "Abrir site"', (tester) async {
+      await gerarComPages(tester, {'ativado': false, 'motivo': 'Repositório privado no plano gratuito.'});
+
+      expect(find.text('O GitHub Pages não foi ligado: Repositório privado no plano gratuito.'), findsOneWidget);
+      expect(find.byKey(const Key('abrir-site')), findsNothing);
     });
   });
 }
