@@ -188,6 +188,33 @@ final Map<String, Object> rotasApi = {
       'situacao': 'concluido'
     },
   ],
+  '/requisitos-projeto/projeto/1': [
+    {
+      'requisito_id': '30',
+      'projeto_id': '1',
+      'codigo_requisito': 'RF-01',
+      'prioridade': 'alta',
+      'descricao': 'Cadastro de tutores com validação de CPF e até três telefones de contato',
+      'tipo': 'Funcional',
+      'data_aprovacao': '2026-11-20T10:00:00.000Z'
+    },
+    {
+      'requisito_id': '31',
+      'projeto_id': '1',
+      'codigo_requisito': 'RF-02',
+      'prioridade': 'media',
+      'descricao': 'Agenda de consultas com bloqueio de conflito de horário',
+      'tipo': 'Funcional'
+    },
+    {
+      'requisito_id': '32',
+      'projeto_id': '1',
+      'codigo_requisito': 'RNF-01',
+      'prioridade': 'critica',
+      'descricao': 'Tempo de resposta abaixo de 2 segundos',
+      'tipo': 'Não Funcional'
+    },
+  ],
   '/documentos/projeto/1': [
     {
       'id': '9',

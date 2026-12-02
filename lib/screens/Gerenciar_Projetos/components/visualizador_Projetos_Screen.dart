@@ -24,6 +24,9 @@ import 'package:fabrica_software_app/screens/Tests/Teste_modal.dart';
 import 'package:fabrica_software_app/screens/Treinamentos/ControlePresencaScreen.dart';
 import 'package:fabrica_software_app/screens/Treinamentos/ModalCriarTreinamento.dart';
 import 'package:fabrica_software_app/services/base_api_service.dart';
+import 'package:fabrica_software_app/services/casos_uso_service.dart';
+import 'package:fabrica_software_app/services/requisitos_projeto_service.dart';
+import 'package:fabrica_software_app/screens/Gerenciar_Projetos/components/painel_requisito.dart';
 import 'package:fabrica_software_app/services/documentos_service.dart';
 import 'package:fabrica_software_app/services/projeto_service.dart';
 import 'package:fabrica_software_app/services/recurso_projeto_service.dart';
@@ -77,6 +80,11 @@ class _VisualizarProjetoScreenState extends State<VisualizarProjetoScreen> {
   List<Map<String, dynamic>> _requisitos = [];
   List<Map<String, dynamic>> _tecnologias = [];
 
+  /// Os requisitos mudaram depois do diagrama de casos de uso (fica
+  /// guardado no navegador até o diagrama ser atualizado).
+  bool _requisitosAlterados = false;
+  bool _atualizandoCasos = false;
+
   /// Listas que não carregaram (mostra o aviso na aba delas).
   final Set<_Aba> _falhas = {};
 
@@ -126,10 +134,12 @@ class _VisualizarProjetoScreenState extends State<VisualizarProjetoScreen> {
       pegar(_Aba.tecnologias,
           () => _VinculosDoProjeto('/tecnologias-projeto').doProjeto(id)),
       _recarregarProjeto(id),
+      AlteracaoRequisitos.pendente(id),
     ]);
     if (!mounted) return;
     setState(() {
       final atualizado = r[7] as Projeto?;
+      _requisitosAlterados = r[8] as bool? ?? false;
       if (atualizado != null) _projeto = atualizado;
       _requisitos = (r[5] as List<Map<String, dynamic>>?) ?? [];
       _requisitos.sort((a, b) => '${a['codigo_requisito'] ?? ''}'
@@ -387,6 +397,112 @@ class _VisualizarProjetoScreenState extends State<VisualizarProjetoScreen> {
         acao: () => DocumentosService.instance.excluirDocumento(d.id!),
         sucesso: 'Documento excluído.',
       );
+
+  // ------------------------------------------------------------ Requisitos
+
+  List<RequisitoDoProjeto> get _listaRequisitos =>
+      [for (final r in _requisitos) RequisitoDoProjeto.daLinha(r)];
+
+  Future<void> _depoisDeMudarRequisitos() async {
+    final id = p.id;
+    if (id != null) await AlteracaoRequisitos.marcar(id, true);
+    if (mounted) _carregar();
+  }
+
+  Future<void> _novoRequisito() async {
+    final salvo = await abrirPainelRequisito(context,
+        projetoId: p.id ?? 0,
+        modo: ModoRequisito.criar,
+        codigosExistentes: [for (final r in _listaRequisitos) r.codigo]);
+    if (salvo) await _depoisDeMudarRequisitos();
+  }
+
+  Future<void> _abrirRequisito(RequisitoDoProjeto r, ModoRequisito modo) async {
+    final salvo = await abrirPainelRequisito(context,
+        projetoId: p.id ?? 0, modo: modo, requisito: r);
+    if (salvo) await _depoisDeMudarRequisitos();
+  }
+
+  Future<void> _removerRequisito(RequisitoDoProjeto r) async {
+    final confirmou = await mostrarDialogo<bool>(
+      context: context,
+      builder: (ctx) => ConfirmacaoIdv(
+        titulo: 'Remover requisito',
+        mensagem: '${r.codigo ?? 'O requisito'} sai do projeto. '
+            'Essa ação não pode ser desfeita.',
+        rotuloAcao: 'Remover requisito',
+        aoConfirmar: () => Navigator.pop(ctx, true),
+      ),
+    );
+    if (confirmou != true) return;
+    try {
+      await RequisitosProjetoService().remover(r);
+      avisarApp('Requisito removido.', tipo: TipoAviso.sucesso);
+    } catch (e) {
+      avisarApp(e is ApiException && e.message.trim().isNotEmpty
+          ? e.message
+          : 'Não foi possível remover o requisito.');
+    }
+    await _depoisDeMudarRequisitos();
+  }
+
+  /// Diagrama de casos de uso mais recente do projeto (fica em Artefatos).
+  Documento? get _diagramaCasosDeUso {
+    final lista = _documentos.where((d) => ehDocumentoCasosDeUso(d.tipo)).toList()
+      ..sort((a, b) => (b.dataCriacao ?? DateTime(0))
+          .compareTo(a.dataCriacao ?? DateTime(0)));
+    return lista.isEmpty ? null : lista.first;
+  }
+
+  Future<void> _atualizarCasosDeUso() async {
+    final id = p.id;
+    if (id == null || _atualizandoCasos) return;
+    setState(() => _atualizandoCasos = true);
+    try {
+      await CasosUsoService().atualizar(
+        projetoId: id,
+        nomeProjeto: p.nomeProjeto,
+        escopo: p.descricao,
+        requisitos: _listaRequisitos,
+        documentoAntigoId: _diagramaCasosDeUso?.id,
+      );
+      await AlteracaoRequisitos.marcar(id, false);
+      avisarApp('Diagrama de casos de uso atualizado. Ele está em Artefatos.',
+          tipo: TipoAviso.sucesso);
+    } catch (e) {
+      avisarApp(e is ApiException && e.message.trim().isNotEmpty
+          ? e.message
+          : 'Não foi possível atualizar o diagrama. Tente de novo.');
+    } finally {
+      if (mounted) setState(() => _atualizandoCasos = false);
+    }
+    if (mounted) _carregar();
+  }
+
+  Future<void> _ignorarMudancaRequisitos() async {
+    final id = p.id;
+    if (id != null) await AlteracaoRequisitos.marcar(id, false);
+    if (mounted) setState(() => _requisitosAlterados = false);
+  }
+
+  /// Aviso no topo de Requisitos: sem diagrama, oferece gerar; com
+  /// requisitos alterados depois dele, oferece aplicar as mudanças.
+  Widget? _avisoCasosDeUso() {
+    if (_requisitos.isEmpty) return null;
+    final diagrama = _diagramaCasosDeUso;
+    if (diagrama != null && !_requisitosAlterados) return null;
+    return _AvisoCasosDeUso(
+      texto: diagrama == null
+          ? 'Este projeto ainda não tem o diagrama de casos de uso em Artefatos. '
+              'Gere agora a partir dos requisitos.'
+          : 'Os requisitos mudaram depois do diagrama de casos de uso. '
+              'Quer aplicar as mudanças no diagrama?',
+      rotulo: diagrama == null ? 'Gerar diagrama' : 'Aplicar mudanças',
+      carregando: _atualizandoCasos,
+      aoConfirmar: _atualizarCasosDeUso,
+      aoIgnorar: diagrama == null ? null : _ignorarMudancaRequisitos,
+    );
+  }
 
   double get _custoRecursos =>
       _vinculos.fold(0.0, (soma, v) => soma + v.custoEstimado());
@@ -668,33 +784,43 @@ class _VisualizarProjetoScreenState extends State<VisualizarProjetoScreen> {
   }
 
   Widget _abaRequisitos() {
-    return CartaoRelatorio(
+    final aviso = _avisoCasosDeUso();
+    final lista = _listaRequisitos;
+    final cartao = CartaoRelatorio(
       titulo: 'Requisitos do projeto',
-      subtitulo: _requisitos.length == 1
-          ? '1 requisito'
-          : '${_requisitos.length} requisitos',
+      subtitulo: lista.length == 1 ? '1 requisito' : '${lista.length} requisitos',
+      acao: BotaoSecundarioIdv(
+          rotulo: 'Novo requisito',
+          icone: FontAwesomeIcons.plus,
+          aoTocar: _novoRequisito),
       child: TabelaRelatorio(
-        colunas: const [
-          'Código',
-          'Requisito',
-          'Tipo',
-          'Prioridade',
-          'Aprovação'
-        ],
-        pesos: const [1, 5, 2, 1, 2],
-        vazio: 'Nenhum requisito vinculado a este projeto.',
+        colunas: const ['Código', 'Requisito', 'Tipo', 'Prioridade', 'Aprovação', ''],
+        pesos: const [1, 5, 2, 1, 2, 2],
+        vazio: 'Nenhum requisito vinculado. Use "Novo requisito".',
         linhas: [
-          for (final r in _requisitos)
+          for (final r in lista)
             [
-              CelulaRelatorio(_ou(r['codigo_requisito']?.toString(), '—'),
-                  forte: true),
-              CelulaRelatorio(_ou(r['descricao']?.toString(), 'Sem descrição')),
-              CelulaRelatorio(_ou(r['tipo']?.toString(), '—')),
-              CelulaRelatorio(_prioridade(r['prioridade'])),
-              CelulaRelatorio(_aprovacao(r['data_aprovacao'])),
+              CelulaRelatorio(_ou(r.codigo, '—'), forte: true),
+              CelulaRelatorio(_ou(r.descricao, 'Sem descrição')),
+              CelulaRelatorio(_ou(r.tipo, '—')),
+              CelulaRelatorio(_prioridade(r.prioridade)),
+              CelulaRelatorio(_aprovacao(r.dataAprovacao)),
+              _AcoesLinha([
+                (FontAwesomeIcons.eye, 'Ver requisito',
+                    () => _abrirRequisito(r, ModoRequisito.ver), false),
+                (FontAwesomeIcons.penToSquare, 'Editar requisito',
+                    () => _abrirRequisito(r, ModoRequisito.editar), false),
+                (FontAwesomeIcons.trashCan, 'Remover requisito',
+                    () => _removerRequisito(r), true),
+              ]),
             ],
         ],
       ),
+    );
+    if (aviso == null) return cartao;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [aviso, const SizedBox(height: 16), cartao],
     );
   }
 
@@ -1432,6 +1558,79 @@ class _AcoesLinha extends StatelessWidget {
             ),
         ],
       ),
+    );
+  }
+}
+
+/// Aviso do diagrama de casos de uso (na aba Requisitos).
+class _AvisoCasosDeUso extends StatelessWidget {
+  const _AvisoCasosDeUso({
+    required this.texto,
+    required this.rotulo,
+    required this.carregando,
+    required this.aoConfirmar,
+    this.aoIgnorar,
+  });
+
+  final String texto;
+  final String rotulo;
+  final bool carregando;
+  final VoidCallback aoConfirmar;
+  final VoidCallback? aoIgnorar;
+
+  @override
+  Widget build(BuildContext context) {
+    final estreito = MediaQuery.sizeOf(context).width < 600;
+    final botoes = Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      alignment: WrapAlignment.end,
+      children: [
+        if (aoIgnorar != null)
+          TextButton(
+            onPressed: carregando ? null : aoIgnorar,
+            child: Text('Agora não',
+                style: fonteIdv(tamanho: 13.5, cor: CoresIdv.textoSecundario)),
+          ),
+        BotaoPrincipalIdv(
+          rotulo: carregando ? 'Gerando…' : rotulo,
+          carregando: carregando,
+          aoTocar: carregando ? null : aoConfirmar,
+        ),
+      ],
+    );
+    final textoW = Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Padding(
+          padding: EdgeInsets.only(top: 2),
+          child: FaIcon(FontAwesomeIcons.diagramProject,
+              size: 16, color: StyleProjetos.laranja),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(texto,
+              style: fonteIdv(tamanho: 13.5, altura: 1.45)),
+        ),
+      ],
+    );
+    return Container(
+      padding: const EdgeInsets.fromLTRB(18, 14, 14, 14),
+      decoration: BoxDecoration(
+        color: CoresIdv.laranjaSuave,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: StyleProjetos.laranja.withOpacity(0.35)),
+      ),
+      child: estreito
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [textoW, const SizedBox(height: 10), botoes],
+            )
+          : Row(children: [
+              Expanded(child: textoW),
+              const SizedBox(width: 16),
+              botoes,
+            ]),
     );
   }
 }
