@@ -16,6 +16,7 @@ import 'package:fabrica_software_app/utils/mensagem_erro.dart';
 import 'package:fabrica_software_app/Widgets/Modal_de_criacao/components/idv_formulario.dart';
 import 'package:fabrica_software_app/Widgets/Modal_de_criacao/components/painel_idv.dart';
 import 'package:fabrica_software_app/screens/Gerenciar_Projetos/Styles/style_projetos.dart';
+import 'package:fabrica_software_app/services/requisitos_projeto_service.dart';
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 const int _limiteInstrucoes = 2000;
@@ -27,7 +28,7 @@ enum _Fase { formulario, gerando, sucesso }
 enum _Destino { sistema, novo, existente }
 
 const Map<_Destino, String> _rotulosDestino = {
-  _Destino.sistema: 'Só no sistema',
+  _Destino.sistema: 'Só no projeto',
   _Destino.novo: 'Repositório novo',
   _Destino.existente: 'Repositório existente',
 };
@@ -64,6 +65,14 @@ class ModalGerarCodigoIA extends StatefulWidget {
   /// Abre links no navegador (autorização do GitHub, repositório publicado).
   final AbrirUrlExterna? abrirUrl;
 
+  /// Requisitos do projeto, para consultar ao lado (opcional: sem eles o
+  /// painel mostra só a contagem).
+  final List<RequisitoDoProjeto>? requisitos;
+
+  /// Texto inicial das instruções extras (ex.: pedidos feitos no chat do
+  /// estúdio de código).
+  final String? instrucoesIniciais;
+
   /// Polling do status enquanto o usuário autoriza o GitHub no navegador.
   final Duration intervaloPollingGithub;
   final Duration tempoLimiteConexaoGithub;
@@ -75,6 +84,8 @@ class ModalGerarCodigoIA extends StatefulWidget {
     this.service,
     this.github,
     this.abrirUrl,
+    this.requisitos,
+    this.instrucoesIniciais,
     this.intervaloPollingGithub = const Duration(seconds: 2),
     this.tempoLimiteConexaoGithub = const Duration(minutes: 3),
   });
@@ -112,6 +123,11 @@ class _ModalGerarCodigoIAState extends State<ModalGerarCodigoIA> {
   ContextoCodigo? _contexto;
   final Set<int> _documentosSelecionados = <int>{};
 
+  bool _verDocumentos = false;
+
+  // Requisitos ao lado
+  bool _verRequisitos = false;
+
   // Geração
   _Fase _fase = _Fase.formulario;
   StatusGeracaoCodigo? _status;
@@ -143,6 +159,12 @@ class _ModalGerarCodigoIAState extends State<ModalGerarCodigoIA> {
   @override
   void initState() {
     super.initState();
+    final iniciais = widget.instrucoesIniciais?.trim();
+    if (iniciais != null && iniciais.isNotEmpty) {
+      _instrucoesController.text = iniciais.length > _limiteInstrucoes
+          ? iniciais.substring(0, _limiteInstrucoes)
+          : iniciais;
+    }
     _carregarContexto();
     _carregarGithub();
   }
@@ -422,6 +444,11 @@ class _ModalGerarCodigoIAState extends State<ModalGerarCodigoIA> {
       rotuloAcao: acao,
       aoConfirmar: aoConfirmar,
       aoFechar: _fechar,
+      painelLateral: _verRequisitos
+          ? _buildPainelRequisitos()
+          : _verDocumentos
+              ? _buildPainelDocumentos()
+              : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -562,7 +589,7 @@ class _ModalGerarCodigoIAState extends State<ModalGerarCodigoIA> {
       _ => '$total requisitos cadastrados serão enviados à IA.',
     };
     return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Padding(
           padding: const EdgeInsets.only(top: 2),
@@ -576,7 +603,69 @@ class _ModalGerarCodigoIAState extends State<ModalGerarCodigoIA> {
             style: fonteIdv(tamanho: 13.5, cor: CoresIdv.textoSecundario),
           ),
         ),
+        if ((widget.requisitos ?? const []).isNotEmpty) ...[
+          const SizedBox(width: 8),
+          TextButton.icon(
+            key: const Key('ver-requisitos'),
+            onPressed: () => setState(() {
+              _verRequisitos = !_verRequisitos;
+              if (_verRequisitos) _verDocumentos = false;
+            }),
+            style: TextButton.styleFrom(foregroundColor: CoresIdv.laranja),
+            icon: Icon(_verRequisitos ? FontAwesomeIcons.eyeSlash : FontAwesomeIcons.eye, size: 13),
+            label: Text(_verRequisitos ? 'Ocultar' : 'Ver requisitos',
+                style: fonteIdv(tamanho: 13, peso: FontWeight.w600, cor: CoresIdv.laranja)),
+          ),
+        ],
       ],
+    );
+  }
+
+  /// Lista dos requisitos ao lado do painel (só consulta).
+  Widget _buildPainelRequisitos() {
+    final requisitos = widget.requisitos ?? const <RequisitoDoProjeto>[];
+    return PainelLateralIdv(
+      key: const Key('painel-requisitos'),
+      titulo: 'Requisitos',
+      subtitulo: requisitos.length == 1
+          ? '1 requisito vai para a IA'
+          : '${requisitos.length} requisitos vão para a IA',
+      aoFechar: () => setState(() => _verRequisitos = false),
+      child: ListView.separated(
+        padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+        itemCount: requisitos.length,
+        separatorBuilder: (_, __) => const SizedBox(height: 10),
+        itemBuilder: (_, i) {
+          final r = requisitos[i];
+          return Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: CoresIdv.campo,
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: CoresIdv.borda),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    Text(r.codigo ?? '—', style: fonteIdv(tamanho: 13, peso: FontWeight.w700)),
+                    if ((r.tipo ?? '').isNotEmpty) TagIdv(texto: r.tipo!, cor: CoresIdv.azul),
+                    if (prioridadesRequisito[r.prioridade] != null)
+                      TagIdv(texto: prioridadesRequisito[r.prioridade]!, cor: StyleProjetos.laranja),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Text(r.descricao.isEmpty ? 'Sem descrição' : r.descricao,
+                    style: fonteIdv(tamanho: 13, altura: 1.4)),
+              ],
+            ),
+          );
+        },
+      ),
     );
   }
 
@@ -589,56 +678,129 @@ class _ModalGerarCodigoIAState extends State<ModalGerarCodigoIA> {
       );
     }
 
-    // Lista dentro de um campo da IDV (fundo e borda dos campos), uma linha
-    // por documento, com o marcador quadrado azul-escuro da IDV.
-    return Container(
-      decoration: BoxDecoration(
-        color: CoresIdv.campo,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: CoresIdv.borda),
-      ),
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Column(
-        children: [
-          for (final doc in documentos)
-            CheckboxListTile(
-              key: Key('fonte-${doc.id}'),
-              value: _documentosSelecionados.contains(doc.id),
-              onChanged: (marcado) => setState(() {
-                if (marcado == true) {
-                  _documentosSelecionados.add(doc.id);
-                } else {
-                  _documentosSelecionados.remove(doc.id);
-                }
-              }),
-              dense: true,
-              contentPadding: const EdgeInsets.symmetric(horizontal: 8),
-              controlAffinity: ListTileControlAffinity.leading,
-              activeColor: CoresIdv.azul,
-              checkColor: CoresIdv.superficie,
-              side: BorderSide(color: StyleProjetos.tinta(0x59), width: 1.5),
-              checkboxShape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
-              title: Text(
-                doc.titulo,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: fonteIdv(tamanho: 13.5, peso: FontWeight.w600),
-              ),
-              subtitle: Padding(
-                padding: const EdgeInsets.only(top: 4),
-                child: Wrap(
-                  spacing: 8,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    TagTipoDocumento(tipo: doc.tipo),
-                    Text(formatarData(doc.dataCriacao),
-                        style: fonteIdv(tamanho: 11.5, cor: CoresIdv.textoSecundario)),
-                  ],
-                ),
+    final selecionados = documentos.where((d) => _documentosSelecionados.contains(d.id)).length;
+    // Select com pesquisa (nome ou tipo): abre com todos, agrupados por tipo.
+    // Os escolhidos ficam no painel ao lado ("Ver selecionados").
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                '$selecionados de ${documentos.length} selecionados',
+                key: const Key('contagem-documentos'),
+                style: fonteIdv(tamanho: 12.5, cor: CoresIdv.textoSecundario),
               ),
             ),
-        ],
-      ),
+            _LinkPequeno('Todos', () => setState(() {
+                  _documentosSelecionados.addAll(documentos.map((d) => d.id));
+                })),
+            const SizedBox(width: 4),
+            _LinkPequeno('Nenhum', () => setState(_documentosSelecionados.clear)),
+          ],
+        ),
+        const SizedBox(height: 8),
+        BuscaSelecaoIdv(
+          key: const Key('selecao-documentos'),
+          itens: documentos,
+          rotulo: (d) => (d as DocumentoFonteContexto).titulo,
+          detalhe: (d) => formatarData((d as DocumentoFonteContexto).dataCriacao),
+          grupo: (d) => (d as DocumentoFonteContexto).tipo,
+          listarSemBusca: true,
+          mostrarSelecionados: false,
+          hintBusca: 'Pesquisar por nome ou tipo',
+          textoVazio: 'Nenhum documento.',
+          chaveItem: (d) => Key('fonte-${(d as DocumentoFonteContexto).id}'),
+          marcado: (d) => _documentosSelecionados.contains((d as DocumentoFonteContexto).id),
+          aoAlternar: (d) => setState(() {
+            final id = (d as DocumentoFonteContexto).id;
+            if (!_documentosSelecionados.remove(id)) _documentosSelecionados.add(id);
+          }),
+        ),
+        const SizedBox(height: 8),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            key: const Key('ver-documentos'),
+            onPressed: () => setState(() {
+              _verDocumentos = !_verDocumentos;
+              if (_verDocumentos) _verRequisitos = false;
+            }),
+            style: TextButton.styleFrom(foregroundColor: CoresIdv.laranja),
+            icon: Icon(_verDocumentos ? FontAwesomeIcons.eyeSlash : FontAwesomeIcons.eye, size: 13),
+            label: Text(_verDocumentos ? 'Ocultar selecionados' : 'Ver selecionados',
+                style: fonteIdv(tamanho: 13, peso: FontWeight.w600, cor: CoresIdv.laranja)),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Documentos escolhidos, ao lado do painel (com o X para tirar).
+  Widget _buildPainelDocumentos() {
+    final escolhidos = [
+      for (final d in _contexto?.documentos ?? const <DocumentoFonteContexto>[])
+        if (_documentosSelecionados.contains(d.id)) d
+    ];
+    return PainelLateralIdv(
+      key: const Key('painel-documentos'),
+      titulo: 'Documentos selecionados',
+      subtitulo: escolhidos.length == 1
+          ? '1 documento vai para a IA'
+          : '${escolhidos.length} documentos vão para a IA',
+      aoFechar: () => setState(() => _verDocumentos = false),
+      child: escolhidos.isEmpty
+          ? Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text('Nenhum documento selecionado. A IA usa só os requisitos e a stack.',
+                    textAlign: TextAlign.center,
+                    style: fonteIdv(tamanho: 13, cor: CoresIdv.textoSecundario, altura: 1.4)),
+              ),
+            )
+          : ListView.separated(
+              padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+              itemCount: escolhidos.length,
+              separatorBuilder: (_, __) => const SizedBox(height: 10),
+              itemBuilder: (_, i) {
+                final d = escolhidos[i];
+                return Container(
+                  padding: const EdgeInsets.fromLTRB(12, 10, 4, 10),
+                  decoration: BoxDecoration(
+                    color: CoresIdv.campo,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: CoresIdv.borda),
+                  ),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(d.titulo,
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                                style: fonteIdv(tamanho: 13.5, peso: FontWeight.w600)),
+                            const SizedBox(height: 6),
+                            Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                              TagTipoDocumento(tipo: d.tipo),
+                              Text(formatarData(d.dataCriacao),
+                                  style: fonteIdv(tamanho: 11.5, cor: CoresIdv.textoSecundario)),
+                            ]),
+                          ],
+                        ),
+                      ),
+                      IconButton(
+                        tooltip: 'Tirar da seleção',
+                        onPressed: () => setState(() => _documentosSelecionados.remove(d.id)),
+                        icon: Icon(Icons.close_rounded, size: 18, color: CoresIdv.textoSecundario),
+                      ),
+                    ],
+                  ),
+                );
+              },
+            ),
     );
   }
 
@@ -739,37 +901,71 @@ class _ModalGerarCodigoIAState extends State<ModalGerarCodigoIA> {
   }
 
   Widget _buildDestino() {
-    if (_carregandoGithub) return _carregandoLinha('Verificando a conexão com o GitHub…');
-    if (!_githubDisponivel) {
-      return Text(
-        'O código fica salvo no projeto. (A integração com o GitHub não está disponível neste servidor.)',
-        key: const Key('destino-sem-github'),
-        style: fonteIdv(tamanho: 13.5, cor: CoresIdv.textoSecundario, altura: 1.4),
+    final noGithub = _destino != _Destino.sistema;
+    final caixas = LayoutBuilder(builder: (context, c) {
+      final projeto = _CaixaDestino(
+        key: const Key('destino-projeto'),
+        icone: FontAwesomeIcons.database,
+        titulo: 'Só no projeto',
+        texto: 'Fica salvo no sistema, na aba Código. Dá para publicar no GitHub depois.',
+        selecionada: !noGithub,
+        aoTocar: _gerando ? null : () => _mudarDestino(_Destino.sistema),
       );
-    }
+      final github = _CaixaDestino(
+        key: const Key('destino-github'),
+        icone: FontAwesomeIcons.github,
+        titulo: 'No GitHub',
+        texto: _carregandoGithub
+            ? 'Verificando a conexão…'
+            : _githubDisponivel
+                ? 'Também envia para um repositório seu (novo ou existente).'
+                : 'Indisponível: o GitHub não está configurado neste servidor.',
+        selecionada: noGithub,
+        aoTocar: _gerando || _carregandoGithub || !_githubDisponivel
+            ? null
+            : () => _mudarDestino(noGithub ? _destino : _Destino.novo),
+      );
+      if (c.maxWidth < 420) {
+        return Column(children: [projeto, const SizedBox(height: 10), github]);
+      }
+      return IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [Expanded(child: projeto), const SizedBox(width: 12), Expanded(child: github)],
+        ),
+      );
+    });
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        OpcoesIdv<_Destino>(
-          key: const Key('opcoes-destino'),
-          opcoes: _Destino.values,
-          valor: _destino,
-          aoMudar: _mudarDestino,
-          rotulo: (d) => _rotulosDestino[d]!,
-        ),
-        const SizedBox(height: 12),
-        if (_destino == _Destino.sistema)
-          Text(
-            'O código fica salvo no projeto. Você pode publicá-lo no GitHub depois, pela tela do código.',
-            style: fonteIdv(tamanho: 13, cor: CoresIdv.textoSecundario, altura: 1.4),
-          )
-        else if (!_githubConectado)
-          _buildConectarGithub()
-        else if (_destino == _Destino.novo)
-          _buildRepositorioNovo()
+        if (!_carregandoGithub && _githubDisponivel)
+          KeyedSubtree(key: const Key('opcoes-destino'), child: caixas)
         else
-          _buildRepositorioExistente(),
+          caixas,
+        if (!_carregandoGithub && !_githubDisponivel) ...[
+          const SizedBox(height: 8),
+          Text(
+            'O código fica salvo no projeto. (A integração com o GitHub não está disponível neste servidor.)',
+            key: const Key('destino-sem-github'),
+            style: fonteIdv(tamanho: 12.5, cor: CoresIdv.textoSecundario, altura: 1.4),
+          ),
+        ],
+        if (noGithub && _githubDisponivel) ...[
+          const SizedBox(height: 14),
+          if (!_githubConectado)
+            _buildConectarGithub()
+          else ...[
+            OpcoesIdv<_Destino>(
+              opcoes: const [_Destino.novo, _Destino.existente],
+              valor: _destino,
+              aoMudar: _mudarDestino,
+              rotulo: (d) => _rotulosDestino[d]!,
+            ),
+            const SizedBox(height: 12),
+            if (_destino == _Destino.novo) _buildRepositorioNovo() else _buildRepositorioExistente(),
+          ],
+        ],
       ],
     );
   }
@@ -1064,6 +1260,92 @@ class _Caixa extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Uma das duas caixas de "Onde salvar o código".
+class _CaixaDestino extends StatelessWidget {
+  const _CaixaDestino({
+    super.key,
+    required this.icone,
+    required this.titulo,
+    required this.texto,
+    required this.selecionada,
+    required this.aoTocar,
+  });
+
+  final IconData icone;
+  final String titulo;
+  final String texto;
+  final bool selecionada;
+  final VoidCallback? aoTocar;
+
+  @override
+  Widget build(BuildContext context) {
+    final habilitada = aoTocar != null || selecionada;
+    return Opacity(
+      opacity: habilitada ? 1 : 0.55,
+      child: Material(
+        color: selecionada ? CoresIdv.laranjaSuave : CoresIdv.campo,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(
+            color: selecionada ? CoresIdv.laranja : CoresIdv.borda,
+            width: selecionada ? 1.6 : 1,
+          ),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: aoTocar,
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(icone, size: 18, color: selecionada ? CoresIdv.laranja : CoresIdv.azul),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(titulo, style: fonteIdv(tamanho: 14, peso: FontWeight.w700)),
+                      const SizedBox(height: 4),
+                      Text(texto,
+                          style: fonteIdv(tamanho: 12.5, cor: CoresIdv.textoSecundario, altura: 1.35)),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Icon(
+                  selecionada ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
+                  size: 18,
+                  color: selecionada ? CoresIdv.laranja : CoresIdv.textoSecundario,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _LinkPequeno extends StatelessWidget {
+  const _LinkPequeno(this.texto, this.aoTocar);
+  final String texto;
+  final VoidCallback aoTocar;
+
+  @override
+  Widget build(BuildContext context) {
+    return TextButton(
+      onPressed: aoTocar,
+      style: TextButton.styleFrom(
+        minimumSize: const Size(0, 30),
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        foregroundColor: CoresIdv.laranja,
+      ),
+      child: Text(texto, style: fonteIdv(tamanho: 12.5, peso: FontWeight.w600, cor: CoresIdv.laranja)),
     );
   }
 }

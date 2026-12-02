@@ -50,6 +50,7 @@ enum _Aba {
   recursos('Recursos'),
   testes('Testes'),
   artefatos('Artefatos'),
+  codigo('Código'),
   treinamentos('Treinamentos');
 
   const _Aba(this.rotulo);
@@ -340,7 +341,11 @@ class _VisualizarProjetoScreenState extends State<VisualizarProjetoScreen> {
   Future<void> _gerarCodigo() async {
     final gerado = await mostrarDialogo<DocumentoGerado>(
       context: context,
-      builder: (_) => ModalGerarCodigoIA(projetoId: p.id ?? 0, onSuccess: _carregar),
+      builder: (_) => ModalGerarCodigoIA(
+        projetoId: p.id ?? 0,
+        onSuccess: _carregar,
+        requisitos: _listaRequisitos,
+      ),
     );
     if (!mounted) return;
     final id = gerado?.id;
@@ -572,6 +577,7 @@ class _VisualizarProjetoScreenState extends State<VisualizarProjetoScreen> {
               _Aba.recursos => _abaRecursos(),
               _Aba.testes => _abaTestes(desktop),
               _Aba.artefatos => _abaArtefatos(),
+              _Aba.codigo => _abaCodigo(),
               _Aba.treinamentos => _abaTreinamentos(),
             },
           ],
@@ -987,9 +993,9 @@ class _VisualizarProjetoScreenState extends State<VisualizarProjetoScreen> {
   Widget _abaArtefatos() {
     return CartaoRelatorio(
       titulo: 'Documentação e artefatos',
-      subtitulo: _documentos.length == 1
+      subtitulo: _artefatos.length == 1
           ? '1 documento'
-          : '${_documentos.length} documentos',
+          : '${_artefatos.length} documentos',
       // Em tela estreita os dois botões quebram um embaixo do outro.
       acao: ConstrainedBox(
         constraints: BoxConstraints(
@@ -999,10 +1005,6 @@ class _VisualizarProjetoScreenState extends State<VisualizarProjetoScreen> {
           spacing: 10,
           runSpacing: 8,
           children: [
-            BotaoSecundarioIdv(
-                rotulo: 'Gerar Código com IA',
-                icone: FontAwesomeIcons.code,
-                aoTocar: _gerarCodigo),
             BotaoSecundarioIdv(
                 rotulo: 'Novo documento',
                 icone: FontAwesomeIcons.wandMagicSparkles,
@@ -1016,6 +1018,7 @@ class _VisualizarProjetoScreenState extends State<VisualizarProjetoScreen> {
         vazio: 'Nenhum documento. Use "Novo documento" para gerar com a IA.',
         linhas: [
           for (final d in _documentos)
+            if (!ehTipoCodigoFonte(d.tipo))
             [
               CelulaRelatorio(d.nomeDoArquivo,
                   abaixo: d.descricao, forte: true),
@@ -1058,6 +1061,68 @@ class _VisualizarProjetoScreenState extends State<VisualizarProjetoScreen> {
             ],
         ],
       ),
+    );
+  }
+
+  List<Documento> get _artefatos =>
+      [for (final d in _documentos) if (!ehTipoCodigoFonte(d.tipo)) d];
+
+  List<Documento> get _codigos {
+    final lista = [for (final d in _documentos) if (ehTipoCodigoFonte(d.tipo)) d]
+      ..sort((a, b) => (b.dataCriacao ?? DateTime(0))
+          .compareTo(a.dataCriacao ?? DateTime(0)));
+    return lista;
+  }
+
+  // ---------------------------------------------------------------- Código
+
+  Widget _abaCodigo() {
+    final codigos = _codigos;
+    return CartaoRelatorio(
+      titulo: 'Código do projeto',
+      subtitulo: codigos.isEmpty
+          ? 'A IA gera o código a partir da stack, dos requisitos e dos documentos.'
+          : codigos.length == 1
+              ? '1 versão gerada'
+              : '${codigos.length} versões geradas',
+      acao: BotaoSecundarioIdv(
+          rotulo: codigos.isEmpty ? 'Gerar Código com IA' : 'Gerar nova versão',
+          icone: FontAwesomeIcons.code,
+          aoTocar: _gerarCodigo),
+      child: codigos.isEmpty
+          ? const _CodigoVazio()
+          : TabelaRelatorio(
+              colunas: const ['Versão', 'Gerado em', 'GitHub', ''],
+              pesos: const [4, 2, 2, 2],
+              vazio: '',
+              linhas: [
+                for (var i = 0; i < codigos.length; i++)
+                  [
+                    CelulaRelatorio(codigos[i].nomeDoArquivo,
+                        abaixo: i == 0 ? 'Mais recente' : null, forte: true),
+                    CelulaRelatorio(codigos[i].dataCriacao == null
+                        ? '—'
+                        : dataCurta.format(codigos[i].dataCriacao!)),
+                    arquivoUrlAbrivel(codigos[i].arquivoUrl)
+                        ? const _Etiqueta.aprovacao('Publicado', aprovado: true)
+                        : const _Etiqueta.aprovacao('Só no projeto', aprovado: false),
+                    _AcoesLinha([
+                      (FontAwesomeIcons.code, 'Abrir no estúdio',
+                          () => _abrirDocumento(codigos[i]), false),
+                      if (arquivoUrlAbrivel(codigos[i].arquivoUrl))
+                        (
+                          FontAwesomeIcons.github,
+                          'Abrir repositório no GitHub',
+                          () => _abrirLinkExterno(codigos[i].arquivoUrl,
+                              'Não foi possível abrir o repositório.'),
+                          false
+                        ),
+                      (FontAwesomeIcons.trashCan, 'Excluir versão',
+                          () => _excluirDocumento(codigos[i]), true),
+                    ]),
+                  ],
+              ],
+            ),
     );
   }
 
@@ -1631,6 +1696,60 @@ class _AvisoCasosDeUso extends StatelessWidget {
               const SizedBox(width: 16),
               botoes,
             ]),
+    );
+  }
+}
+
+/// Aba Código sem nenhuma versão gerada.
+class _CodigoVazio extends StatelessWidget {
+  const _CodigoVazio();
+
+  @override
+  Widget build(BuildContext context) {
+    Widget passo(IconData icone, String titulo, String texto) => Padding(
+          padding: const EdgeInsets.only(bottom: 14),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: StyleProjetos.azulFundo,
+                  shape: BoxShape.circle,
+                ),
+                child: FaIcon(icone, size: 14, color: Colors.white),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(titulo, style: fonteIdv(peso: FontWeight.w600)),
+                    const SizedBox(height: 2),
+                    Text(texto,
+                        style: fonteIdv(
+                            tamanho: 13, cor: CoresIdv.textoSecundario)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          passo(FontAwesomeIcons.listCheck, 'Confira os requisitos',
+              'Quanto mais completos, mais fiel fica o código.'),
+          passo(FontAwesomeIcons.wandMagicSparkles, 'Gere com a IA',
+              'Escolha os documentos de base e onde salvar. Leva de 5 a 15 minutos.'),
+          passo(FontAwesomeIcons.comments, 'Ajuste no estúdio',
+              'Veja a prévia, navegue pelos arquivos e peça mudanças para a IA.'),
+        ],
+      ),
     );
   }
 }

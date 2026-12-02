@@ -143,12 +143,14 @@ Future<void> _assentar(WidgetTester tester) async {
   await tester.pump(const Duration(milliseconds: 400));
 }
 
-/// Roda [corpo] com o backend falso ativo e a aba Artefatos aberta.
+/// Roda [corpo] com o backend falso ativo e a [aba] aberta (o código gerado
+/// fica na aba Código; os outros documentos, em Artefatos).
 Future<void> _comTela(
   WidgetTester tester,
   _Backend backend,
-  Future<void> Function() corpo,
-) async {
+  Future<void> Function() corpo, {
+  String aba = 'Artefatos',
+}) async {
   simularUsuarioLogado();
   tester.view.physicalSize = const Size(1400, 1000);
   tester.view.devicePixelRatio = 1.0;
@@ -172,7 +174,7 @@ Future<void> _comTela(
       ),
     ));
     await _assentar(tester);
-    await tester.tap(find.text('Artefatos'));
+    await tester.tap(find.text(aba).first);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
     await corpo();
@@ -183,26 +185,30 @@ Finder _acao(String dica) => find.byTooltip(dica);
 
 void main() {
   group('lista de artefatos', () {
-    testWidgets('tem o botão "Gerar Código com IA" ao lado de "Novo documento"', (tester) async {
+    testWidgets('Artefatos não tem o código gerado nem o botão de gerar código', (tester) async {
       await _comTela(tester, _Backend(), () async {
         expect(find.text('Novo documento'), findsOneWidget);
-        expect(find.text('Gerar Código com IA'), findsOneWidget);
-        expect(find.text('3 documentos'), findsOneWidget);
+        expect(find.text('Gerar Código com IA'), findsNothing);
+        expect(find.text('1 documento'), findsOneWidget);
+        expect(find.text('Arquitetura Legada'), findsOneWidget);
+        expect(find.text('Código-Fonte - Loja'), findsNothing);
       });
     });
 
-    testWidgets('Código-Fonte: diz se foi publicado conforme o arquivo_url seja (ou não) uma URL', (tester) async {
+    testWidgets('aba Código: versões geradas, se foram publicadas e o atalho do repositório', (tester) async {
       await _comTela(tester, _Backend(), () async {
-        expect(find.text('Código-Fonte'), findsNWidgets(2));
-        expect(find.text('Arquitetura'), findsOneWidget);
+        expect(find.text('2 versões geradas'), findsOneWidget);
+        expect(find.text('Gerar nova versão'), findsOneWidget);
+        expect(find.text('Código-Fonte - Loja'), findsOneWidget);
+        expect(find.text('Mais recente'), findsOneWidget);
 
         // O marcador codigo-fonte://pendente nunca conta como publicado.
-        expect(find.text('Não publicado'), findsOneWidget);
-        expect(find.text('Publicado no GitHub'), findsOneWidget);
+        expect(find.text('Só no projeto'), findsOneWidget);
+        expect(find.text('Publicado'), findsOneWidget);
 
         // Só o documento publicado ganha o atalho para o repositório.
         expect(_acao('Abrir repositório no GitHub'), findsOneWidget);
-      });
+      }, aba: 'Código');
     });
   });
 
@@ -214,7 +220,7 @@ void main() {
 
       await _comTela(tester, backend, () async {
         // O primeiro documento tem arquivo_url = codigo-fonte://pendente.
-        await tester.tap(_acao('Abrir documento').first);
+        await tester.tap(_acao('Abrir no estúdio').first);
         await _assentar(tester);
 
         expect(backend.chamadas, contains('GET /api/documentos/1/conteudo'));
@@ -234,7 +240,7 @@ void main() {
         expect(find.byType(CodigoFonteViewer), findsNothing);
         expect(backend.chamadasLista(), antes + 1);
         expect(urlsAbertas, isEmpty);
-      });
+      }, aba: 'Código');
     });
 
     testWidgets('Código-Fonte abre o visualizador mesmo sem o flag tem_conteudo_editavel', (tester) async {
@@ -244,12 +250,12 @@ void main() {
       addTearDown(() => _documentos[0]['tem_conteudo_editavel'] = true);
 
       await _comTela(tester, backend, () async {
-        await tester.tap(_acao('Abrir documento').first);
+        await tester.tap(_acao('Abrir no estúdio').first);
         await _assentar(tester);
 
         expect(find.byType(CodigoFonteViewer), findsOneWidget);
         expect(urlsAbertas, isEmpty); // não tentou abrir "codigo-fonte://pendente"
-      });
+      }, aba: 'Código');
     });
 
     testWidgets('o atalho do repositório abre a URL do GitHub', (tester) async {
@@ -260,7 +266,7 @@ void main() {
         await tester.pump();
 
         expect(urlsAbertas, ['https://github.com/maria/loja-virtual']);
-      });
+      }, aba: 'Código');
     });
 
     testWidgets('documento legado continua abrindo o link externo', (tester) async {
@@ -281,7 +287,7 @@ void main() {
       final backend = _Backend();
 
       await _comTela(tester, backend, () async {
-        await tester.tap(find.text('Gerar Código com IA'));
+        await tester.tap(find.text('Gerar nova versão'));
         await _assentar(tester);
 
         expect(find.byType(ModalGerarCodigoIA), findsOneWidget);
@@ -293,7 +299,7 @@ void main() {
         await tester.tap(find.byTooltip('Fechar').last);
         await _assentar(tester);
         expect(find.byType(ModalGerarCodigoIA), findsNothing);
-      });
+      }, aba: 'Código');
     });
 
     testWidgets('gerar -> recarrega a lista -> "Abrir código" abre o visualizador do documento novo', (tester) async {
@@ -303,7 +309,7 @@ void main() {
       await _comTela(tester, backend, () async {
         final antes = backend.chamadasLista();
 
-        await tester.tap(find.text('Gerar Código com IA'));
+        await tester.tap(find.text('Gerar nova versão'));
         await _assentar(tester);
 
         await tester.tap(find.text('Gerar código'));
@@ -324,14 +330,14 @@ void main() {
         expect(backend.chamadas, contains('GET /api/documentos/1/conteudo'));
         expect(find.byType(CodigoFonteViewer), findsOneWidget);
         expect(urlsAbertas, isEmpty); // arquivo_url ainda é o marcador: nada vai ao url_launcher
-      });
+      }, aba: 'Código');
     });
   });
 
   group('excluir', () {
     testWidgets('a mensagem de exclusão de código avisa que o GitHub não é apagado', (tester) async {
       await _comTela(tester, _Backend(), () async {
-        await tester.tap(_acao('Excluir documento').first); // Código-Fonte
+        await tester.tap(_acao('Excluir versão').first);
         await _assentar(tester);
 
         expect(find.textContaining('não será apagado'), findsOneWidget);
@@ -339,8 +345,11 @@ void main() {
 
         await tester.tap(find.text('Cancelar'));
         await _assentar(tester);
+      }, aba: 'Código');
+    });
 
-        // Os outros documentos mantêm a mensagem padrão.
+    testWidgets('os outros documentos mantêm a mensagem padrão', (tester) async {
+      await _comTela(tester, _Backend(), () async {
         await tester.tap(_acao('Excluir documento').last);
         await _assentar(tester);
         expect(find.textContaining('Arquitetura Legada será excluído'), findsOneWidget);

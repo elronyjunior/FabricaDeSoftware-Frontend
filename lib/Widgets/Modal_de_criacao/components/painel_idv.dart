@@ -74,6 +74,7 @@ class PainelIdv extends StatelessWidget {
     this.abas,
     this.abaAtual = 0,
     this.aoTrocarAba,
+    this.painelLateral,
   });
 
   final String titulo;
@@ -106,6 +107,12 @@ class PainelIdv extends StatelessWidget {
   /// Abas abaixo do cabeçalho, como no Novo projeto (o [child] é o conteúdo
   /// da aba [abaAtual]).
   final List<String>? abas;
+
+  /// Painel de consulta que abre à esquerda do painel principal (ex.: a
+  /// lista de requisitos no "Gerar código"), como o assistente do Novo
+  /// projeto. Em tela estreita ele cobre o painel principal. Use
+  /// [PainelLateralIdv].
+  final Widget? painelLateral;
   final int abaAtual;
   final ValueChanged<int>? aoTrocarAba;
 
@@ -178,10 +185,31 @@ class PainelIdv extends StatelessWidget {
             offset: Offset(larguraPainel * 0.08 * (1 - t), 0),
             child: Opacity(opacity: t, child: filho),
           ),
-          child: painel,
+          child: _comLateral(painel, larguraPainel, tela.width),
         ),
       ),
     );
+  }
+
+  Widget _comLateral(Widget painel, double larguraPainel, double larguraTela) {
+    final lateral = painelLateral;
+    if (lateral == null) return painel;
+    const larguraLateral = 380.0;
+    if (larguraTela >= larguraPainel + larguraLateral + 48) {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SizedBox(
+              width: larguraLateral, height: double.infinity, child: lateral),
+          const SizedBox(width: 16),
+          painel,
+        ],
+      );
+    }
+    return Stack(children: [
+      painel,
+      Positioned.fill(child: lateral),
+    ]);
   }
 
   /// Botões do rodapé. Em painel estreito (celular) as ações extras
@@ -286,6 +314,76 @@ class _CabecalhoPainel extends StatelessWidget {
             icon: Icon(Icons.close, color: StyleProjetos.textoSecundario),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Painel de consulta ao lado do [PainelIdv] (mesmo cartão, título e X).
+class PainelLateralIdv extends StatelessWidget {
+  const PainelLateralIdv({
+    super.key,
+    required this.titulo,
+    required this.aoFechar,
+    required this.child,
+    this.subtitulo,
+  });
+
+  final String titulo;
+  final String? subtitulo;
+  final VoidCallback aoFechar;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 220),
+      curve: Curves.easeOutCubic,
+      builder: (context, t, filho) => Opacity(
+        opacity: t,
+        child: Transform.translate(offset: Offset(24 * (1 - t), 0), child: filho),
+      ),
+      child: Material(
+        color: StyleProjetos.superficie,
+        borderRadius: BorderRadius.circular(StyleProjetos.sidebarAbertaRaio),
+        clipBehavior: Clip.antiAlias,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 20, 12, 14),
+              child: Row(children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(titulo,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.inter(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w700,
+                              color: StyleProjetos.texto)),
+                      if (subtitulo != null)
+                        Text(subtitulo!,
+                            style: fonteIdv(
+                                tamanho: 12.5,
+                                cor: StyleProjetos.textoSecundario)),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  tooltip: 'Fechar',
+                  onPressed: aoFechar,
+                  icon: Icon(Icons.close, color: StyleProjetos.textoSecundario),
+                ),
+              ]),
+            ),
+            Divider(height: 1, color: _borda),
+            Expanded(child: child),
+          ],
+        ),
       ),
     );
   }
