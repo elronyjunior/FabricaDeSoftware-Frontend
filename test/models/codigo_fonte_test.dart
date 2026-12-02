@@ -1040,6 +1040,72 @@ void main() {
     });
   });
 
+  group('GitHub Pages', () {
+    test('projetoEhWeb: só o tipo "Web" (sem diferenciar caixa/acento)', () {
+      for (final tipo in ['Web', 'web', ' WEB ', 'Wéb']) {
+        expect(projetoEhWeb(tipo), isTrue, reason: tipo);
+      }
+      for (final tipo in ['Mobile', 'API', 'Híbrido', 'Web e Mobile', '', null]) {
+        expect(projetoEhWeb(tipo), isFalse, reason: '$tipo');
+      }
+    });
+
+    test('ResultadoPages lê ativado/url/motivo e monta a frase', () {
+      final ligado = ResultadoPages.tryFromJson({'ativado': true, 'url': 'https://maria.github.io/site/', 'pasta': '/'})!;
+      expect(ligado.ativado, isTrue);
+      expect(ligado.url, 'https://maria.github.io/site/');
+      expect(ligado.descricao, contains('GitHub Pages'));
+
+      final fora = ResultadoPages.tryFromJson({'ativado': false, 'motivo': 'Repositório privado.'})!;
+      expect(fora.ativado, isFalse);
+      expect(fora.descricao, 'O GitHub Pages não foi ligado: Repositório privado.');
+
+      // "ativado" sem URL não tem site para abrir.
+      expect(ResultadoPages.tryFromJson({'ativado': true})!.ativado, isFalse);
+      expect(ResultadoPages.tryFromJson(null), isNull);
+    });
+
+    test('pages vem na geração e na publicação; pages_url fica no repositório', () {
+      final repo = {
+        'url': 'https://github.com/maria/site',
+        'commit_sha': 'abc',
+        'pages_url': 'https://maria.github.io/site/',
+      };
+      final geracao = ResultadoGithubGeracao.tryFromJson({
+        'ok': true,
+        'repositorio': repo,
+        'pages': {'ativado': true, 'url': 'https://maria.github.io/site/'},
+      })!;
+      expect(geracao.pages!.ativado, isTrue);
+      expect(geracao.repositorio!.pagesUrl, 'https://maria.github.io/site/');
+
+      final publicacao = ResultadoPublicacao.tryFromJson({
+        'repositorio': repo,
+        'pages': {'ativado': false, 'motivo': 'x'},
+      })!;
+      expect(publicacao.pages!.ativado, isFalse);
+      expect(publicacao.repositorio.pagesUrl, 'https://maria.github.io/site/');
+
+      // Sem Pages pedido: nada.
+      expect(ResultadoGithubGeracao.tryFromJson({'ok': true})!.pages, isNull);
+      expect(RepositorioGithub.fromJson({'url': 'https://github.com/maria/site'}).pagesUrl, isNull);
+    });
+
+    test('comoPublicado mantém o endereço do site', () {
+      final repo = RepositorioGithub.fromJson({
+        'url': 'https://github.com/maria/site',
+        'pages_url': 'https://maria.github.io/site/',
+      }).comoPublicado();
+      expect(repo.pagesUrl, 'https://maria.github.io/site/');
+    });
+
+    test('DestinoCodigo: pages só vai no JSON quando pedido', () {
+      expect(const DestinoCodigo.novo(nome: 'site', privado: false, pages: true).toJson(),
+          {'tipo': 'novo', 'nome': 'site', 'privado': false, 'pages': true});
+      expect(const DestinoCodigo.novo(nome: 'site').toJson(), {'tipo': 'novo', 'nome': 'site', 'privado': true});
+    });
+  });
+
   group('ResultadoCi', () {
     test('lê incluido/caminho/motivo e monta a frase', () {
       final incluido = ResultadoCi.tryFromJson({'incluido': true, 'caminho': '.github/workflows/fabrica-ci.yml'})!;

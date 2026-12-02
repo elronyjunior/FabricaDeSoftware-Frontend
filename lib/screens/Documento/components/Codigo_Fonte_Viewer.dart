@@ -73,6 +73,9 @@ class CodigoFonteViewer extends StatefulWidget {
   /// Chamado quando a publicação no GitHub muda o repositório do código.
   final ValueChanged<RepositorioGithub>? aoPublicar;
 
+  /// O projeto é do tipo Web: a publicação oferece o GitHub Pages.
+  final bool projetoWeb;
+
   /// Injetáveis para testes.
   final GithubApi? githubService;
   final AbrirUrlExterna? abrirUrl;
@@ -86,6 +89,7 @@ class CodigoFonteViewer extends StatefulWidget {
     this.embutido = false,
     this.acoesExtras = const [],
     this.aoPublicar,
+    this.projetoWeb = false,
     this.githubService,
     this.abrirUrl,
   });
@@ -171,6 +175,7 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
         documentoId: widget.documentoId,
         nomeBase: _nomeBaseParaRepositorio(),
         repositorioExistente: _repositorio,
+        projetoWeb: widget.projetoWeb,
         service: widget.githubService,
         abrirUrl: widget.abrirUrl,
       ),
@@ -186,6 +191,11 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
   Future<void> _abrirRepositorio(RepositorioGithub repositorio) async {
     final aberto = await abrirUrlSegura(repositorio.url, abrir: widget.abrirUrl);
     if (!aberto && mounted) avisar(context, 'Não foi possível abrir o repositório.');
+  }
+
+  Future<void> _abrirSite(String url) async {
+    final aberto = await abrirUrlSegura(url, abrir: widget.abrirUrl);
+    if (!aberto && mounted) avisar(context, 'Não foi possível abrir o site.');
   }
 
   // --------------------------------------------------------------------- Build
@@ -508,7 +518,8 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
   ///  * repositório criado mas SEM o nosso commit (envio incompleto):
   ///    "Publicar novamente" + abrir o repositório - nunca "Ver repositório",
   ///    para não parecer que está tudo certo;
-  ///  * publicado: "Ver repositório" + "Publicar novamente".
+  ///  * publicado: "Ver repositório" (+ "Ver site" com o GitHub Pages ligado)
+  ///    + "Publicar novamente".
   Widget _buildAcoesPublicacao() {
     final repositorio = _repositorio;
 
@@ -550,6 +561,13 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
           rotulo: 'Ver repositório',
           aoTocar: repositorio.urlAbrivel ? () => _abrirRepositorio(repositorio) : null,
         ),
+        if (arquivoUrlAbrivel(repositorio.pagesUrl))
+          BotaoSecundarioIdv(
+            key: const Key('btn-ver-site'),
+            rotulo: 'Ver site',
+            icone: FontAwesomeIcons.globe,
+            aoTocar: () => _abrirSite(repositorio.pagesUrl!),
+          ),
         BotaoSecundarioIdv(
           key: const Key('btn-publicar-novamente'),
           rotulo: 'Publicar novamente',

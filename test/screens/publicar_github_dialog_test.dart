@@ -41,6 +41,7 @@ Future<_Host> _abrir(
   Size tamanho = const Size(1000, 1100),
   String nomeBase = 'Loja Virtual',
   Duration tempoLimiteConexao = const Duration(minutes: 3),
+  bool projetoWeb = false,
 }) async {
   tester.view.physicalSize = tamanho;
   tester.view.devicePixelRatio = 1.0;
@@ -60,6 +61,7 @@ Future<_Host> _abrir(
                     documentoId: 9,
                     nomeBase: nomeBase,
                     repositorioExistente: existente,
+                    projetoWeb: projetoWeb,
                     service: api,
                     abrirUrl: abrir?.call,
                     tempoLimiteConexao: tempoLimiteConexao,
@@ -867,6 +869,124 @@ void main() {
       await _assentar(tester);
 
       expect(host.resultado, isNull); // o visualizador continua com o repositório que já tinha
+    });
+  });
+
+  group('GitHub Pages', () {
+    ResultadoPublicacao comPages(ResultadoPages pages) {
+      final base = publicacaoComSucessoDeTeste();
+      return ResultadoPublicacao(repositorio: base.repositorio, publicados: base.publicados, pages: pages);
+    }
+
+    Future<void> ligarPages(WidgetTester tester) async {
+      await tester.ensureVisible(find.byKey(const Key('switch-pages')));
+      await tester.tap(find.byKey(const Key('switch-pages')));
+      await tester.pump();
+    }
+
+    testWidgets('projeto que não é Web: nem mostra a opção e não pede o Pages', (tester) async {
+      final api = GithubApiFalsa()..publicacoesResposta.add(publicacaoComSucessoDeTeste());
+      await _abrir(tester, api);
+
+      expect(find.byKey(const Key('switch-pages')), findsNothing);
+      expect(find.text('Publicar como site (GitHub Pages)'), findsNothing);
+
+      await _tocarPublicar(tester);
+      expect(api.publicacoes.single['pages'], isFalse);
+    });
+
+    testWidgets('projeto Web: opção desligada por padrão e aviso só com repositório privado', (tester) async {
+      final api = GithubApiFalsa()..publicacoesResposta.add(publicacaoComSucessoDeTeste());
+      await _abrir(tester, api, projetoWeb: true);
+
+      expect(find.text('Publicar como site (GitHub Pages)'), findsOneWidget);
+      expect(tester.widget<SwitchListTile>(find.byKey(const Key('switch-pages'))).value, isFalse);
+      expect(find.byKey(const Key('aviso-pages-privado')), findsNothing);
+
+      // Privado (padrão) + Pages: avisa.
+      await ligarPages(tester);
+      expect(find.byKey(const Key('aviso-pages-privado')), findsOneWidget);
+      expect(find.textContaining('o Pages só funciona em repositório público'), findsOneWidget);
+      expect(find.textContaining('desmarque "Repositório privado"'), findsOneWidget);
+
+      // Público: o aviso some.
+      await tester.tap(find.byKey(const Key('switch-privado')));
+      await tester.pump();
+      expect(find.byKey(const Key('aviso-pages-privado')), findsNothing);
+
+      await _tocarPublicar(tester);
+      expect(api.publicacoes.single['pages'], isTrue);
+      expect(api.publicacoes.single['privado'], isFalse);
+    });
+
+    testWidgets('privado com Pages ainda pode publicar (o aviso não bloqueia)', (tester) async {
+      final api = GithubApiFalsa()..publicacoesResposta.add(publicacaoComSucessoDeTeste());
+      await _abrir(tester, api, projetoWeb: true);
+
+      await ligarPages(tester);
+      expect(_habilitado(tester, 'Publicar'), isTrue);
+      await _tocarPublicar(tester);
+
+      expect(api.publicacoes.single['pages'], isTrue);
+      expect(api.publicacoes.single['privado'], isTrue);
+    });
+
+    testWidgets('site ligado: mostra o endereço e "Abrir site" abre o Pages', (tester) async {
+      final abrir = _AbrirUrlFalso();
+      final api = GithubApiFalsa()
+        ..publicacoesResposta.add(
+          comPages(const ResultadoPages(ativado: true, url: 'https://maria.github.io/loja-virtual/')),
+        );
+      await _abrir(tester, api, projetoWeb: true, abrir: abrir);
+      await ligarPages(tester);
+      await _tocarPublicar(tester);
+
+      expect(find.byKey(const Key('resultado-pages')), findsOneWidget);
+      expect(find.textContaining('https://maria.github.io/loja-virtual/'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('abrir-site')));
+      await tester.pump();
+      expect(abrir.abertas, [Uri.parse('https://maria.github.io/loja-virtual/')]);
+    });
+
+    testWidgets('site não ligado: explica o motivo e não oferece "Abrir site"', (tester) async {
+      final api = GithubApiFalsa()
+        ..publicacoesResposta.add(
+          comPages(const ResultadoPages(ativado: false, motivo: 'O GitHub não liberou o Pages para este repositório privado.')),
+        );
+      await _abrir(tester, api, projetoWeb: true);
+      await ligarPages(tester);
+      await _tocarPublicar(tester);
+
+      expect(find.text('Publicado!'), findsOneWidget);
+      expect(
+        find.text('O GitHub Pages não foi ligado: O GitHub não liberou o Pages para este repositório privado.'),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('abrir-site')), findsNothing);
+    });
+
+    testWidgets('republicar: repositório privado avisa sem sugerir o switch (que não existe aqui)', (tester) async {
+      await _abrir(tester, GithubApiFalsa(), projetoWeb: true, existente: repositorioPublicadoDeTeste(privado: true));
+
+      await ligarPages(tester);
+      expect(find.textContaining('Este repositório é privado'), findsOneWidget);
+      expect(find.textContaining('desmarque'), findsNothing);
+    });
+
+    testWidgets('republicar com o site já ligado: não oferece ligar de novo', (tester) async {
+      final base = repositorioPublicadoDeTeste();
+      final comSite = RepositorioGithub(
+        url: base.url,
+        owner: base.owner,
+        nome: base.nome,
+        privado: false,
+        commitSha: 'abc1234',
+        pagesUrl: 'https://maria.github.io/loja-virtual/',
+      );
+      await _abrir(tester, GithubApiFalsa(), projetoWeb: true, existente: comSite);
+
+      expect(find.byKey(const Key('switch-pages')), findsNothing);
     });
   });
 
