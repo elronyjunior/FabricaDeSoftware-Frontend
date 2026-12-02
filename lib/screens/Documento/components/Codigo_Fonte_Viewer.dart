@@ -62,6 +62,17 @@ class CodigoFonteViewer extends StatefulWidget {
   /// título do documento).
   final String? nomeProjeto;
 
+  /// Dentro de outra tela (aba "Código" do projeto): sem a moldura de página
+  /// (sem Scaffold nem "Voltar"); nome, aviso de IA e ações numa linha só.
+  final bool embutido;
+
+  /// Botões extras da linha de cima no modo [embutido] (versão, gerar de
+  /// novo, tela cheia...), antes das ações de publicação.
+  final List<Widget> acoesExtras;
+
+  /// Chamado quando a publicação no GitHub muda o repositório do código.
+  final ValueChanged<RepositorioGithub>? aoPublicar;
+
   /// Injetáveis para testes.
   final GithubApi? githubService;
   final AbrirUrlExterna? abrirUrl;
@@ -72,6 +83,9 @@ class CodigoFonteViewer extends StatefulWidget {
     required this.documentoId,
     required this.nomeArquivo,
     this.nomeProjeto,
+    this.embutido = false,
+    this.acoesExtras = const [],
+    this.aoPublicar,
     this.githubService,
     this.abrirUrl,
   });
@@ -90,6 +104,7 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
   ArquivoCodigo? _selecionado;
   RepositorioGithub? _repositorio;
   bool _arvoreAberta = false; // só no layout estreito
+  bool _detalhesAbertos = false;
 
   @override
   void initState() {
@@ -164,6 +179,7 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
     // O botão passa a "Ver repositório" sem precisar recarregar o documento.
     if (repositorio != null && mounted) {
       setState(() => _repositorio = repositorio);
+      widget.aoPublicar?.call(repositorio);
     }
   }
 
@@ -178,7 +194,22 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
   Widget build(BuildContext context) {
     // Com espaço, as ações de publicação ficam no cabeçalho (como o "Baixar
     // PDF" do editor); em tela estreita, dentro do cartão do resumo.
-    final acoesNoCabecalho = MediaQuery.sizeOf(context).width >= 900;
+    // Embutido, a linha de cima quebra em vez de apertar: as ações de
+    // publicação ficam sempre nela.
+    final acoesNoCabecalho = widget.embutido || MediaQuery.sizeOf(context).width >= 900;
+
+    final corpo = _buildCorpo(acoesNoCabecalho);
+    if (widget.embutido) {
+      return Column(
+        key: const Key('codigo-embutido'),
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _buildCabecalhoEmbutido(),
+          const SizedBox(height: 10),
+          Expanded(child: corpo),
+        ],
+      );
+    }
 
     return MolduraDocumento(
       cabecalho: CabecalhoDocumento(
@@ -187,31 +218,85 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
         status: _buildFaixaIA(),
         acoes: [if (acoesNoCabecalho) _buildAcoesPublicacao()],
       ),
-      corpo: LayoutBuilder(
+      corpo: corpo,
+    );
+  }
+
+  /// Linha de cima do modo embutido: nome + aviso de IA à esquerda; ações
+  /// extras e de publicação à direita (quebram para baixo em tela estreita).
+  Widget _buildCabecalhoEmbutido() {
+    return Wrap(
+      key: const Key('cabecalho-codigo-embutido'),
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 12,
+      runSpacing: 8,
+      children: [
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 460),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                widget.nomeArquivo,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: fonteIdv(tamanho: 17, peso: FontWeight.w700),
+              ),
+              const SizedBox(height: 2),
+              _buildFaixaIA(),
+            ],
+          ),
+        ),
+        Wrap(
+          spacing: 10,
+          runSpacing: 8,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [...widget.acoesExtras, _buildAcoesPublicacao()],
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCorpo(bool acoesNoCabecalho) {
+    return LayoutBuilder(
         builder: (context, restricoes) {
           // Pela largura da tela, como o editor de documentos.
           final largo = MediaQuery.sizeOf(context).width >= larguraMinimaLayoutLargo;
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // O resumo rola por conta própria se ficar alto demais (ex.:
-              // arquitetura expandida), sem esmagar o código.
+              // Uma linha só (stack + resumo); o resto fica em "Detalhes",
+              // para o código ganhar a altura da tela. Barra e detalhes rolam
+              // juntos se passarem de 40% da altura (celular com o aviso de
+              // envio incompleto e os detalhes abertos), sem esmagar o código.
               ConstrainedBox(
-                constraints: BoxConstraints(maxHeight: restricoes.maxHeight * 0.42),
-                child: Container(
-                  decoration: StyleProjetos.painel(),
-                  clipBehavior: Clip.antiAlias,
-                  child: SingleChildScrollView(
-                    child: _buildResumo(largo: largo, comAcoes: !acoesNoCabecalho),
+                constraints: BoxConstraints(maxHeight: restricoes.maxHeight * 0.4),
+                child: SingleChildScrollView(
+                  key: const Key('topo-codigo'),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _buildBarraResumo(comAcoes: !acoesNoCabecalho),
+                      if (_detalhesAbertos && _temDetalhes) ...[
+                        const SizedBox(height: 8),
+                        Container(
+                          key: const Key('detalhes-codigo'),
+                          decoration: StyleProjetos.painel(raio: 14),
+                          clipBehavior: Clip.antiAlias,
+                          child: _buildDetalhes(),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 10),
               Expanded(child: largo ? _buildLayoutLargo() : _buildLayoutEstreito()),
             ],
           );
         },
-      ),
     );
   }
 
@@ -236,48 +321,169 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
     );
   }
 
-  Widget _buildResumo({required bool largo, required bool comAcoes}) {
+  /// O título só aparece nos detalhes quando é diferente do nome já mostrado
+  /// no cabeçalho.
+  bool get _tituloDiferenteDoNome {
+    final titulo = widget.codigo.titulo.trim();
+    return titulo.isNotEmpty && titulo != widget.nomeArquivo.trim();
+  }
+
+  bool get _temDetalhes {
     final codigo = widget.codigo;
-    final titulo = Text(
-      codigo.titulo,
-      key: const Key('titulo-codigo'),
-      style: fonteIdv(tamanho: 18, peso: FontWeight.w700),
+    return _tituloDiferenteDoNome ||
+        _repositorio != null ||
+        codigo.resumoArquitetura.trim().isNotEmpty ||
+        codigo.convencoes.isNotEmpty ||
+        codigo.camadas.isNotEmpty;
+  }
+
+  /// Barra fina acima do código: stack e números numa linha (rola para o lado
+  /// em tela estreita) e o botão "Detalhes". Só o que exige ação fica sempre
+  /// à vista: os botões de publicação (em tela estreita) e o aviso de envio
+  /// incompleto.
+  Widget _buildBarraResumo({required bool comAcoes}) {
+    final codigo = widget.codigo;
+    final repositorio = _repositorio;
+
+    return Container(
+      key: const Key('barra-resumo'),
+      decoration: StyleProjetos.painel(raio: 14),
+      padding: const EdgeInsets.fromLTRB(14, 4, 4, 4),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      if (codigo.stack.isNotEmpty) ...[
+                        Row(
+                          key: const Key('chips-stack'),
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            for (final nome in codigo.stack)
+                              Padding(
+                                padding: const EdgeInsets.only(right: 6),
+                                child: _Etiqueta(texto: nome, cor: StyleProjetos.laranja),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(width: 6),
+                      ],
+                      Text(
+                        _linhaResumo(),
+                        key: const Key('linha-resumo'),
+                        maxLines: 1,
+                        style: fonteIdv(tamanho: 12.5, cor: CoresIdv.textoSecundario),
+                      ),
+                      if (repositorio != null) ...[
+                        const SizedBox(width: 12),
+                        Icon(FontAwesomeIcons.github, size: 12, color: CoresIdv.textoSecundario),
+                        const SizedBox(width: 6),
+                        Text(
+                          repositorio.nomeCompleto,
+                          maxLines: 1,
+                          style: fonteIdv(tamanho: 12.5, cor: CoresIdv.textoSecundario),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+              if (_temDetalhes)
+                TextButton.icon(
+                  key: const Key('btn-detalhes'),
+                  onPressed: () => setState(() => _detalhesAbertos = !_detalhesAbertos),
+                  icon: Icon(_detalhesAbertos ? Icons.expand_less : Icons.expand_more, size: 18),
+                  label: const Text('Detalhes'),
+                  style: TextButton.styleFrom(
+                    foregroundColor: StyleProjetos.laranja,
+                    textStyle: fonteIdv(tamanho: 12.5, peso: FontWeight.w600),
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    visualDensity: VisualDensity.compact,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                  ),
+                ),
+            ],
+          ),
+          if (comAcoes)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(0, 4, 10, 6),
+              child: _buildAcoesPublicacao(),
+            ),
+          if (repositorio != null && !repositorio.publicado)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(0, 4, 10, 6),
+              child: _buildAvisoPublicacaoIncompleta(),
+            ),
+        ],
+      ),
     );
+  }
+
+  /// O que sai da barra: título (se diferente do nome), repositório,
+  /// resumo da arquitetura, camadas e convenções.
+  Widget _buildDetalhes() {
+    final codigo = widget.codigo;
+    final resumo = codigo.resumoArquitetura.trim();
+    final estiloSecao = fonteIdv(tamanho: 13, peso: FontWeight.w600);
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 6),
+      key: const Key('resumo-arquitetura'),
+      padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          titulo,
-          if (comAcoes) ...[
-            const SizedBox(height: 12),
-            _buildAcoesPublicacao(),
+          if (_tituloDiferenteDoNome) ...[
+            Text(codigo.titulo, key: const Key('titulo-codigo'), style: fonteIdv(tamanho: 15, peso: FontWeight.w700)),
+            const SizedBox(height: 8),
           ],
-          if (codigo.stack.isNotEmpty) ...[
-            const SizedBox(height: 12),
+          if (_repositorio != null) ...[
+            _buildInfoRepositorio(_repositorio!),
+            const SizedBox(height: 10),
+          ],
+          if (resumo.isNotEmpty) ...[
+            Text('Resumo da arquitetura', style: estiloSecao),
+            const SizedBox(height: 6),
+            SelectableText(resumo, style: fonteIdv(tamanho: 13.5, cor: CoresIdv.textoDocumento, altura: 1.5)),
+          ],
+          if (codigo.camadas.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            Text('Camadas', style: estiloSecao),
+            const SizedBox(height: 8),
             Wrap(
-              key: const Key('chips-stack'),
               spacing: 8,
               runSpacing: 8,
-              children: [for (final nome in codigo.stack) _Etiqueta(texto: nome, cor: StyleProjetos.laranja)],
+              children: [
+                // Sem assumir quantidade nem nomes: o backend pode acrescentar
+                // uma camada final ("Complementos (imports que faltavam)").
+                for (final camada in codigo.camadas)
+                  _Etiqueta(texto: '${camada.nome} · ${camada.arquivos.length}', cor: CoresIdv.azul),
+              ],
             ),
           ],
-          const SizedBox(height: 10),
-          Text(
-            _linhaResumo(),
-            key: const Key('linha-resumo'),
-            style: fonteIdv(tamanho: 12.5, cor: CoresIdv.textoSecundario),
-          ),
-          if (_repositorio != null) ...[
-            const SizedBox(height: 8),
-            _buildInfoRepositorio(_repositorio!),
-            if (!_repositorio!.publicado) ...[
-              const SizedBox(height: 10),
-              _buildAvisoPublicacaoIncompleta(),
-            ],
+          if (codigo.convencoes.isNotEmpty) ...[
+            const SizedBox(height: 14),
+            Text('Convenções', style: estiloSecao),
+            const SizedBox(height: 6),
+            for (final convencao in codigo.convencoes)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 4),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('•  ', style: fonteIdv(tamanho: 13.5, cor: StyleProjetos.laranja)),
+                    Expanded(
+                      child: Text(convencao, style: fonteIdv(tamanho: 13.5, cor: CoresIdv.textoDocumento, altura: 1.45)),
+                    ),
+                  ],
+                ),
+              ),
           ],
-          _buildResumoArquitetura(),
         ],
       ),
     );
@@ -410,69 +616,6 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
           ),
         ),
       ],
-    );
-  }
-
-  Widget _buildResumoArquitetura() {
-    final codigo = widget.codigo;
-    final resumo = codigo.resumoArquitetura.trim();
-    final temConteudo = resumo.isNotEmpty || codigo.convencoes.isNotEmpty || codigo.camadas.isNotEmpty;
-    if (!temConteudo) return const SizedBox(height: 10);
-
-    final estiloSecao = fonteIdv(tamanho: 13, peso: FontWeight.w600);
-
-    return Theme(
-      // Sem as linhas de divisão do ExpansionTile.
-      data: Theme.of(context).copyWith(dividerColor: Colors.transparent),
-      child: ExpansionTile(
-        key: const Key('resumo-arquitetura'),
-        tilePadding: EdgeInsets.zero,
-        childrenPadding: const EdgeInsets.only(bottom: 12),
-        shape: const Border(),
-        collapsedShape: const Border(),
-        iconColor: StyleProjetos.laranja,
-        collapsedIconColor: CoresIdv.textoSecundario,
-        expandedCrossAxisAlignment: CrossAxisAlignment.start,
-        expandedAlignment: Alignment.centerLeft,
-        title: Text('Resumo da arquitetura', style: fonteIdv(tamanho: 14, peso: FontWeight.w600)),
-        children: [
-          if (resumo.isNotEmpty)
-            SelectableText(resumo, style: fonteIdv(tamanho: 13.5, cor: CoresIdv.textoDocumento, altura: 1.5)),
-          if (codigo.camadas.isNotEmpty) ...[
-            const SizedBox(height: 14),
-            Text('Camadas', style: estiloSecao),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                // Sem assumir quantidade nem nomes: o backend pode acrescentar
-                // uma camada final ("Complementos (imports que faltavam)").
-                for (final camada in codigo.camadas)
-                  _Etiqueta(texto: '${camada.nome} · ${camada.arquivos.length}', cor: CoresIdv.azul),
-              ],
-            ),
-          ],
-          if (codigo.convencoes.isNotEmpty) ...[
-            const SizedBox(height: 14),
-            Text('Convenções', style: estiloSecao),
-            const SizedBox(height: 6),
-            for (final convencao in codigo.convencoes)
-              Padding(
-                padding: const EdgeInsets.only(bottom: 4),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('•  ', style: fonteIdv(tamanho: 13.5, cor: StyleProjetos.laranja)),
-                    Expanded(
-                      child: Text(convencao, style: fonteIdv(tamanho: 13.5, cor: CoresIdv.textoDocumento, altura: 1.45)),
-                    ),
-                  ],
-                ),
-              ),
-          ],
-        ],
-      ),
     );
   }
 
@@ -688,23 +831,23 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
       );
     }
     // A key recria o painel (e zera a rolagem) a cada arquivo selecionado.
-    return _PainelCodigoArquivo(key: ValueKey(arquivo.caminho), arquivo: arquivo);
+    return PainelCodigoArquivo(key: ValueKey(arquivo.caminho), arquivo: arquivo);
   }
 }
 
 /// Painel de um arquivo: cabeçalho (caminho, linguagem, copiar), avisos de
 /// truncamento/falha e o código monoespaçado selecionável, com números de
 /// linha, destaque de sintaxe e rolagem nos dois eixos.
-class _PainelCodigoArquivo extends StatefulWidget {
+class PainelCodigoArquivo extends StatefulWidget {
   final ArquivoCodigo arquivo;
 
-  const _PainelCodigoArquivo({super.key, required this.arquivo});
+  const PainelCodigoArquivo({super.key, required this.arquivo});
 
   @override
-  State<_PainelCodigoArquivo> createState() => _PainelCodigoArquivoState();
+  State<PainelCodigoArquivo> createState() => _PainelCodigoArquivoState();
 }
 
-class _PainelCodigoArquivoState extends State<_PainelCodigoArquivo> {
+class _PainelCodigoArquivoState extends State<PainelCodigoArquivo> {
   final _rolagemVertical = ScrollController();
   final _rolagemHorizontal = ScrollController();
   late final String _textoExibicao;
@@ -812,7 +955,7 @@ class _PainelCodigoArquivoState extends State<_PainelCodigoArquivo> {
     final descricao = arquivo.descricao;
 
     return Container(
-      padding: const EdgeInsets.fromLTRB(18, 12, 10, 12),
+      padding: const EdgeInsets.fromLTRB(16, 6, 8, 6),
       decoration: BoxDecoration(border: Border(bottom: BorderSide(color: StyleProjetos.divisoria))),
       child: Row(
         children: [
@@ -830,10 +973,10 @@ class _PainelCodigoArquivoState extends State<_PainelCodigoArquivo> {
                   ),
                 ),
                 if (descricao != null) ...[
-                  const SizedBox(height: 3),
+                  const SizedBox(height: 1),
                   Text(
                     descricao,
-                    maxLines: 2,
+                    maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: fonteIdv(tamanho: 12.5, cor: CoresIdv.textoSecundario),
                   ),

@@ -114,7 +114,10 @@ class ResultadoPublicacao {
   final int publicados;
   final List<ArquivoIgnorado> ignorados;
 
-  const ResultadoPublicacao({required this.repositorio, this.publicados = 0, this.ignorados = const []});
+  /// Se o workflow do GitHub Actions (CI) foi junto; null em backends antigos.
+  final ResultadoCi? ci;
+
+  const ResultadoPublicacao({required this.repositorio, this.publicados = 0, this.ignorados = const [], this.ci});
 
   /// null se a resposta não trouxe o repositório. Uma resposta de sucesso
   /// sempre descreve um repositório PUBLICADO: se vier sem commit_sha e sem
@@ -137,6 +140,7 @@ class ResultadoPublicacao {
       repositorio: repositorio,
       publicados: lerInt(json['publicados']) ?? 0,
       ignorados: ignorados,
+      ci: ResultadoCi.tryFromJson(json['ci']),
     );
   }
 }

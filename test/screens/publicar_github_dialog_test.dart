@@ -524,6 +524,27 @@ void main() {
 
       expect(find.text('Abrir no GitHub'), findsOneWidget);
       expect(find.text('Fechar'), findsOneWidget);
+      // Backend sem informação de CI: nada sobre o workflow.
+      expect(find.byKey(const Key('resultado-ci')), findsNothing);
+    });
+
+    testWidgets('diz se o workflow do GitHub Actions foi junto (ou por que não)', (tester) async {
+      final base = publicacaoComSucessoDeTeste();
+      final api = GithubApiFalsa()
+        ..publicacoesResposta.add(ResultadoPublicacao(
+          repositorio: base.repositorio,
+          publicados: base.publicados,
+          ci: const ResultadoCi(incluido: false, motivo: 'Desconecte e conecte o GitHub de novo para incluir o CI.'),
+        ));
+      await _abrir(tester, api);
+
+      await _tocarPublicar(tester);
+
+      expect(find.byKey(const Key('resultado-ci')), findsOneWidget);
+      expect(
+        find.text('Sem workflow do GitHub Actions: Desconecte e conecte o GitHub de novo para incluir o CI.'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('"Abrir no GitHub" abre a URL do repositório', (tester) async {

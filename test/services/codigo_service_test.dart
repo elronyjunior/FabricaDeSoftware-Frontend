@@ -594,4 +594,71 @@ void main() {
       expect(cancelamento.cancelado, isFalse);
     });
   });
+
+  group('código em tempo real (parcial)', () {
+    Map<String, dynamic> parcial(int desde, List<String> caminhos) => {
+          'formato': 'codigo',
+          'titulo': 'Código-Fonte - Loja',
+          'stack': ['Node.js'],
+          'camadas': [
+            {
+              'nome': 'Base',
+              'arquivos': ['a.js', 'b.js', 'c.js'],
+            },
+          ],
+          'arquivos': [
+            for (final caminho in caminhos) {'caminho': caminho, 'conteudo': '// $caminho', 'status': 'ok'},
+          ],
+          'desde': desde,
+          'total_arquivos': desde + caminhos.length,
+        };
+
+    test('pede só os arquivos novos (?desde=N) e entrega o código acumulado', () async {
+      final statuses = [
+        {..._statusProcessing('planejando_arquitetura')},
+        {..._statusProcessing('gerando_codigo'), 'parcial': parcial(0, ['a.js'])},
+        {..._statusProcessing('gerando_codigo'), 'parcial': parcial(1, ['b.js'])},
+        {..._statusDone(), 'parcial': parcial(2, ['c.js'])},
+      ];
+      var indice = 0;
+      final urls = <String>[];
+      final entregues = <List<String>>[];
+
+      await comHttpFalso(
+        (requisicao) async {
+          if (requisicao.method == 'POST') return respostaJson(202, {'jobId': 'job-1'});
+          urls.add(requisicao.url.toString());
+          return respostaJson(200, statuses[indice++]);
+        },
+        () => _servico().gerarCodigo(
+          projetoId: 7,
+          onCodigoParcial: (aoVivo) => entregues.add([for (final a in aoVivo.codigo.arquivos) a.caminho]),
+        ),
+      );
+
+      expect(urls, [
+        '$_base/status/job-1',
+        '$_base/status/job-1',
+        '$_base/status/job-1?desde=1',
+        '$_base/status/job-1?desde=2',
+      ]);
+      expect(entregues, [
+        ['a.js'],
+        ['a.js', 'b.js'],
+        ['a.js', 'b.js', 'c.js'],
+      ]);
+    });
+
+    test('statusGeracaoCodigoDesde com 0 não manda a consulta', () async {
+      late http.Request capturada;
+      await comHttpFalso(
+        (requisicao) async {
+          capturada = requisicao;
+          return respostaJson(200, _statusProcessing('gerando_codigo'));
+        },
+        () => _servico().statusGeracaoCodigoDesde('job-1', 0),
+      );
+      expect(capturada.url.toString(), '$_base/status/job-1');
+    });
+  });
 }

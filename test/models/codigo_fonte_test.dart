@@ -964,4 +964,108 @@ void main() {
       expect(nomeRepoValido('meu projeto'), isFalse);
     });
   });
+
+  group('código em tempo real', () {
+    ParcialGeracao parcial(int desde, List<Map<String, dynamic>> arquivos, {List<String>? plano}) => ParcialGeracao.fromJson({
+          'titulo': 'Código-Fonte - Loja',
+          'stack': ['Node.js'],
+          'camadas': [
+            {'nome': 'Base', 'arquivos': plano ?? ['a.js', 'b.js', 'c.js']},
+          ],
+          'arquivos': arquivos,
+          'desde': desde,
+          'total_arquivos': desde + arquivos.length,
+        });
+    Map<String, dynamic> arq(String caminho, [String conteudo = 'x', String status = 'ok']) =>
+        {'caminho': caminho, 'conteudo': conteudo, 'status': status};
+
+    test('ParcialGeracao lê plano, arquivos, desde e total (tolerante)', () {
+      final p = parcial(2, [arq('c.js')]);
+      expect(p.codigo.titulo, 'Código-Fonte - Loja');
+      expect(p.codigo.camadas.single.arquivos, ['a.js', 'b.js', 'c.js']);
+      expect(p.codigo.arquivos.single.caminho, 'c.js');
+      expect(p.desde, 2);
+      expect(p.totalArquivos, 3);
+
+      final vazio = ParcialGeracao.fromJson({'desde': '-4', 'arquivos': 'lixo'});
+      expect(vazio.desde, 0);
+      expect(vazio.codigo.arquivos, isEmpty);
+      expect(vazio.totalArquivos, 0);
+    });
+
+    test('junta os pedaços na ordem do plano e acompanha o último', () {
+      final aoVivo = CodigoAoVivo();
+      expect(aoVivo.temPlano, isFalse);
+      expect(aoVivo.aplicar(null), isFalse);
+
+      expect(aoVivo.aplicar(parcial(0, [arq('c.js')])), isTrue);
+      expect(aoVivo.temPlano, isTrue);
+      expect(aoVivo.recebidos, 1);
+      expect(aoVivo.ultimo, 'c.js');
+      expect(aoVivo.planejados, ['a.js', 'b.js', 'c.js']);
+      expect(aoVivo.estaPronto('a.js'), isFalse);
+
+      aoVivo.aplicar(parcial(1, [arq('a.js')]));
+      expect(aoVivo.codigo.arquivos.map((a) => a.caminho), ['a.js', 'c.js']); // ordem do plano
+      expect(aoVivo.ultimo, 'a.js');
+      expect(aoVivo.totalProntos, 2);
+
+      // Nada novo: não muda.
+      expect(aoVivo.aplicar(parcial(2, [])), isFalse);
+    });
+
+    test('arquivo refeito (mesmo caminho) substitui o anterior; extra fora do plano entra no fim', () {
+      final aoVivo = CodigoAoVivo()
+        ..aplicar(parcial(0, [arq('a.js', '', 'falhou')]))
+        ..aplicar(parcial(1, [arq('a.js', 'ok agora'), arq('src/novo.js')]));
+
+      expect(aoVivo.recebidos, 3);
+      expect(aoVivo.arquivo('a.js')!.conteudo, 'ok agora');
+      expect(aoVivo.arquivo('a.js')!.ok, isTrue);
+      expect(aoVivo.planejados, ['a.js', 'b.js', 'c.js', 'src/novo.js']);
+    });
+
+    test('pedaço fora de sequência: com desde 0 recomeça; com buraco, espera', () {
+      final aoVivo = CodigoAoVivo()..aplicar(parcial(0, [arq('a.js'), arq('b.js')]));
+
+      // Buraco (o app tem 2, veio a partir de 5): ignora os arquivos.
+      aoVivo.aplicar(parcial(5, [arq('c.js')]));
+      expect(aoVivo.recebidos, 2);
+      expect(aoVivo.estaPronto('c.js'), isFalse);
+
+      // Veio tudo de novo (desde 0): recomeça a partir dele.
+      aoVivo.aplicar(parcial(0, [arq('c.js')]));
+      expect(aoVivo.recebidos, 1);
+      expect(aoVivo.codigo.arquivos.map((a) => a.caminho), ['c.js']);
+    });
+  });
+
+  group('ResultadoCi', () {
+    test('lê incluido/caminho/motivo e monta a frase', () {
+      final incluido = ResultadoCi.tryFromJson({'incluido': true, 'caminho': '.github/workflows/fabrica-ci.yml'})!;
+      expect(incluido.incluido, isTrue);
+      expect(incluido.descricao, contains('(.github/workflows/fabrica-ci.yml)'));
+
+      final fora = ResultadoCi.tryFromJson({'incluido': false, 'motivo': 'Reconecte o GitHub.'})!;
+      expect(fora.descricao, 'Sem workflow do GitHub Actions: Reconecte o GitHub.');
+
+      expect(ResultadoCi.tryFromJson(null), isNull);
+      expect(ResultadoCi.tryFromJson('x'), isNull);
+    });
+
+    test('vem no resultado da geração e na publicação pelo botão', () {
+      final geracao = ResultadoGithubGeracao.tryFromJson({
+        'ok': true,
+        'ci': {'incluido': true, 'caminho': '.github/workflows/fabrica-ci.yml'},
+      })!;
+      expect(geracao.ci!.incluido, isTrue);
+      expect(ResultadoGithubGeracao.tryFromJson({'ok': true})!.ci, isNull);
+
+      final publicacao = ResultadoPublicacao.tryFromJson({
+        'repositorio': {'url': 'https://github.com/maria/loja', 'nome': 'loja'},
+        'ci': {'incluido': false, 'motivo': 'sem permissão'},
+      })!;
+      expect(publicacao.ci!.motivo, 'sem permissão');
+    });
+  });
 }

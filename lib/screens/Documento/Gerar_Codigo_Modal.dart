@@ -8,6 +8,7 @@ import 'package:fabrica_software_app/models/github_publicacao.dart';
 import 'package:fabrica_software_app/services/base_api_service.dart';
 import 'package:fabrica_software_app/services/github_service.dart';
 import 'package:fabrica_software_app/utils/abrir_url.dart';
+import 'package:fabrica_software_app/screens/Documento/components/Codigo_Fonte_Viewer.dart';
 import 'package:fabrica_software_app/screens/Documento/components/Tag_Tipo_Documento.dart';
 import 'package:fabrica_software_app/services/codigo_service.dart';
 import 'package:fabrica_software_app/utils/cancelamento_polling.dart';
@@ -20,6 +21,10 @@ import 'package:fabrica_software_app/services/requisitos_projeto_service.dart';
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 const int _limiteInstrucoes = 2000;
+
+/// Largura do painel enquanto o código aparece em tempo real (lista de
+/// arquivos + código lado a lado); limitada pela tela.
+const double _larguraAoVivo = 1100;
 
 enum _Fase { formulario, gerando, sucesso }
 
@@ -135,6 +140,13 @@ class _ModalGerarCodigoIAState extends State<ModalGerarCodigoIA> {
   String? _erroGeracao;
   ResultadoGeracaoCodigo? _resultado;
 
+  // Código em tempo real: o que já saiu da IA e o arquivo que a pessoa
+  // escolheu ver (null = acompanha o último que chegou).
+  CodigoAoVivo? _aoVivo;
+  String? _arquivoEscolhido;
+
+  bool get _mostrandoAoVivo => _gerando && (_aoVivo?.temPlano ?? false);
+
   bool get _gerando => _fase == _Fase.gerando;
 
   bool get _githubDisponivel => _githubStatus?.configurado == true;
@@ -216,6 +228,8 @@ class _ModalGerarCodigoIAState extends State<ModalGerarCodigoIA> {
       _status = null;
       _reanexado = false;
       _erroGeracao = null;
+      _aoVivo = null;
+      _arquivoEscolhido = null;
     });
 
     try {
@@ -235,6 +249,10 @@ class _ModalGerarCodigoIAState extends State<ModalGerarCodigoIA> {
         onProgress: (status) {
           if (!mounted) return;
           setState(() => _status = status);
+        },
+        onCodigoParcial: (codigo) {
+          if (!mounted) return;
+          setState(() => _aoVivo = codigo);
         },
       );
 
@@ -439,27 +457,180 @@ class _ModalGerarCodigoIAState extends State<ModalGerarCodigoIA> {
       titulo: 'Gerar Código com IA',
       ajuda: 'A IA planeja a arquitetura e gera os arquivos do projeto a '
           'partir da stack, dos requisitos e dos documentos escolhidos.',
-      largura: 640,
+      largura: _mostrandoAoVivo ? _larguraAoVivo : 640,
       rotuloCancelar: cancelar,
       rotuloAcao: acao,
       aoConfirmar: aoConfirmar,
       aoFechar: _fechar,
-      painelLateral: _verRequisitos
-          ? _buildPainelRequisitos()
-          : _verDocumentos
-              ? _buildPainelDocumentos()
-              : null,
+      // Ao vivo, o código precisa da largura toda (e o formulário com os
+      // botões que abrem os painéis está escondido).
+      painelLateral: _mostrandoAoVivo
+          ? null
+          : _verRequisitos
+              ? _buildPainelRequisitos()
+              : _verDocumentos
+                  ? _buildPainelDocumentos()
+                  : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (_gerando) ...[
             _buildProgresso(),
-            const SizedBox(height: 24),
+            SizedBox(height: _mostrandoAoVivo ? 14 : 24),
           ],
-          _buildCorpo(),
+          // Assim que o plano existe, o formulário (travado) dá lugar ao
+          // código, que vai aparecendo arquivo por arquivo.
+          if (_mostrandoAoVivo) _buildAoVivo() else _buildCorpo(),
           const SizedBox(height: 20),
           _buildAvisoFixo(),
         ],
+      ),
+    );
+  }
+
+  // ------------------------------------------------------------- Ao vivo
+
+  Widget _buildAoVivo() {
+    final aoVivo = _aoVivo!;
+    final caminhos = aoVivo.planejados;
+    final selecionado = _arquivoEscolhido ?? aoVivo.ultimo;
+    final arquivo = selecionado != null ? aoVivo.arquivo(selecionado) : null;
+    final altura = (MediaQuery.sizeOf(context).height * 0.58).clamp(320.0, 680.0).toDouble();
+
+    final codigo = arquivo == null
+        ? Container(
+            key: const Key('ao-vivo-aguardando'),
+            decoration: StyleProjetos.painel(),
+            alignment: Alignment.center,
+            padding: const EdgeInsets.all(20),
+            child: Text(
+              'O primeiro arquivo aparece aqui assim que a IA terminar de escrevê-lo.',
+              textAlign: TextAlign.center,
+              style: fonteIdv(tamanho: 13, cor: CoresIdv.textoSecundario),
+            ),
+          )
+        // A key muda com o conteúdo: um arquivo refeito na verificação de
+        // consistência é redesenhado.
+        : PainelCodigoArquivo(
+            key: ValueKey('ao-vivo-${arquivo.caminho}-${arquivo.status.name}-${arquivo.conteudo.length}'),
+            arquivo: arquivo,
+          );
+
+    return Column(
+      key: const Key('ao-vivo'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            const Icon(Icons.circle, size: 9, color: CoresIdv.laranja),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'Ao vivo · ${aoVivo.totalProntos} de ${caminhos.length} arquivos prontos',
+                key: const Key('ao-vivo-contagem'),
+                style: fonteIdv(tamanho: 13, peso: FontWeight.w600),
+              ),
+            ),
+            if (_arquivoEscolhido != null)
+              TextButton(
+                key: const Key('ao-vivo-seguir'),
+                onPressed: () => setState(() => _arquivoEscolhido = null),
+                style: TextButton.styleFrom(
+                  foregroundColor: CoresIdv.laranja,
+                  textStyle: fonteIdv(tamanho: 12.5, peso: FontWeight.w600),
+                  visualDensity: VisualDensity.compact,
+                ),
+                child: const Text('Seguir o mais recente'),
+              ),
+          ],
+        ),
+        const SizedBox(height: 10),
+        SizedBox(
+          height: altura,
+          child: LayoutBuilder(
+            builder: (context, restricoes) {
+              final lista = _buildListaAoVivo(aoVivo, caminhos, selecionado);
+              if (restricoes.maxWidth >= 720) {
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    SizedBox(width: 280, child: lista),
+                    const SizedBox(width: 12),
+                    Expanded(child: codigo),
+                  ],
+                );
+              }
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SizedBox(height: altura * 0.34, child: lista),
+                  const SizedBox(height: 10),
+                  Expanded(child: codigo),
+                ],
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Os arquivos do plano na ordem das camadas: prontos (tocáveis), com
+  /// problema e os que ainda faltam.
+  Widget _buildListaAoVivo(CodigoAoVivo aoVivo, List<String> caminhos, String? selecionado) {
+    return Container(
+      decoration: StyleProjetos.painel(),
+      clipBehavior: Clip.antiAlias,
+      child: ListView.builder(
+        key: const Key('ao-vivo-lista'),
+        padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 6),
+        itemCount: caminhos.length,
+        itemExtent: 32,
+        itemBuilder: (context, indice) {
+          final caminho = caminhos[indice];
+          final arquivo = aoVivo.arquivo(caminho);
+          final escolhido = caminho == selecionado;
+
+          final (IconData icone, Color cor, String dica) = switch (arquivo) {
+            null => (Icons.schedule, CoresIdv.textoSecundario, 'Ainda não ficou pronto'),
+            final a when a.falhou => (Icons.error_outline, CoresIdv.vermelho, a.detalheProblema ?? 'Falhou'),
+            final a when a.truncado => (Icons.warning_amber_rounded, StyleProjetos.laranja, a.detalheProblema ?? 'Truncado'),
+            _ => (Icons.check_circle, CoresIdv.verde, 'Pronto'),
+          };
+
+          return Material(
+            color: escolhido ? CoresIdv.laranjaSuave : Colors.transparent,
+            borderRadius: BorderRadius.circular(8),
+            child: InkWell(
+              key: Key('ao-vivo-$caminho'),
+              borderRadius: BorderRadius.circular(8),
+              onTap: arquivo == null ? null : () => setState(() => _arquivoEscolhido = caminho),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8),
+                child: Row(
+                  children: [
+                    Tooltip(message: dica, child: Icon(icone, size: 15, color: cor)),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        caminho,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: fonteIdv(
+                          tamanho: 12.5,
+                          peso: escolhido ? FontWeight.w600 : FontWeight.w400,
+                          cor: arquivo == null
+                              ? CoresIdv.textoSecundario
+                              : (escolhido ? CoresIdv.laranja : CoresIdv.texto),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
       ),
     );
   }
@@ -869,6 +1040,16 @@ class _ModalGerarCodigoIAState extends State<ModalGerarCodigoIA> {
           icone: github.ok ? FontAwesomeIcons.github : FontAwesomeIcons.triangleExclamation,
           texto: texto,
         ),
+        // Só faz sentido quando o código chegou ao GitHub.
+        if (github.ok && github.ci != null) ...[
+          const SizedBox(height: 10),
+          _Caixa(
+            key: const Key('resultado-ci'),
+            tipo: github.ci!.incluido ? _TipoCaixa.info : _TipoCaixa.aviso,
+            icone: github.ci!.incluido ? FontAwesomeIcons.circleCheck : FontAwesomeIcons.circleInfo,
+            texto: github.ci!.descricao,
+          ),
+        ],
         if (arquivoUrlAbrivel(url)) ...[
           const SizedBox(height: 10),
           Align(
