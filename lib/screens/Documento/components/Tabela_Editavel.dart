@@ -116,15 +116,13 @@ class _TabelaEditavelState extends State<TabelaEditavel> {
   }
 
   Widget _campo(ControladorDoc c, String dica, {bool cabecalho = false}) =>
-      TextField(
-        controller: c,
-        readOnly: !widget.editando,
-        maxLines: null,
-        style: cabecalho
+      _CelulaLeve(
+        controle: c,
+        editando: widget.editando,
+        dica: dica,
+        estilo: cabecalho
             ? fonteIdv(tamanho: 12.5, peso: FontWeight.w600)
             : estiloTextoDocumento(tamanho: 12.5),
-        decoration: decoracaoDocumento(widget.editando ? dica : ''),
-        onChanged: c.aoMudar,
       );
 
   Widget _icone(IconData icone, String dica, VoidCallback? aoTocar,
@@ -268,6 +266,99 @@ class _TabelaEditavelState extends State<TabelaEditavel> {
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+/// Célula da tabela: texto simples até ser clicada (editando), quando vira
+/// um campo com o cursor. Uma tabela tem dezenas de células e um campo de
+/// texto é caro de montar: com todas abertas, trocar de modo ou rolar até as
+/// tabelas travava. Os destaques da busca e das referências continuam.
+class _CelulaLeve extends StatefulWidget {
+  const _CelulaLeve({
+    required this.controle,
+    required this.editando,
+    required this.dica,
+    required this.estilo,
+  });
+
+  final ControladorDoc controle;
+  final bool editando;
+  final String dica;
+  final TextStyle estilo;
+
+  @override
+  State<_CelulaLeve> createState() => _CelulaLeveState();
+}
+
+class _CelulaLeveState extends State<_CelulaLeve> {
+  bool _ativa = false;
+  FocusNode? _foco;
+
+  void _ativar() {
+    if (!widget.editando || _ativa) return;
+    _foco = FocusNode()..addListener(_aoMudarFoco);
+    setState(() => _ativa = true);
+  }
+
+  void _aoMudarFoco() {
+    if (_foco != null && !_foco!.hasFocus && mounted) {
+      _foco!.removeListener(_aoMudarFoco);
+      final f = _foco;
+      WidgetsBinding.instance.addPostFrameCallback((_) => f?.dispose());
+      _foco = null;
+      setState(() => _ativa = false);
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _CelulaLeve antigo) {
+    super.didUpdateWidget(antigo);
+    if (!widget.editando && _ativa) {
+      _foco?.removeListener(_aoMudarFoco);
+      _foco?.dispose();
+      _foco = null;
+      _ativa = false;
+    }
+  }
+
+  @override
+  void dispose() {
+    _foco?.removeListener(_aoMudarFoco);
+    _foco?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = widget.controle;
+    if (_ativa) {
+      return TextField(
+        controller: c,
+        focusNode: _foco,
+        autofocus: true,
+        maxLines: null,
+        style: widget.estilo,
+        decoration: decoracaoDocumento(widget.dica),
+        onChanged: c.aoMudar,
+      );
+    }
+    return MouseRegion(
+      cursor: widget.editando ? SystemMouseCursors.text : MouseCursor.defer,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: _ativar,
+        child: ListenableBuilder(
+          listenable: c,
+          builder: (context, _) => c.text.isEmpty
+              ? Text(widget.editando ? widget.dica : '',
+                  style: widget.estilo.copyWith(color: StyleProjetos.dica))
+              : Text.rich(
+                  c.buildTextSpan(context: context, style: widget.estilo, withComposing: false),
+                  style: widget.estilo,
+                ),
+        ),
       ),
     );
   }

@@ -101,6 +101,22 @@ class DocumentoEditorProvider extends ChangeNotifier {
     return snapshot.construirArvore(doc);
   }
 
+  /// Usa o conteúdo já baixado pela tela (sem pedir de novo ao servidor).
+  void carregarDe(Map<String, dynamic>? json) {
+    try {
+      documento = json != null ? DocumentoConteudo.fromJson(json) : null;
+      _sincronizarProfundidades();
+      if (documento != null) {
+        _snapshot = SnapshotDocumento.capturar(documento!);
+      }
+      erro = null;
+    } catch (_) {
+      erro = 'Não foi possível carregar o documento.';
+    }
+    carregando = false;
+    notifyListeners();
+  }
+
   Future<void> carregar() async {
     carregando = true;
     erro = null;
