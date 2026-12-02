@@ -32,7 +32,7 @@ class AbaCodigoProjeto extends StatelessWidget {
     this.aoRefatorar,
     this.aoPublicar,
     this.carregarConteudo,
-    this.projetoWeb = false,
+    this.aceitaPages = false,
   });
 
   /// Documentos "Código-Fonte" do projeto, do mais recente para o mais antigo.
@@ -51,8 +51,8 @@ class AbaCodigoProjeto extends StatelessWidget {
   final VoidCallback? aoPublicar;
   final CarregarConteudoCodigo? carregarConteudo;
 
-  /// O projeto é do tipo Web: a publicação oferece o GitHub Pages.
-  final bool projetoWeb;
+  /// O projeto tem tela (não é API): a publicação oferece o GitHub Pages.
+  final bool aceitaPages;
 
   @override
   Widget build(BuildContext context) {
@@ -65,7 +65,7 @@ class AbaCodigoProjeto extends StatelessWidget {
       nomeProjeto: nomeProjeto,
       carregarConteudo: carregarConteudo ?? DocumentoService().getConteudoDocumento,
       aoPublicar: aoPublicar,
-      projetoWeb: projetoWeb,
+      aceitaPages: aceitaPages,
       acoes: [
         if (versoes.length > 1)
           _SeletorVersao(versoes: versoes, atual: documento, aoSelecionar: aoSelecionar),
@@ -105,7 +105,7 @@ class _CodigoDoDocumento extends StatefulWidget {
     required this.carregarConteudo,
     required this.acoes,
     this.aoPublicar,
-    this.projetoWeb = false,
+    this.aceitaPages = false,
   });
 
   final Documento documento;
@@ -113,7 +113,7 @@ class _CodigoDoDocumento extends StatefulWidget {
   final CarregarConteudoCodigo carregarConteudo;
   final List<Widget> acoes;
   final VoidCallback? aoPublicar;
-  final bool projetoWeb;
+  final bool aceitaPages;
 
   @override
   State<_CodigoDoDocumento> createState() => _CodigoDoDocumentoState();
@@ -183,7 +183,7 @@ class _CodigoDoDocumentoState extends State<_CodigoDoDocumento> {
       embutido: true,
       acoesExtras: widget.acoes,
       aoPublicar: widget.aoPublicar == null ? null : (_) => widget.aoPublicar!(),
-      projetoWeb: widget.projetoWeb,
+      aceitaPages: widget.aceitaPages,
     );
   }
 }

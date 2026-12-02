@@ -1041,12 +1041,12 @@ void main() {
   });
 
   group('GitHub Pages', () {
-    test('projetoEhWeb: só o tipo "Web" (sem diferenciar caixa/acento)', () {
-      for (final tipo in ['Web', 'web', ' WEB ', 'Wéb']) {
-        expect(projetoEhWeb(tipo), isTrue, reason: tipo);
+    test('projetoAceitaPages: tipos com tela (sem diferenciar caixa/acento); API não', () {
+      for (final tipo in ['Web', ' WEB ', 'Wéb', 'Mobile', 'Desktop', 'Híbrido', 'hibrido', 'Web e  Mobile']) {
+        expect(projetoAceitaPages(tipo), isTrue, reason: tipo);
       }
-      for (final tipo in ['Mobile', 'API', 'Híbrido', 'Web e Mobile', '', null]) {
-        expect(projetoEhWeb(tipo), isFalse, reason: '$tipo');
+      for (final tipo in ['API', 'api', 'Outro', '', null]) {
+        expect(projetoAceitaPages(tipo), isFalse, reason: '$tipo');
       }
     });
 
@@ -1063,6 +1063,24 @@ void main() {
       // "ativado" sem URL não tem site para abrir.
       expect(ResultadoPages.tryFromJson({'ativado': true})!.ativado, isFalse);
       expect(ResultadoPages.tryFromJson(null), isNull);
+      expect(ligado.compilado, isFalse);
+    });
+
+    test('ResultadoPages no modo Actions: app compilado, a frase cita a stack e a aba Actions', () {
+      final flutter = ResultadoPages.tryFromJson({
+        'ativado': true,
+        'url': 'https://maria.github.io/clinica/',
+        'modo': 'actions',
+        'stack': 'flutter',
+        'workflow': '.github/workflows/fabrica-pages.yml',
+      })!;
+      expect(flutter.compilado, isTrue);
+      expect(flutter.stack, 'flutter');
+      expect(flutter.descricao, contains('compila o app Flutter'));
+      expect(flutter.descricao, contains('Actions'));
+
+      final react = ResultadoPages.tryFromJson({'ativado': true, 'url': 'https://x.github.io/y/', 'modo': 'actions', 'stack': 'vite'})!;
+      expect(react.descricao, contains('o app React'));
     });
 
     test('pages vem na geração e na publicação; pages_url fica no repositório', () {

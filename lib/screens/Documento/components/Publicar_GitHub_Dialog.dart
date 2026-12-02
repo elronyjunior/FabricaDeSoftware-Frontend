@@ -39,7 +39,7 @@ enum _TipoCaixa { aviso, erro, info }
 /// obrigatório no POST). O formulário mostra o nome do repositório existente
 /// (somente leitura) e envia esse nome.
 ///
-/// GitHub Pages ([projetoWeb]): só em projeto do tipo Web aparece a opção
+/// GitHub Pages ([aceitaPages]): só em projeto com tela (não API) aparece a opção
 /// "Publicar como site"; com o repositório privado, um aviso explica que no
 /// plano gratuito o Pages só funciona em repositório público.
 ///
@@ -56,8 +56,8 @@ class PublicarGithubDialog extends StatefulWidget {
   /// ou criado mas com o envio dos arquivos incompleto.
   final RepositorioGithub? repositorioExistente;
 
-  /// O projeto é do tipo Web: só então dá para ligar o GitHub Pages.
-  final bool projetoWeb;
+  /// O projeto tem tela (não é API): só então dá para ligar o GitHub Pages.
+  final bool aceitaPages;
 
   /// Injetáveis para testes.
   final GithubApi? service;
@@ -70,7 +70,7 @@ class PublicarGithubDialog extends StatefulWidget {
     required this.documentoId,
     required this.nomeBase,
     this.repositorioExistente,
-    this.projetoWeb = false,
+    this.aceitaPages = false,
     this.service,
     this.abrirUrl,
     this.intervaloPolling = const Duration(seconds: 2),
@@ -115,7 +115,7 @@ class _PublicarGithubDialogState extends State<PublicarGithubDialog> {
 
   /// A opção do GitHub Pages aparece só em projeto Web e quando o site ainda
   /// não está ligado (republicar mantém o link que já existe).
-  bool get _mostrarPages => widget.projetoWeb && widget.repositorioExistente?.pagesUrl == null;
+  bool get _mostrarPages => widget.aceitaPages && widget.repositorioExistente?.pagesUrl == null;
 
   /// O que o diálogo devolve ao fechar: o repositório publicado, ou o criado
   /// pela metade, ou null.
@@ -757,7 +757,8 @@ class _PublicarGithubDialogState extends State<PublicarGithubDialog> {
             onChanged: _publicando ? null : (valor) => setState(() => _pages = valor),
             title: Text('Publicar como site (GitHub Pages)', style: fonteIdv(tamanho: 14, peso: FontWeight.w600)),
             subtitle: Text(
-              'O GitHub serve o HTML do projeto num endereço público (usuario.github.io/repositorio).',
+              'Prévia num endereço público (usuario.github.io/repositorio). Site em HTML vai direto; '
+              'apps React (Vite) e Flutter são compilados pelo GitHub Actions.',
               style: fonteIdv(tamanho: 12.5, cor: StyleProjetos.textoSecundario),
             ),
           ),

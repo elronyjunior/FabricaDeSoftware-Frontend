@@ -74,8 +74,8 @@ class CodigoFonteViewer extends StatefulWidget {
   /// Chamado quando a publicação no GitHub muda o repositório do código.
   final ValueChanged<RepositorioGithub>? aoPublicar;
 
-  /// O projeto é do tipo Web: a publicação oferece o GitHub Pages.
-  final bool projetoWeb;
+  /// O projeto tem tela (não é API): a publicação oferece o GitHub Pages.
+  final bool aceitaPages;
 
   /// Injetáveis para testes.
   final GithubApi? githubService;
@@ -90,7 +90,7 @@ class CodigoFonteViewer extends StatefulWidget {
     this.embutido = false,
     this.acoesExtras = const [],
     this.aoPublicar,
-    this.projetoWeb = false,
+    this.aceitaPages = false,
     this.githubService,
     this.abrirUrl,
   });
@@ -176,7 +176,7 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
         documentoId: widget.documentoId,
         nomeBase: _nomeBaseParaRepositorio(),
         repositorioExistente: _repositorio,
-        projetoWeb: widget.projetoWeb,
+        aceitaPages: widget.aceitaPages,
         service: widget.githubService,
         abrirUrl: widget.abrirUrl,
       ),

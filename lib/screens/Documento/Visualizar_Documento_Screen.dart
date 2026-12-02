@@ -50,9 +50,9 @@ class VisualizarDocumentoScreen extends StatefulWidget {
   /// o nome do repositório ao publicar no GitHub); opcional.
   final String? nomeProjeto;
 
-  /// O projeto é do tipo Web: no formato "codigo", a publicação oferece o
+  /// O projeto tem tela (não é API): no formato "codigo", a publicação oferece o
   /// GitHub Pages.
-  final bool projetoWeb;
+  final bool aceitaPages;
 
   const VisualizarDocumentoScreen({
     super.key,
@@ -60,7 +60,7 @@ class VisualizarDocumentoScreen extends StatefulWidget {
     required this.nomeArquivo,
     required this.arquivoUrl,
     this.nomeProjeto,
-    this.projetoWeb = false,
+    this.aceitaPages = false,
   });
 
   @override
@@ -188,7 +188,7 @@ class _VisualizarDocumentoScreenState extends State<VisualizarDocumentoScreen> {
         documentoId: widget.documentoId,
         nomeArquivo: widget.nomeArquivo,
         nomeProjeto: widget.nomeProjeto,
-        projetoWeb: widget.projetoWeb,
+        aceitaPages: widget.aceitaPages,
         acoesExtras: [
           BotaoSecundarioIdv(
             key: const Key('refatorar-codigo'),
