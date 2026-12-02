@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'package:fabrica_software_app/models/documento_conteudo.dart';
 import 'package:fabrica_software_app/providers/documento_editor_provider.dart';
 import 'package:fabrica_software_app/screens/Documento/components/texto_documento.dart';
+import 'package:fabrica_software_app/screens/Documento/components/campo_leve.dart';
 
 int nivelClampSecao(int nivel) => nivel < 1 ? 1 : (nivel > 3 ? 3 : nivel);
 
@@ -41,6 +42,9 @@ TextStyle estiloTituloSecao(int nivel) {
 InputDecoration decoracaoDocumento(String dica) => InputDecoration.collapsed(
       hintText: dica,
       hintStyle: GoogleFonts.inter(color: StyleProjetos.dica),
+      // Sem o fade da dica: com a folha montando conforme rola, cada campo
+      // vazio que entrava na tela aparecia "surgindo".
+      hintFadeDuration: Duration.zero,
     );
 
 // Uma seção e as subseções dela. Editando, título, texto e itens são
@@ -184,7 +188,7 @@ class _SecaoWidgetState extends State<SecaoWidget> {
       _itemFocos.insert(i + 1, foco);
     });
     _p.inserirItem(_id, i + 1);
-    WidgetsBinding.instance.addPostFrameCallback((_) => foco.requestFocus());
+    WidgetsBinding.instance.addPostFrameCallback((_) => CampoLeve.focar(foco));
   }
 
   /// Backspace num item vazio: apaga e volta para o anterior.
@@ -195,7 +199,7 @@ class _SecaoWidgetState extends State<SecaoWidget> {
     _p.removerItem(_id, i);
     final anterior = i > 0 ? _itemFocos[i - 1] : _focoConteudo;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      anterior.requestFocus();
+      CampoLeve.focar(anterior);
       if (_p.campoAtivo == ctrl) _p.campoAtivo = null;
       ctrl.dispose();
       foco.dispose();
@@ -263,31 +267,29 @@ class _SecaoWidgetState extends State<SecaoWidget> {
     final estilo = estiloTituloSecao(widget.secao.nivel);
     // Enter no título vai para o texto da seção (o título quebra linha
     // sozinho, mas não aceita quebra manual).
-    return TextField(
-      controller: _tituloCtrl,
-      focusNode: _focoTitulo,
-      readOnly: !editando,
-      style: estilo,
-      maxLines: null,
-      inputFormatters: [
-        SemQuebraDeLinha(() => _focoConteudo.requestFocus()),
+    return CampoLeve(
+      controle: _tituloCtrl,
+      foco: _focoTitulo,
+      editando: editando,
+      estilo: estilo,
+      dica: editando ? 'Título da seção' : 'Sem título',
+      formatadores: [
+        SemQuebraDeLinha(() => CampoLeve.focar(_focoConteudo, noFim: false)),
       ],
-      decoration:
+      decoracao:
           decoracaoDocumento(editando ? 'Título da seção' : 'Sem título'),
-      onChanged: _tituloCtrl.aoMudar,
     );
   }
 
   Widget _conteudo(bool editando) {
-    return TextField(
-      controller: _conteudoCtrl,
-      focusNode: _focoConteudo,
-      readOnly: !editando,
-      maxLines: null,
-      style: estiloTextoDocumento(),
-      decoration:
+    return CampoLeve(
+      controle: _conteudoCtrl,
+      foco: _focoConteudo,
+      editando: editando,
+      estilo: estiloTextoDocumento(),
+      dica: editando ? 'Escreva o texto desta seção…' : '',
+      decoracao:
           decoracaoDocumento(editando ? 'Escreva o texto desta seção…' : ''),
-      onChanged: _conteudoCtrl.aoMudar,
     );
   }
 
@@ -320,14 +322,16 @@ class _SecaoWidgetState extends State<SecaoWidget> {
                 }
                 return KeyEventResult.ignored;
               },
-              child: TextField(
-                controller: _itemCtrls[i],
-                focusNode: _itemFocos[i],
-                readOnly: !editando,
-                style: estiloTextoDocumento(),
-                decoration: decoracaoDocumento(editando ? 'Item da lista' : ''),
-                onChanged: _itemCtrls[i].aoMudar,
-                onSubmitted: editando ? (_) => _novoItemDepois(i) : null,
+              // Várias linhas (antes era uma linha só e o texto longo
+              // ficava cortado no começo); Enter cria o próximo tópico.
+              child: CampoLeve(
+                controle: _itemCtrls[i],
+                foco: _itemFocos[i],
+                editando: editando,
+                estilo: estiloTextoDocumento(),
+                dica: editando ? 'Item da lista' : '',
+                formatadores: [SemQuebraDeLinha(() => _novoItemDepois(i))],
+                decoracao: decoracaoDocumento(editando ? 'Item da lista' : ''),
               ),
             ),
           ),
