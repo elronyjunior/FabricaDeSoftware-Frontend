@@ -15,6 +15,7 @@ import 'package:fabrica_software_app/models/treinamento.dart';
 import 'package:fabrica_software_app/providers/projetos_provider.dart';
 import 'package:fabrica_software_app/screens/Documento/Criar_Doc_Modal.dart';
 import 'package:fabrica_software_app/screens/Documento/Gerar_Codigo_Modal.dart';
+import 'package:fabrica_software_app/screens/Documento/Refatorar_Codigo_Screen.dart';
 import 'package:fabrica_software_app/screens/Documento/Visualizar_Documento_Screen.dart';
 import 'package:fabrica_software_app/screens/Gerenciar_Projetos/Styles/style_projetos.dart';
 import 'package:fabrica_software_app/screens/Gerenciar_Projetos/components/aba_codigo_projeto.dart';
@@ -368,6 +369,27 @@ class _VisualizarProjetoScreenState extends State<VisualizarProjetoScreen> {
     _carregar();
   }
 
+  /// "Refatorar com IA" numa versão do código: ao concluir, a aba Código
+  /// abre a versão nova.
+  Future<void> _refatorarCodigo(Documento d) async {
+    if (d.id == null) return;
+    final novaVersao = await mostrarDialogo<int>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => ModalRefatorarCodigo(documentoId: d.id!, nomeArquivo: d.nomeDoArquivo),
+    );
+    if (!mounted || novaVersao == null) return;
+    _mostrarVersaoNova(novaVersao);
+  }
+
+  void _mostrarVersaoNova(int id) {
+    setState(() {
+      _codigoId = id;
+      _aba = _Aba.codigo;
+    });
+    _carregar();
+  }
+
   /// Abre o documento: no editor do app (com conteúdo salvo) ou o arquivo
   /// do Google Docs (documentos antigos).
   ///
@@ -376,13 +398,26 @@ class _VisualizarProjetoScreenState extends State<VisualizarProjetoScreen> {
   /// (codigo-fonte://pendente) que nunca pode ir ao url_launcher.
   Future<void> _abrirDocumento(Documento d) async {
     if (d.id != null && (d.temConteudoEditavel || ehTipoCodigoFonte(d.tipo))) {
-      await _abrirPagina(VisualizarDocumentoScreen(
-        documentoId: d.id!,
-        nomeArquivo: d.nomeDoArquivo,
-        arquivoUrl: d.arquivoUrl,
-        nomeProjeto: p.nomeProjeto,
-        projetoWeb: projetoEhWeb(p.tipo),
-      ));
+      // O estúdio do código volta com o id da versão nova se a pessoa
+      // refatorou lá dentro.
+      final novaVersao = await Navigator.push<int>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => VisualizarDocumentoScreen(
+            documentoId: d.id!,
+            nomeArquivo: d.nomeDoArquivo,
+            arquivoUrl: d.arquivoUrl,
+            nomeProjeto: p.nomeProjeto,
+            projetoWeb: projetoEhWeb(p.tipo),
+          ),
+        ),
+      );
+      if (!mounted) return;
+      if (novaVersao != null) {
+        _mostrarVersaoNova(novaVersao);
+      } else {
+        _carregar();
+      }
       return;
     }
     await _abrirLinkExterno(d.arquivoUrl, 'Não foi possível abrir o documento.');
@@ -625,6 +660,7 @@ class _VisualizarProjetoScreenState extends State<VisualizarProjetoScreen> {
       nomeProjeto: p.nomeProjeto,
       aoSelecionar: (d) => setState(() => _codigoId = d.id),
       aoGerar: _gerarCodigo,
+      aoRefatorar: _refatorarCodigo,
       aoTelaCheia: _abrirDocumento,
       aoExcluir: _excluirDocumento,
       projetoWeb: projetoEhWeb(p.tipo),

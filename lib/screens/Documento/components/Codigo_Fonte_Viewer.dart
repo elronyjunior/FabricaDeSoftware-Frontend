@@ -66,8 +66,9 @@ class CodigoFonteViewer extends StatefulWidget {
   /// (sem Scaffold nem "Voltar"); nome, aviso de IA e ações numa linha só.
   final bool embutido;
 
-  /// Botões extras da linha de cima no modo [embutido] (versão, gerar de
-  /// novo, tela cheia...), antes das ações de publicação.
+  /// Botões extras antes das ações de publicação: na linha de cima no modo
+  /// [embutido] (versão, gerar de novo, tela cheia...) e no cabeçalho da
+  /// página no estúdio (refatorar).
   final List<Widget> acoesExtras;
 
   /// Chamado quando a publicação no GitHub muda o repositório do código.
@@ -226,7 +227,7 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
         nome: widget.nomeArquivo,
         icone: FontAwesomeIcons.code,
         status: _buildFaixaIA(),
-        acoes: [if (acoesNoCabecalho) _buildAcoesPublicacao()],
+        acoes: [...widget.acoesExtras, if (acoesNoCabecalho) _buildAcoesPublicacao()],
       ),
       corpo: corpo,
     );

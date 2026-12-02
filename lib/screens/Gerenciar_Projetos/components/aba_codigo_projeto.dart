@@ -15,8 +15,9 @@ typedef CarregarConteudoCodigo = Future<Map<String, dynamic>?> Function(int docu
 final _dataHora = DateFormat("dd/MM/yyyy 'às' HH:mm");
 
 /// Aba "Código" do Visualizar projeto com código gerado: abre direto o
-/// código (a versão escolhida ou a mais recente), com troca de versão, gerar
-/// nova versão, estúdio (tela cheia), excluir e publicar no GitHub. Sem
+/// código (a versão escolhida ou a mais recente), com troca de versão,
+/// refatorar com IA, gerar nova versão, estúdio (tela cheia), excluir e
+/// publicar no GitHub. Sem
 /// código, a aba mostra o cartão "Código do projeto" (na tela do projeto).
 class AbaCodigoProjeto extends StatelessWidget {
   const AbaCodigoProjeto({
@@ -28,6 +29,7 @@ class AbaCodigoProjeto extends StatelessWidget {
     required this.aoGerar,
     required this.aoTelaCheia,
     required this.aoExcluir,
+    this.aoRefatorar,
     this.aoPublicar,
     this.carregarConteudo,
     this.projetoWeb = false,
@@ -43,6 +45,9 @@ class AbaCodigoProjeto extends StatelessWidget {
   final VoidCallback aoGerar;
   final ValueChanged<Documento> aoTelaCheia;
   final ValueChanged<Documento> aoExcluir;
+
+  /// "Refatorar com IA" sobre a versão aberta (sem gerar do zero).
+  final ValueChanged<Documento>? aoRefatorar;
   final VoidCallback? aoPublicar;
   final CarregarConteudoCodigo? carregarConteudo;
 
@@ -64,6 +69,13 @@ class AbaCodigoProjeto extends StatelessWidget {
       acoes: [
         if (versoes.length > 1)
           _SeletorVersao(versoes: versoes, atual: documento, aoSelecionar: aoSelecionar),
+        if (aoRefatorar != null)
+          BotaoSecundarioIdv(
+            key: const Key('refatorar-codigo'),
+            rotulo: 'Refatorar com IA',
+            icone: FontAwesomeIcons.wandMagicSparkles,
+            aoTocar: () => aoRefatorar!(documento),
+          ),
         BotaoSecundarioIdv(
           rotulo: 'Gerar nova versão',
           icone: FontAwesomeIcons.code,
