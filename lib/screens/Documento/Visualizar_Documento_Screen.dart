@@ -18,6 +18,7 @@ import 'package:fabrica_software_app/screens/Gerenciar_Projetos/Styles/style_pro
 import 'package:fabrica_software_app/services/documento_pdf_builder.dart';
 import 'package:fabrica_software_app/services/documento_service.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:intl/intl.dart';
@@ -112,7 +113,8 @@ class _VisualizarDocumentoScreenState extends State<VisualizarDocumentoScreen> {
       _editorProvider?.dispose();
       _editorProvider = DocumentoEditorProvider(
           documentoId: widget.documentoId, hoverProvider: _hoverProvider);
-      await _editorProvider!.carregar();
+      // O conteúdo já veio acima: não baixa de novo (antes eram 2 pedidos).
+      _editorProvider!.carregarDe(conteudo);
       if (!mounted) return;
       setState(() => _carregando = false);
     } catch (e) {
@@ -277,13 +279,60 @@ class _EditorDocumentoState extends State<_EditorDocumento> {
     final chave = Object.hash(o.campo, o.inicio, _p.busca.atual);
     if (chave == _ultimaOcorrencia) return;
     _ultimaOcorrencia = chave;
-    final ctx = _p.ancora(o.ancora).currentContext;
+    _rolarAte(o.ancora, alinhamento: 0.15);
+  }
+
+  /// Altura medida de cada parte da folha (lista preguiçosa).
+  final Map<int, double> _alturas = {};
+
+  /// Leva a folha até a [ancora]. Se a parte ainda não foi montada (fora da
+  /// tela), pula para a posição estimada pelas alturas já medidas e ajusta
+  /// quando ela aparece.
+  void _rolarAte(String ancora, {double alinhamento = 0.1}) {
+    void ajustar(BuildContext ctx) => Scrollable.ensureVisible(ctx,
+        duration: const Duration(milliseconds: 250),
+        curve: Curves.easeOutCubic,
+        alignment: alinhamento);
+    final ctx = _p.ancora(ancora).currentContext;
     if (ctx != null) {
-      Scrollable.ensureVisible(ctx,
-          duration: const Duration(milliseconds: 250),
-          curve: Curves.easeOutCubic,
-          alignment: 0.15);
+      ajustar(ctx);
+      return;
     }
+    final doc = _p.documento;
+    if (doc == null || !_rolagem.hasClients) return;
+    final pecas = pecasDaFolha(doc,
+        editando: _p.editMode,
+        revisao: _p.modoRevisao,
+        nRevisao: _p.modoRevisao ? _p.arvoreRevisao.length : 0);
+    final alvo = indiceDaAncora(doc, pecas, ancora);
+    if (alvo == null) return;
+    // Posição estimada pelas alturas já medidas (média para as outras).
+    // Cada salto mede mais partes: recalcula até a parte ser montada.
+    void saltar() {
+      final medidas = _alturas.values;
+      final media =
+          medidas.isEmpty ? 300.0 : medidas.reduce((a, b) => a + b) / medidas.length;
+      var offset = 0.0;
+      for (var i = 0; i < alvo; i++) {
+        offset += _alturas[i] ?? media;
+      }
+      final pos = _rolagem.position;
+      _rolagem.jumpTo(offset.clamp(pos.minScrollExtent, pos.maxScrollExtent));
+    }
+
+    saltar();
+    var tentativas = 0;
+    void depois(_) {
+      if (!mounted || !_rolagem.hasClients) return;
+      final c = _p.ancora(ancora).currentContext;
+      if (c != null) {
+        ajustar(c);
+      } else if (++tentativas < 8) {
+        saltar();
+        WidgetsBinding.instance.addPostFrameCallback(depois);
+      }
+    }
+    WidgetsBinding.instance.addPostFrameCallback(depois);
   }
 
   /// Insere "[Tabela N]" no campo com o cursor.
@@ -402,13 +451,7 @@ class _EditorDocumentoState extends State<_EditorDocumento> {
   }
 
   void _irPara(int localId, DocumentoEditorProvider p) {
-    final ctx = p.ancoraDe(localId).currentContext;
-    if (ctx != null) {
-      Scrollable.ensureVisible(ctx,
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeOutCubic,
-          alignment: 0.1);
-    }
+    _rolarAte('sec:$localId');
     if (p.editMode) p.selecionar(localId);
   }
 
@@ -690,6 +733,7 @@ class _EditorDocumentoState extends State<_EditorDocumento> {
                         tituloCtrl: _tituloCtrl,
                         sumarioCtrl: _sumarioCtrl,
                         conclusaoCtrl: _conclusaoCtrl,
+                        alturas: _alturas,
                       ),
                     ),
                     if (_buscando)
@@ -736,7 +780,11 @@ class _Folha extends StatelessWidget {
     required this.tituloCtrl,
     required this.sumarioCtrl,
     required this.conclusaoCtrl,
+    required this.alturas,
   });
+
+  /// Altura medida de cada parte (para rolar até uma parte ainda não montada).
+  final Map<int, double> alturas;
 
   final ScrollController rolagem;
   final double zoom;
@@ -753,127 +801,175 @@ class _Folha extends StatelessWidget {
     final p = context.read<DocumentoEditorProvider>();
     final doc = p.documento!;
 
-    final conteudo = Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        if ((doc.tipoDocumento ?? '').isNotEmpty ||
-            (doc.versao ?? '').isNotEmpty) ...[
-          Wrap(spacing: 8, children: [
-            if ((doc.tipoDocumento ?? '').isNotEmpty)
-              TagIdv(texto: doc.tipoDocumento!, cor: StyleProjetos.laranja),
-            if ((doc.versao ?? '').isNotEmpty)
-              TagIdv(
-                  texto: 'Versão ${doc.versao}', cor: StyleProjetos.azulEscuro),
-          ]),
-          const SizedBox(height: 14),
-        ],
-        KeyedSubtree(
-          key: p.ancora('doc-topo'),
-          child: _campo(
-            editando: editando,
-            controle: tituloCtrl,
-            estilo: fonteIdv(
-                tamanho: MediaQuery.sizeOf(context).width < 700 ? 22 : 28,
-                peso: FontWeight.w700,
-                altura: 1.25),
-            dica: 'Título do documento',
-            semQuebra: true,
-          ),
-        ),
-        const SizedBox(height: 26),
-        if ((doc.sumarioExecutivo ?? '').isNotEmpty || editando) ...[
-          const _Rotulo('Sumário executivo'),
-          _campo(
-            editando: editando,
-            controle: sumarioCtrl,
-            estilo: estiloTextoDocumento(),
-            dica: 'Resumo do documento…',
-          ),
-          const SizedBox(height: 22),
-        ],
-        if (revisao) ...[
-          for (final no in p.arvoreRevisao) SecaoRevisaoWidget(no: no),
-        ] else
-          for (final secao in doc.secoes) SecaoWidget(secao: secao),
-        if (editando)
-          Padding(
-            padding: const EdgeInsets.only(top: 10, left: 4),
-            child: Wrap(spacing: 4, children: [
-              _BotaoInserir('Adicionar seção', FontAwesomeIcons.plus,
-                  p.adicionarSecaoRaiz),
-              _BotaoInserir('Adicionar tabela', FontAwesomeIcons.table,
-                  p.adicionarTabela),
-            ]),
-          ),
-        if (doc.tabelas.isNotEmpty) ...[
-          const SizedBox(height: 18),
-          for (var i = 0; i < doc.tabelas.length; i++)
-            TabelaEditavel(
-              key: ObjectKey(doc.tabelas[i]),
-              tabela: doc.tabelas[i],
-              indice: i,
+    // Partes da folha, na ordem. Só as visíveis são montadas (lista
+    // preguiçosa): um documento grande tem centenas de campos, e montar todos
+    // de uma vez travava abrir, buscar e trocar de modo.
+    final pecas = pecasDaFolha(doc, editando: editando, revisao: revisao,
+        nRevisao: revisao ? p.arvoreRevisao.length : 0);
+    final estreito = MediaQuery.sizeOf(context).width < 700;
+
+    Widget peca(_PecaFolha x) => switch (x.tipo) {
+          _TipoPeca.cabecalho => Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if ((doc.tipoDocumento ?? '').isNotEmpty ||
+                    (doc.versao ?? '').isNotEmpty) ...[
+                  Wrap(spacing: 8, children: [
+                    if ((doc.tipoDocumento ?? '').isNotEmpty)
+                      TagIdv(texto: doc.tipoDocumento!, cor: StyleProjetos.laranja),
+                    if ((doc.versao ?? '').isNotEmpty)
+                      TagIdv(
+                          texto: 'Versão ${doc.versao}',
+                          cor: StyleProjetos.azulEscuro),
+                  ]),
+                  const SizedBox(height: 14),
+                ],
+                KeyedSubtree(
+                  key: p.ancora('doc-topo'),
+                  child: _campo(
+                    editando: editando,
+                    controle: tituloCtrl,
+                    estilo: fonteIdv(
+                        tamanho: estreito ? 22 : 28,
+                        peso: FontWeight.w700,
+                        altura: 1.25),
+                    dica: 'Título do documento',
+                    semQuebra: true,
+                  ),
+                ),
+                const SizedBox(height: 26),
+                if ((doc.sumarioExecutivo ?? '').isNotEmpty || editando) ...[
+                  const _Rotulo('Sumário executivo'),
+                  _campo(
+                    editando: editando,
+                    controle: sumarioCtrl,
+                    estilo: estiloTextoDocumento(),
+                    dica: 'Resumo do documento…',
+                  ),
+                  const SizedBox(height: 22),
+                ],
+              ],
+            ),
+          _TipoPeca.secao => SecaoWidget(secao: doc.secoes[x.indice]),
+          _TipoPeca.revisao => SecaoRevisaoWidget(no: p.arvoreRevisao[x.indice]),
+          _TipoPeca.inserir => Padding(
+              padding: const EdgeInsets.only(top: 10, left: 4, bottom: 18),
+              child: Wrap(spacing: 4, children: [
+                _BotaoInserir('Adicionar seção', FontAwesomeIcons.plus,
+                    p.adicionarSecaoRaiz),
+                _BotaoInserir('Adicionar tabela', FontAwesomeIcons.table,
+                    p.adicionarTabela),
+              ]),
+            ),
+          _TipoPeca.tabela => TabelaEditavel(
+              key: ObjectKey(doc.tabelas[x.indice]),
+              tabela: doc.tabelas[x.indice],
+              indice: x.indice,
               editando: editando,
             ),
-        ],
-        if ((doc.conclusao ?? '').isNotEmpty || editando) ...[
-          const SizedBox(height: 18),
-          KeyedSubtree(
-              key: p.ancora('doc-conclusao'),
-              child: const _Rotulo('Conclusão')),
-          _campo(
-            editando: editando,
-            controle: conclusaoCtrl,
-            estilo: estiloTextoDocumento(),
-            dica: 'Conclusão do documento…',
-          ),
-        ],
-      ],
-    );
+          _TipoPeca.conclusao => Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(height: 18),
+                KeyedSubtree(
+                    key: p.ancora('doc-conclusao'),
+                    child: const _Rotulo('Conclusão')),
+                _campo(
+                  editando: editando,
+                  controle: conclusaoCtrl,
+                  estilo: estiloTextoDocumento(),
+                  dica: 'Conclusão do documento…',
+                ),
+              ],
+            ),
+        };
 
-    // Celular: margens de folha menores e sem a altura de A4 (a folha
-    // ocupava a tela toda com 72px de margem de cada lado).
-    final estreito = MediaQuery.sizeOf(context).width < 700;
-    final pagina = Container(
-      constraints: BoxConstraints(
-          minHeight: estreito ? 0 : larguraPagina * 1.414),
-      padding: estreito
-          ? const EdgeInsets.fromLTRB(20, 24, 20, 32)
-          : const EdgeInsets.fromLTRB(72, 64, 72, 72),
-      decoration: BoxDecoration(
-        color: StyleProjetos.superficie,
-        borderRadius: BorderRadius.circular(10),
-        boxShadow: [
-          BoxShadow(
-            color: StyleProjetos.azulEscuro.withOpacity(0.08),
-            blurRadius: 24,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      // Os campos são os mesmos nos dois modos (só leitura ao visualizar),
-      // então o texto continua selecionável sem a SelectionArea, que deixava
-      // a troca de modo lenta.
-      child: conteudo,
-    );
+    final margem = estreito ? 20.0 : 72.0;
+    final topo = estreito ? 24.0 : 64.0;
+    final base = estreito ? 32.0 : 72.0;
+    final corBorda = StyleProjetos.tinta(0x14);
 
-    return SingleChildScrollView(
+    // Zoom diferente de 100%: a folha inteira escalada (montada de uma vez).
+    if (zoom != 1.0) {
+      final pagina = Container(
+        constraints: BoxConstraints(minHeight: estreito ? 0 : larguraPagina * 1.414),
+        padding: EdgeInsets.fromLTRB(margem, topo, margem, base),
+        decoration: BoxDecoration(
+          color: StyleProjetos.superficie,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: corBorda),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [for (final x in pecas) peca(x)],
+        ),
+      );
+      return SingleChildScrollView(
+        controller: rolagem,
+        padding: const EdgeInsets.only(bottom: 40, left: 4, right: 4, top: 2),
+        child: Center(
+          child: SizedBox(
+            width: larguraPagina * zoom,
+            child: FittedBox(
+              fit: BoxFit.fitWidth,
+              alignment: Alignment.topCenter,
+              child: SizedBox(width: larguraPagina, child: pagina),
+            ),
+          ),
+        ),
+      );
+    }
+
+    // 100%: lista preguiçosa. Cada parte é uma faixa da mesma folha (fundo,
+    // bordas laterais; cantos arredondados na primeira e na última).
+    return ListView.builder(
+      key: const PageStorageKey('folha-documento'),
       controller: rolagem,
       padding: EdgeInsets.only(
           bottom: 40, left: estreito ? 0 : 4, right: estreito ? 0 : 4, top: 2),
-      child: Center(
-        child: SizedBox(
-          width: larguraPagina * zoom,
-          // Escala só quando o zoom não é 100% (FittedBox a 100% era um
-          // passo de layout a mais em cada tecla).
-          child: zoom == 1.0
-              ? pagina
-              : FittedBox(
-                  fit: BoxFit.fitWidth,
-                  alignment: Alignment.topCenter,
-                  child: SizedBox(width: larguraPagina, child: pagina),
+      cacheExtent: 600,
+      itemCount: pecas.length,
+      // Com chave por parte, trocar de modo (que tira/põe "Adicionar seção")
+      // só move as partes, em vez de remontar as tabelas seguintes.
+      findChildIndexCallback: (chave) {
+        final i = pecas.indexWhere((x) => ValueKey(x.chave(doc)) == chave);
+        return i < 0 ? null : i;
+      },
+      itemBuilder: (context, i) {
+        final primeira = i == 0;
+        final ultima = i == pecas.length - 1;
+        return Center(
+          key: ValueKey(pecas[i].chave(doc)),
+          child: SizedBox(
+            width: larguraPagina,
+            child: _MedirAltura(
+              aoMedir: (h) => alturas[i] = h,
+              child: Container(
+                padding: EdgeInsets.fromLTRB(
+                    margem, primeira ? topo : 0, margem, ultima ? base : 0),
+                // Documento curto: a folha mantém a altura de uma página.
+                constraints: ultima && pecas.length < 6 && !estreito
+                    ? const BoxConstraints(minHeight: 420)
+                    : null,
+                decoration: BoxDecoration(
+                  color: StyleProjetos.superficie,
+                  borderRadius: BorderRadius.vertical(
+                    top: Radius.circular(primeira ? 10 : 0),
+                    bottom: Radius.circular(ultima ? 10 : 0),
+                  ),
+                  border: Border(
+                    left: BorderSide(color: corBorda),
+                    right: BorderSide(color: corBorda),
+                    top: primeira ? BorderSide(color: corBorda) : BorderSide.none,
+                    bottom: ultima ? BorderSide(color: corBorda) : BorderSide.none,
+                  ),
                 ),
-        ),
-      ),
+                child: peca(pecas[i]),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -2053,5 +2149,92 @@ class _ReferenciaTabela extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+// =====================================================================
+// Partes da folha (lista preguiçosa)
+// =====================================================================
+
+enum _TipoPeca { cabecalho, secao, revisao, inserir, tabela, conclusao }
+
+class _PecaFolha {
+  const _PecaFolha(this.tipo, [this.indice = 0]);
+  final _TipoPeca tipo;
+  final int indice;
+
+  /// Identidade estável da parte (para a lista mover em vez de remontar).
+  String chave(DocumentoConteudo doc) => switch (tipo) {
+        _TipoPeca.secao => 'sec:${doc.secoes[indice].localId}',
+        _TipoPeca.tabela => 'tab:${doc.tabelas[indice].id}',
+        _TipoPeca.revisao => 'rev:$indice',
+        _ => tipo.name,
+      };
+}
+
+List<_PecaFolha> pecasDaFolha(DocumentoConteudo doc,
+    {required bool editando, required bool revisao, int nRevisao = 0}) {
+  return [
+    const _PecaFolha(_TipoPeca.cabecalho),
+    if (revisao)
+      for (var i = 0; i < nRevisao; i++) _PecaFolha(_TipoPeca.revisao, i)
+    else
+      for (var i = 0; i < doc.secoes.length; i++) _PecaFolha(_TipoPeca.secao, i),
+    if (editando) const _PecaFolha(_TipoPeca.inserir),
+    for (var i = 0; i < doc.tabelas.length; i++) _PecaFolha(_TipoPeca.tabela, i),
+    if ((doc.conclusao ?? '').isNotEmpty || editando)
+      const _PecaFolha(_TipoPeca.conclusao),
+  ];
+}
+
+/// Em que parte da folha está a âncora ('doc-topo', 'sec:<id>', 'tab:<id>',
+/// 'doc-conclusao'). Uma subseção leva à seção de primeiro nível dela.
+int? indiceDaAncora(DocumentoConteudo doc, List<_PecaFolha> pecas, String ancora) {
+  if (ancora == 'doc-topo') return 0;
+  if (ancora == 'doc-conclusao') {
+    final i = pecas.indexWhere((x) => x.tipo == _TipoPeca.conclusao);
+    return i < 0 ? null : i;
+  }
+  if (ancora.startsWith('tab:')) {
+    final id = ancora.substring(4);
+    final t = doc.tabelas.indexWhere((x) => '${x.id}' == id);
+    if (t < 0) return null;
+    final i = pecas.indexWhere((x) => x.tipo == _TipoPeca.tabela && x.indice == t);
+    return i < 0 ? null : i;
+  }
+  if (ancora.startsWith('sec:')) {
+    final id = int.tryParse(ancora.substring(4));
+    bool contem(SecaoDocumento s) =>
+        s.localId == id || s.subsecoes.any(contem);
+    final raiz = doc.secoes.indexWhere(contem);
+    if (raiz < 0) return null;
+    final i = pecas.indexWhere((x) =>
+        (x.tipo == _TipoPeca.secao || x.tipo == _TipoPeca.revisao) && x.indice == raiz);
+    return i < 0 ? null : i;
+  }
+  return null;
+}
+
+/// Avisa a altura do filho a cada layout (sem redesenhar nada).
+class _MedirAltura extends SingleChildRenderObjectWidget {
+  const _MedirAltura({required this.aoMedir, super.child});
+  final ValueChanged<double> aoMedir;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderMedirAltura(aoMedir);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderMedirAltura renderObject) =>
+      renderObject.aoMedir = aoMedir;
+}
+
+class _RenderMedirAltura extends RenderProxyBox {
+  _RenderMedirAltura(this.aoMedir);
+  ValueChanged<double> aoMedir;
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    aoMedir(size.height);
   }
 }
