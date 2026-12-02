@@ -271,7 +271,7 @@ void testar(String grupo, {required bool logado, required bool escuro}) {
 void main() {
   if (!temFontes) {
     test('responsividade', () {},
-        skip: 'Baixe as fontes em .dart_tool/fontes_teste');
+        skip: 'Rode: dart run tool/baixar_fontes_teste.dart');
     return;
   }
   setUpAll(carregarFontes);
