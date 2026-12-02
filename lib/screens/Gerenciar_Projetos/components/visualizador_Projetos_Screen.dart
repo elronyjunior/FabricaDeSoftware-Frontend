@@ -17,6 +17,7 @@ import 'package:fabrica_software_app/screens/Documento/Criar_Doc_Modal.dart';
 import 'package:fabrica_software_app/screens/Documento/Gerar_Codigo_Modal.dart';
 import 'package:fabrica_software_app/screens/Documento/Visualizar_Documento_Screen.dart';
 import 'package:fabrica_software_app/screens/Gerenciar_Projetos/Styles/style_projetos.dart';
+import 'package:fabrica_software_app/screens/Gerenciar_Projetos/components/aba_codigo_projeto.dart';
 import 'package:fabrica_software_app/screens/Gerenciar_Projetos/components/escala_design.dart';
 import 'package:fabrica_software_app/screens/Recursos/recursos_do_projeto.dart';
 import 'package:fabrica_software_app/screens/Relatorio/components/pecas_relatorio.dart';
@@ -75,6 +76,8 @@ class _VisualizarProjetoScreenState extends State<VisualizarProjetoScreen> {
   Map<int, Recurso> _recursos = {};
   List<Teste> _testes = [];
   List<Documento> _documentos = [];
+  // Versão aberta na aba "Código" (null = a mais recente).
+  int? _codigoId;
   List<Treinamento> _treinamentos = [];
   // Linhas cruas das rotas /requisitos-projeto/projeto/:id e
   // /tecnologias-projeto/projeto/:id (só leitura, não há model para elas).
@@ -159,6 +162,8 @@ class _VisualizarProjetoScreenState extends State<VisualizarProjetoScreen> {
       };
       _testes = (r[2] as List<Teste>?) ?? [];
       _documentos = (r[3] as List<Documento>?) ?? [];
+      // A aba "Código" vem da mesma lista de documentos.
+      if (_falhas.contains(_Aba.artefatos)) _falhas.add(_Aba.codigo);
       _treinamentos = [
         for (final t in (r[4] as List<Treinamento>?) ?? <Treinamento>[])
           if (t.projetoId == id) t
@@ -349,17 +354,18 @@ class _VisualizarProjetoScreenState extends State<VisualizarProjetoScreen> {
     );
     if (!mounted) return;
     final id = gerado?.id;
-    if (gerado == null || id == null) {
-      // A geração pode terminar com o modal fechado: atualiza a lista.
-      _carregar();
-      return;
+    // "Abrir código": a aba Código já mostra a versão nova. Sem isso, a
+    // geração pode ter terminado com o modal fechado: só atualiza a lista
+    // (e a aba mostra a mais recente).
+    if (id != null) {
+      setState(() {
+        _codigoId = id;
+        _aba = _Aba.codigo;
+      });
+    } else {
+      _codigoId = null;
     }
-    await _abrirPagina(VisualizarDocumentoScreen(
-      documentoId: id,
-      nomeArquivo: gerado.nomeDoArquivo ?? 'Código-Fonte',
-      arquivoUrl: gerado.arquivoUrl ?? '',
-      nomeProjeto: p.nomeProjeto,
-    ));
+    _carregar();
   }
 
   /// Abre o documento: no editor do app (com conteúdo salvo) ou o arquivo
@@ -538,6 +544,11 @@ class _VisualizarProjetoScreenState extends State<VisualizarProjetoScreen> {
   }
 
   Widget _conteudo(bool desktop) {
+    // Com código gerado, a aba Código abre o código direto, na altura toda.
+    if (_aba == _Aba.codigo && !_carregando && !_falhas.contains(_Aba.codigo)) {
+      final versoes = _codigos;
+      if (versoes.isNotEmpty) return _conteudoCodigo(desktop, versoes);
+    }
     return SingleChildScrollView(
       padding: desktop
           ? const EdgeInsets.fromLTRB(25, 48, 36, 32)
@@ -552,11 +563,7 @@ class _VisualizarProjetoScreenState extends State<VisualizarProjetoScreen> {
             aoExcluir: _excluirProjeto,
           ),
           SizedBox(height: desktop ? 36 : 20),
-          AbasSublinhadas(
-            rotulos: [for (final a in _Aba.values) a.rotulo],
-            atual: _aba.index,
-            aoMudar: (i) => setState(() => _aba = _Aba.values[i]),
-          ),
+          _abas(),
           const SizedBox(height: 22),
           if (_carregando)
             const Padding(
@@ -584,6 +591,69 @@ class _VisualizarProjetoScreenState extends State<VisualizarProjetoScreen> {
         ],
       ),
     );
+  }
+
+  Widget _abas() => AbasSublinhadas(
+        rotulos: [for (final a in _Aba.values) a.rotulo],
+        atual: _aba.index,
+        aoMudar: (i) => setState(() => _aba = _Aba.values[i]),
+      );
+
+  /// Aba "Código" com código gerado: sem a rolagem da página, para o
+  /// visualizador ganhar toda a altura que sobra abaixo das abas (em tela
+  /// muito baixa, rola com uma altura mínima).
+  Widget _conteudoCodigo(bool desktop, List<Documento> versoes) {
+    const alturaMinimaCodigo = 520.0;
+    final padding = desktop
+        ? const EdgeInsets.fromLTRB(25, 48, 36, 24)
+        : const EdgeInsets.fromLTRB(16, 16, 16, 12);
+    final topo = [
+      _Cabecalho(
+        projeto: p,
+        desktop: desktop,
+        aoEditar: _editarProjeto,
+        aoExcluir: _excluirProjeto,
+      ),
+      SizedBox(height: desktop ? 36 : 20),
+      _abas(),
+      const SizedBox(height: 18),
+    ];
+    final aba = AbaCodigoProjeto(
+      versoes: versoes,
+      selecionado: _codigoAberto(versoes),
+      nomeProjeto: p.nomeProjeto,
+      aoSelecionar: (d) => setState(() => _codigoId = d.id),
+      aoGerar: _gerarCodigo,
+      aoTelaCheia: _abrirDocumento,
+      aoExcluir: _excluirDocumento,
+    );
+    return LayoutBuilder(builder: (context, restricoes) {
+      // Cabeçalho + abas ocupam ~200; abaixo disso o código ficaria apertado.
+      if (restricoes.maxHeight - 200 >= alturaMinimaCodigo) {
+        return Padding(
+          padding: padding,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [...topo, Expanded(child: aba)],
+          ),
+        );
+      }
+      return SingleChildScrollView(
+        padding: padding,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [...topo, SizedBox(height: alturaMinimaCodigo, child: aba)],
+        ),
+      );
+    });
+  }
+
+  /// A versão escolhida (se ainda existir) ou a mais recente.
+  Documento? _codigoAberto(List<Documento> versoes) {
+    for (final d in versoes) {
+      if (d.id == _codigoId) return d;
+    }
+    return versoes.isEmpty ? null : versoes.first;
   }
 
   // ---------------------------------------------------------------- Resumo
@@ -1076,6 +1146,8 @@ class _VisualizarProjetoScreenState extends State<VisualizarProjetoScreen> {
 
   // ---------------------------------------------------------------- Código
 
+  /// Sem código gerado ainda (com código, [_conteudoCodigo] abre o
+  /// visualizador direto).
   Widget _abaCodigo() {
     final codigos = _codigos;
     return CartaoRelatorio(

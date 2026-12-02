@@ -815,6 +815,19 @@ class _PublicarGithubDialogState extends State<PublicarGithubDialog> {
             style: fonteIdv(tamanho: 13, cor: StyleProjetos.textoSecundario),
           ),
         ],
+        if (resultado.ci != null) ...[
+          const SizedBox(height: 10),
+          Text(
+            resultado.ci!.descricao,
+            key: const Key('resultado-ci'),
+            textAlign: TextAlign.center,
+            style: fonteIdv(
+              tamanho: 12.5,
+              cor: resultado.ci!.incluido ? StyleProjetos.textoSecundario : StyleProjetos.laranja,
+              altura: 1.4,
+            ),
+          ),
+        ],
         if (resultado.ignorados.isNotEmpty) ...[
           const SizedBox(height: 12),
           Theme(

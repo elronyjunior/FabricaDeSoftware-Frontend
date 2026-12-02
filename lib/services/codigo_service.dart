@@ -72,6 +72,11 @@ abstract class CodigoApi {
   /// GET /ai/gerar-codigo/status/:jobId (404 -> [GeracaoExpiradaException]).
   Future<StatusGeracaoCodigo> statusGeracaoCodigo(String jobId);
 
+  /// Igual a [statusGeracaoCodigo], pedindo em `parcial.arquivos` só os
+  /// arquivos a partir da posição [desde] (os que o app ainda não tem). O
+  /// padrão ignora [desde] e devolve tudo; [CodigoService] manda `?desde=N`.
+  Future<StatusGeracaoCodigo> statusGeracaoCodigoDesde(String jobId, int desde) => statusGeracaoCodigo(jobId);
+
   // --- Parâmetros do polling (sobrescreva em testes) ---
 
   Duration get intervaloPolling => const Duration(seconds: 2);
@@ -86,6 +91,8 @@ abstract class CodigoApi {
   ///
   ///  * [onIniciado] recebe o jobId e se houve reanexo (409).
   ///  * [onProgress] recebe cada status "processing" (stage + progress).
+  ///  * [onCodigoParcial] recebe o código que já saiu da IA sempre que chega
+  ///    algo novo (plano ou arquivos), para a tela mostrar em tempo real.
   ///  * [cancelamento] interrompe o acompanhamento (o job segue no servidor)
   ///    e faz o Future terminar com [GeracaoCanceladaException].
   ///
@@ -98,6 +105,7 @@ abstract class CodigoApi {
     DestinoCodigo? repositorio,
     void Function(String jobId, bool reanexado)? onIniciado,
     void Function(StatusGeracaoCodigo status)? onProgress,
+    void Function(CodigoAoVivo codigo)? onCodigoParcial,
     CancelamentoPolling? cancelamento,
   }) async {
     final inicio = await iniciarGeracaoCodigo(
@@ -109,16 +117,23 @@ abstract class CodigoApi {
     if (cancelamento?.cancelado ?? false) throw const GeracaoCanceladaException();
 
     onIniciado?.call(inicio.jobId, inicio.reanexado);
-    return acompanharGeracao(inicio.jobId, onProgress: onProgress, cancelamento: cancelamento);
+    return acompanharGeracao(
+      inicio.jobId,
+      onProgress: onProgress,
+      onCodigoParcial: onCodigoParcial,
+      cancelamento: cancelamento,
+    );
   }
 
   /// Faz o polling de um job já iniciado.
   Future<ResultadoGeracaoCodigo> acompanharGeracao(
     String jobId, {
     void Function(StatusGeracaoCodigo status)? onProgress,
+    void Function(CodigoAoVivo codigo)? onCodigoParcial,
     CancelamentoPolling? cancelamento,
   }) async {
     final intervalo = intervaloPolling;
+    final aoVivo = CodigoAoVivo();
     final maxTentativas = math.max(1, (tempoLimite.inMilliseconds / math.max(1, intervalo.inMilliseconds)).ceil());
     var falhasSeguidas = 0;
 
@@ -129,7 +144,9 @@ abstract class CodigoApi {
 
       StatusGeracaoCodigo? status;
       try {
-        status = await statusGeracaoCodigo(jobId);
+        // Só os arquivos novos (o código de dezenas de arquivos não é baixado
+        // de novo a cada consulta).
+        status = await statusGeracaoCodigoDesde(jobId, aoVivo.recebidos);
         falhasSeguidas = 0;
       } on GeracaoExpiradaException {
         rethrow;
@@ -148,6 +165,8 @@ abstract class CodigoApi {
       if (cancelado()) throw const GeracaoCanceladaException();
 
       if (status != null) {
+        // Também no último status ("done"): os arquivos finais chegam à tela.
+        if (aoVivo.aplicar(status.parcial)) onCodigoParcial?.call(aoVivo);
         if (status.concluido) {
           final resultado = status.result;
           if (resultado == null || resultado.documento == null) {
@@ -258,8 +277,12 @@ class CodigoService extends CodigoApi {
   }
 
   @override
-  Future<StatusGeracaoCodigo> statusGeracaoCodigo(String jobId) async {
-    final resposta = await _http.get('/gerar-codigo/status/${Uri.encodeComponent(jobId)}');
+  Future<StatusGeracaoCodigo> statusGeracaoCodigo(String jobId) => statusGeracaoCodigoDesde(jobId, 0);
+
+  @override
+  Future<StatusGeracaoCodigo> statusGeracaoCodigoDesde(String jobId, int desde) async {
+    final consulta = desde > 0 ? '?desde=$desde' : '';
+    final resposta = await _http.get('/gerar-codigo/status/${Uri.encodeComponent(jobId)}$consulta');
     if (resposta.statusCode == 200) {
       return StatusGeracaoCodigo.fromJson(corpoComoMapa(resposta));
     }

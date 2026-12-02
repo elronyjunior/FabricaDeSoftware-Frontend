@@ -221,6 +221,68 @@ StatusGeracaoCodigo _doneComGithub(Map<String, dynamic> github) {
   );
 }
 
+/// Fake que registra o `desde` de cada consulta (o polling incremental).
+class _ApiFalsaIncremental extends _ApiFalsa {
+  final List<int> desdes = [];
+
+  @override
+  Future<StatusGeracaoCodigo> statusGeracaoCodigoDesde(String jobId, int desde) {
+    desdes.add(desde);
+    return statusGeracaoCodigo(jobId);
+  }
+}
+
+Map<String, dynamic> _arquivoJson(String caminho, String conteudo, {String status = 'ok', String? erro}) => {
+      'caminho': caminho,
+      'linguagem': caminho.endsWith('.md') ? 'markdown' : 'javascript',
+      'descricao': 'Arquivo $caminho',
+      'conteudo': conteudo,
+      'status': status,
+      if (erro != null) 'erro': erro,
+    };
+
+Map<String, dynamic> _parcialJson(int desde, List<Map<String, dynamic>> arquivos) => {
+      'formato': 'codigo',
+      'titulo': 'Código-Fonte - Loja Virtual',
+      'stack': ['Node.js'],
+      'camadas': [
+        {
+          'nome': 'Base',
+          'arquivos': ['src/db.js', 'src/app.js'],
+        },
+        {
+          'nome': 'Docs',
+          'arquivos': ['README.md'],
+        },
+      ],
+      'arquivos': arquivos,
+      'desde': desde,
+      'total_arquivos': desde + arquivos.length,
+    };
+
+StatusGeracaoCodigo _processingComParcial(int desde, List<Map<String, dynamic>> arquivos) {
+  return StatusGeracaoCodigo(
+    id: 'job-1',
+    status: 'processing',
+    stage: 'gerando_codigo',
+    progress: ProgressoGeracao(camada: 1, camadasTotal: 2, camadaNome: 'Base', arquivosConcluidos: desde + arquivos.length, arquivosTotal: 3),
+    parcial: ParcialGeracao.fromJson(_parcialJson(desde, arquivos)),
+  );
+}
+
+StatusGeracaoCodigo _doneComParcial(int desde, List<Map<String, dynamic>> arquivos) {
+  final base = _done(total: 3, problemas: 0);
+  return StatusGeracaoCodigo(
+    id: base.id,
+    status: base.status,
+    stage: base.stage,
+    result: base.result,
+    parcial: ParcialGeracao.fromJson(_parcialJson(desde, arquivos)),
+  );
+}
+
+String _caminhoAoVivo(WidgetTester tester) => tester.widget<Text>(find.byKey(const Key('caminho-arquivo'))).data!;
+
 Future<void> _carregarFormulario(WidgetTester tester) async {
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 300));
@@ -915,6 +977,138 @@ void main() {
       await _avancar(tester);
       expect(find.text('80 arquivos gerados, 5 com problema'), findsOneWidget);
       expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('código em tempo real', () {
+    testWidgets('mostra o plano e cada arquivo assim que fica pronto, pedindo só os novos', (tester) async {
+      final api = _ApiFalsaIncremental()
+        ..statuses.addAll([
+          _processingComParcial(0, [_arquivoJson('src/db.js', 'const db = 1;')]),
+          _processingComParcial(1, [_arquivoJson('src/app.js', 'const app = 2;')]),
+          _doneComParcial(2, [_arquivoJson('README.md', '# Loja')]),
+        ]);
+      await _abrirModal(tester, api);
+      await _carregarFormulario(tester);
+      await _tocarGerar(tester);
+      await tester.pump();
+
+      // O formulário dá lugar ao código: lista do plano + o arquivo pronto.
+      expect(find.byKey(const Key('ao-vivo')), findsOneWidget);
+      expect(find.text('Stack do projeto'), findsNothing);
+      expect(find.text('Ao vivo · 1 de 3 arquivos prontos'), findsOneWidget);
+      expect(find.byKey(const Key('ao-vivo-README.md')), findsOneWidget); // ainda falta
+      expect(_caminhoAoVivo(tester), 'src/db.js');
+      expect(find.textContaining('const db = 1;'), findsOneWidget);
+
+      // Chega o próximo: a tela acompanha o mais recente.
+      await _avancar(tester);
+      expect(find.text('Ao vivo · 2 de 3 arquivos prontos'), findsOneWidget);
+      expect(_caminhoAoVivo(tester), 'src/app.js');
+
+      // Escolher um arquivo para de seguir; "Seguir o mais recente" volta.
+      await tester.tap(find.byKey(const Key('ao-vivo-src/db.js')));
+      await tester.pump();
+      expect(_caminhoAoVivo(tester), 'src/db.js');
+      await tester.tap(find.byKey(const Key('ao-vivo-seguir')));
+      await tester.pump();
+      expect(_caminhoAoVivo(tester), 'src/app.js');
+      expect(find.byKey(const Key('ao-vivo-seguir')), findsNothing);
+
+      // Arquivo que ainda não saiu não abre.
+      await tester.tap(find.byKey(const Key('ao-vivo-README.md')));
+      await tester.pump();
+      expect(_caminhoAoVivo(tester), 'src/app.js');
+
+      await _avancar(tester);
+      expect(find.text('Código gerado!'), findsOneWidget);
+      expect(find.byKey(const Key('ao-vivo')), findsNothing);
+      // Cada consulta pediu só o que faltava.
+      expect(api.desdes, [0, 1, 2]);
+    });
+
+    testWidgets('arquivo com falha aparece marcado na lista e com a faixa de erro', (tester) async {
+      final api = _ApiFalsaIncremental()
+        ..statuses.addAll([
+          _processingComParcial(0, [_arquivoJson('src/db.js', '', status: 'falhou', erro: 'A IA não respondeu')]),
+          _done(),
+        ]);
+      await _abrirModal(tester, api);
+      await _carregarFormulario(tester);
+      await _tocarGerar(tester);
+      await tester.pump();
+
+      expect(find.byKey(const Key('aviso-falhou')), findsOneWidget);
+      expect(find.textContaining('A IA não respondeu'), findsOneWidget);
+    });
+
+    testWidgets('antes do plano (ou com backend antigo) continua o formulário travado', (tester) async {
+      final api = _ApiFalsa()..statuses.addAll([_processing('planejando_arquitetura'), _done()]);
+      await _abrirModal(tester, api);
+      await _carregarFormulario(tester);
+      await _tocarGerar(tester);
+      await tester.pump();
+
+      expect(find.byKey(const Key('ao-vivo')), findsNothing);
+      expect(find.text('Stack do projeto'), findsOneWidget);
+    });
+
+    testWidgets('em tela estreita a lista fica acima do código, sem estourar', (tester) async {
+      final api = _ApiFalsa()
+        ..statuses.addAll([
+          _processingComParcial(0, [_arquivoJson('src/db.js', 'const umaLinhaBemComprida = "${'x' * 300}";')]),
+          _done(),
+        ]);
+      await _abrirModal(tester, api, tamanho: const Size(390, 800));
+      await _carregarFormulario(tester);
+      await _tocarGerar(tester);
+      await tester.pump();
+
+      expect(find.byKey(const Key('ao-vivo')), findsOneWidget);
+      final lista = tester.getRect(find.byKey(const Key('ao-vivo-lista')));
+      final codigo = tester.getRect(find.byKey(const Key('caminho-arquivo')));
+      expect(lista.bottom, lessThanOrEqualTo(codigo.top));
+      expect(tester.takeException(), isNull);
+    });
+  });
+
+  group('workflow do GitHub Actions no resultado', () {
+    Future<void> gerarComGithub(WidgetTester tester, Map<String, dynamic> ci) async {
+      final api = _ApiFalsa()
+        ..statuses.add(_doneComGithub({
+          'ok': true,
+          'publicados': 24,
+          'repositorio': {
+            'url': 'https://github.com/maria/loja-virtual',
+            'owner': 'maria',
+            'nome': 'loja-virtual',
+            'branch': 'main',
+            'commit_sha': 'abc1234567',
+          },
+          'ci': ci,
+        }));
+      await _abrirModal(tester, api, github: GithubApiFalsa());
+      await _carregarFormulario(tester);
+      await _escolherDestino(tester, 'Repositório novo');
+      await _tocarGerar(tester);
+      await _avancar(tester);
+    }
+
+    testWidgets('CI incluído: avisa que o workflow foi junto', (tester) async {
+      await gerarComGithub(tester, {'incluido': true, 'caminho': '.github/workflows/fabrica-ci.yml'});
+
+      expect(find.byKey(const Key('resultado-ci')), findsOneWidget);
+      expect(find.textContaining('Workflow do GitHub Actions incluído (.github/workflows/fabrica-ci.yml)'), findsOneWidget);
+    });
+
+    testWidgets('CI de fora: mostra o motivo (ex.: reconectar o GitHub)', (tester) async {
+      await gerarComGithub(tester, {
+        'incluido': false,
+        'motivo': 'A conexão com o GitHub não tem permissão para workflows do Actions. Desconecte e conecte o GitHub de novo.',
+      });
+
+      expect(find.textContaining('Sem workflow do GitHub Actions'), findsOneWidget);
+      expect(find.textContaining('conecte o GitHub de novo'), findsOneWidget);
     });
   });
 }

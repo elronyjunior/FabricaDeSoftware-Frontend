@@ -846,6 +846,9 @@ class ResultadoGithubGeracao {
   final String? repositorioUrl;
   final int publicados;
 
+  /// Se o workflow do GitHub Actions (CI) foi junto; null em backends antigos.
+  final ResultadoCi? ci;
+
   const ResultadoGithubGeracao({
     required this.ok,
     this.repositorio,
@@ -853,6 +856,7 @@ class ResultadoGithubGeracao {
     this.message,
     this.repositorioUrl,
     this.publicados = 0,
+    this.ci,
   });
 
   static ResultadoGithubGeracao? tryFromJson(dynamic json) {
@@ -866,6 +870,7 @@ class ResultadoGithubGeracao {
       message: lerTextoOpcional(mapa['message']),
       repositorioUrl: lerTextoOpcional(mapa['repositorio_url']),
       publicados: lerInt(mapa['publicados']) ?? 0,
+      ci: ResultadoCi.tryFromJson(mapa['ci']),
     );
   }
 
@@ -921,6 +926,10 @@ class StatusGeracaoCodigo {
   final String? error;
   final ResultadoGeracaoCodigo? result;
 
+  /// O código que já saiu da IA (plano + arquivos a partir de `desde`); null
+  /// antes do plano ou em backends antigos.
+  final ParcialGeracao? parcial;
+
   const StatusGeracaoCodigo({
     this.id = '',
     this.status = 'processing',
@@ -928,11 +937,13 @@ class StatusGeracaoCodigo {
     this.progress,
     this.error,
     this.result,
+    this.parcial,
   });
 
   factory StatusGeracaoCodigo.fromJson(Map<String, dynamic> json) {
     final progress = lerMapa(json['progress']);
     final result = lerMapa(json['result']);
+    final parcial = lerMapa(json['parcial']);
     return StatusGeracaoCodigo(
       id: lerString(json['id']) ?? '',
       status: lerTextoOpcional(json['status'])?.toLowerCase() ?? 'processing',
@@ -940,6 +951,7 @@ class StatusGeracaoCodigo {
       progress: progress != null ? ProgressoGeracao.fromJson(progress) : null,
       error: lerTextoOpcional(json['error']),
       result: result != null ? ResultadoGeracaoCodigo.fromJson(result) : null,
+      parcial: parcial != null ? ParcialGeracao.fromJson(parcial) : null,
     );
   }
 
@@ -951,4 +963,147 @@ class StatusGeracaoCodigo {
   double? get fracao => progress?.fracao;
 
   String get rotulo => rotuloEtapaGeracao(stage, progress);
+}
+
+// ---------------------------------------------------------------------------
+// Código em tempo real (enquanto a geração anda) e CI da publicação
+// ---------------------------------------------------------------------------
+
+/// `parcial` do status do job: o plano (título, stack, camadas) e os arquivos
+/// que já ficaram prontos, a partir da posição [desde] da lista do servidor
+/// (o app pede só os que ainda não tem, com `?desde=N`).
+class ParcialGeracao {
+  /// Plano + o trecho de arquivos desta resposta.
+  final CodigoFonte codigo;
+  final int desde;
+
+  /// Quantos arquivos existem ao todo no servidor.
+  final int totalArquivos;
+
+  const ParcialGeracao({required this.codigo, this.desde = 0, this.totalArquivos = 0});
+
+  factory ParcialGeracao.fromJson(Map<String, dynamic> json) {
+    final codigo = CodigoFonte.fromJson(json);
+    final lido = lerInt(json['desde']) ?? 0;
+    final desde = lido < 0 ? 0 : lido;
+    return ParcialGeracao(
+      codigo: codigo,
+      desde: desde,
+      totalArquivos: lerInt(json['total_arquivos']) ?? desde + codigo.arquivos.length,
+    );
+  }
+}
+
+/// Junta os pedaços de [ParcialGeracao] que chegam a cada consulta do status
+/// num [CodigoFonte] que a tela mostra enquanto a geração anda.
+///
+/// O servidor manda os arquivos numa lista que só cresce; um arquivo refeito
+/// na verificação de consistência aparece de novo (a versão mais recente
+/// vale). [recebidos] é quantos itens dessa lista o app já tem: é o `desde`
+/// da próxima consulta.
+class CodigoAoVivo {
+  CodigoFonte _plano = const CodigoFonte();
+  final Map<String, ArquivoCodigo> _arquivos = <String, ArquivoCodigo>{};
+  int _recebidos = 0;
+  String? _ultimo;
+  bool _temPlano = false;
+
+  int get recebidos => _recebidos;
+
+  /// Caminho do último arquivo que chegou (a tela o acompanha).
+  String? get ultimo => _ultimo;
+
+  /// O plano já chegou (antes dele não há nada para mostrar).
+  bool get temPlano => _temPlano;
+
+  /// Caminhos do plano, na ordem das camadas, mais os arquivos que chegaram
+  /// sem estar nele (criados na verificação de consistência).
+  List<String> get planejados {
+    final caminhos = <String>[
+      for (final camada in _plano.camadas) ...camada.arquivos,
+    ];
+    final conhecidos = caminhos.toSet();
+    for (final caminho in _arquivos.keys) {
+      if (conhecidos.add(caminho)) caminhos.add(caminho);
+    }
+    return caminhos;
+  }
+
+  bool estaPronto(String caminho) => _arquivos.containsKey(caminho);
+
+  ArquivoCodigo? arquivo(String caminho) => _arquivos[caminho];
+
+  int get totalProntos => _arquivos.length;
+
+  /// O código até agora, com os arquivos prontos na ordem do plano.
+  CodigoFonte get codigo => CodigoFonte(
+        titulo: _plano.titulo,
+        stack: _plano.stack,
+        resumoArquitetura: _plano.resumoArquitetura,
+        convencoes: _plano.convencoes,
+        camadas: _plano.camadas,
+        arquivos: [
+          for (final caminho in planejados)
+            if (_arquivos[caminho] != null) _arquivos[caminho]!,
+        ],
+      );
+
+  /// Aplica um pedaço vindo do servidor. Devolve true se algo mudou.
+  ///
+  /// Se o pedaço não continua de onde o app parou (ex.: veio tudo de novo,
+  /// com desde 0, porque o app se reanexou a outro job), recomeça a partir
+  /// dele.
+  bool aplicar(ParcialGeracao? parcial) {
+    if (parcial == null) return false;
+    var mudou = false;
+
+    if (!_temPlano || parcial.codigo.camadas.length != _plano.camadas.length) {
+      if (parcial.codigo.camadas.isNotEmpty || parcial.codigo.stack.isNotEmpty) {
+        _plano = parcial.codigo;
+        _temPlano = true;
+        mudou = true;
+      }
+    }
+
+    if (parcial.desde != _recebidos) {
+      if (parcial.desde != 0) return mudou; // buraco: espera a próxima consulta
+      _arquivos.clear();
+      _recebidos = 0;
+      _ultimo = null;
+      mudou = true;
+    }
+
+    for (final arquivo in parcial.codigo.arquivos) {
+      _arquivos[arquivo.caminho] = arquivo;
+      _ultimo = arquivo.caminho;
+      mudou = true;
+    }
+    _recebidos += parcial.codigo.arquivos.length;
+    return mudou;
+  }
+}
+
+/// `ci` da publicação: se o workflow do GitHub Actions (fabrica-ci.yml) foi
+/// junto com o código e, se não foi, por quê.
+class ResultadoCi {
+  final bool incluido;
+  final String? caminho;
+  final String? motivo;
+
+  const ResultadoCi({required this.incluido, this.caminho, this.motivo});
+
+  static ResultadoCi? tryFromJson(dynamic json) {
+    final mapa = lerMapa(json);
+    if (mapa == null) return null;
+    return ResultadoCi(
+      incluido: lerBool(mapa['incluido']) ?? false,
+      caminho: lerTextoOpcional(mapa['caminho']),
+      motivo: lerTextoOpcional(mapa['motivo']),
+    );
+  }
+
+  /// Frase curta para a tela.
+  String get descricao => incluido
+      ? 'Workflow do GitHub Actions incluído (${caminho ?? '.github/workflows'}): ele instala, compila e roda os testes a cada push.'
+      : 'Sem workflow do GitHub Actions: ${motivo ?? 'não foi incluído.'}';
 }
