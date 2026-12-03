@@ -334,7 +334,8 @@ Future<T?> _abrirDialogo<T>({
   final camada = CamadaModal.navegador.currentState;
   final dentroDaCamada = camada != null &&
       Navigator.maybeOf(context, rootNavigator: true) == camada;
-  if (dentroDaCamada) {
+  // Sem a camada na árvore (ex.: tela montada sozinha), o diálogo comum.
+  if (dentroDaCamada || camada == null) {
     return showDialog<T>(
       context: context,
       builder: builder,
