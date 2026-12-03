@@ -595,7 +595,7 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
       ];
       if (!mounted) return;
       if (!automatico) {
-        await showDialog<void>(
+        await mostrarDialogo<void>(
           context: context,
           builder: (_) => DialogoResultadoRefatoracao(resultado: resultado, publicou: true),
         );
@@ -641,7 +641,7 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
           tipo: TipoAviso.info);
       return;
     }
-    final publicar = await showDialog<bool>(
+    final publicar = await mostrarDialogo<bool>(
       context: context,
       builder: (_) => DialogoSalvarRefatoracao(
         mudancas: controle.mudancas,
@@ -655,7 +655,7 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
     try {
       final resultado = await controle.concluir(publicar: publicar);
       if (!mounted) return;
-      await showDialog<void>(
+      await mostrarDialogo<void>(
         context: context,
         builder: (_) => DialogoResultadoRefatoracao(resultado: resultado, publicou: publicar),
       );
@@ -672,7 +672,7 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
     final controle = _refatoracao;
     if (controle == null) return;
     final n = controle.mudancas.length;
-    final sair = await showDialog<bool>(
+    final sair = await mostrarDialogo<bool>(
       context: context,
       builder: (ctx) => ConfirmacaoIdv(
         titulo: 'Descartar as mudanças?',
