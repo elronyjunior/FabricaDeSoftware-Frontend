@@ -54,6 +54,10 @@ class ChatIAPanel extends StatefulWidget {
   /// Pedidos prontos mostrados na conversa vazia; tocar envia o pedido.
   final List<String> sugestoes;
 
+  /// Quando não-nulo, o registro "Editou (arquivo)" vira um atalho para o
+  /// arquivo (ex.: o estúdio mostra a mudança dele).
+  final ValueChanged<String>? aoTocarArquivo;
+
   const ChatIAPanel({
     super.key,
     required this.mensagens,
@@ -65,6 +69,7 @@ class ChatIAPanel extends StatefulWidget {
     this.raio = 14,
     this.subtitulo = 'Converse para ajustar o projeto.',
     this.sugestoes = const [],
+    this.aoTocarArquivo,
   });
 
   @override
@@ -304,28 +309,39 @@ class _ChatIAPanelState extends State<ChatIAPanel> {
 
   Widget _registroAlteracao(String arquivo, bool desfeita) {
     final cor = CoresIdv.textoSecundario;
+    final aoTocar = desfeita || widget.aoTocarArquivo == null
+        ? null
+        : () => widget.aoTocarArquivo!(arquivo);
     return Padding(
       key: Key('chat-registro-alteracao-$arquivo'),
       padding: const EdgeInsets.only(left: 36, bottom: 4),
-      child: Row(
-        children: [
-          Icon(desfeita ? FontAwesomeIcons.rotateLeft : FontAwesomeIcons.penToSquare,
-              size: 11, color: cor),
-          const SizedBox(width: 8),
-          Text(desfeita ? 'Desfez ' : 'Editou ',
-              style: fonteIdv(tamanho: 12.5, cor: cor)),
-          Flexible(
-            child: Text(
-              arquivo,
-              overflow: TextOverflow.ellipsis,
-              style: GoogleFonts.robotoMono(
-                fontSize: 12,
-                color: desfeita ? cor : CoresIdv.texto,
-                decoration: desfeita ? TextDecoration.lineThrough : null,
+      child: InkWell(
+        onTap: aoTocar,
+        borderRadius: BorderRadius.circular(6),
+        child: Row(
+          children: [
+            Icon(
+                desfeita
+                    ? FontAwesomeIcons.rotateLeft
+                    : FontAwesomeIcons.penToSquare,
+                size: 11,
+                color: cor),
+            const SizedBox(width: 8),
+            Text(desfeita ? 'Desfez ' : 'Editou ',
+                style: fonteIdv(tamanho: 12.5, cor: cor)),
+            Flexible(
+              child: Text(
+                arquivo,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.robotoMono(
+                  fontSize: 12,
+                  color: desfeita ? cor : CoresIdv.texto,
+                  decoration: desfeita ? TextDecoration.lineThrough : null,
+                ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

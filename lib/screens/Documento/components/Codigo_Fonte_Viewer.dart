@@ -7,15 +7,19 @@ import 'package:fabrica_software_app/Widgets/Modal_de_criacao/components/Chat_IA
 import 'package:fabrica_software_app/Widgets/Modal_de_criacao/components/idv_formulario.dart';
 import 'package:fabrica_software_app/Widgets/Modal_de_criacao/components/painel_idv.dart';
 import 'package:fabrica_software_app/models/codigo_fonte.dart';
+import 'package:fabrica_software_app/models/refatoracao.dart';
 import 'package:fabrica_software_app/screens/Documento/components/Publicar_GitHub_Dialog.dart';
 import 'package:fabrica_software_app/screens/Documento/estudio/analise_codigo.dart';
 import 'package:fabrica_software_app/screens/Documento/estudio/quadro_html.dart';
+import 'package:fabrica_software_app/screens/Documento/estudio/refatoracao_estudio.dart';
 import 'package:fabrica_software_app/screens/Documento/components/moldura_documento.dart';
 import 'package:fabrica_software_app/screens/Gerenciar_Projetos/Styles/style_projetos.dart';
 import 'package:fabrica_software_app/services/github_service.dart';
+import 'package:fabrica_software_app/services/refatoracao_service.dart';
 import 'package:fabrica_software_app/utils/abrir_url.dart';
 import 'package:fabrica_software_app/utils/destaque_sintaxe.dart';
 import 'package:fabrica_software_app/utils/json_tolerante.dart';
+import 'package:fabrica_software_app/utils/mensagem_erro.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
@@ -89,9 +93,14 @@ class CodigoFonteViewer extends StatefulWidget {
   /// rotas da API). Sem ele, o estúdio fica só com Código e Detalhes.
   final String? tipoProjeto;
 
+  /// Chamado com o id da versão nova quando a refatoração do assistente é
+  /// salva (o estúdio passa a mostrar essa versão).
+  final ValueChanged<int>? aoNovaVersao;
+
   /// Injetáveis para testes.
   final GithubApi? githubService;
   final AbrirUrlExterna? abrirUrl;
+  final RefatoracaoApi? refatoracaoApi;
 
   const CodigoFonteViewer({
     super.key,
@@ -105,8 +114,10 @@ class CodigoFonteViewer extends StatefulWidget {
     this.aoPublicar,
     this.aceitaPages = false,
     this.tipoProjeto,
+    this.aoNovaVersao,
     this.githubService,
     this.abrirUrl,
+    this.refatoracaoApi,
   });
 
   @override
@@ -133,30 +144,99 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
   /// não mexeu (abre sozinho só em tela larga).
   bool? _assistenteAberto;
   int _recarregar = 0;
+
+  /// Refatoração pelo assistente (só no estúdio) e a cópia de trabalho que
+  /// já está na tela.
+  ControleRefatoracao? _refatoracao;
+  int _copiaNaTela = 0;
+  CodigoFonte? _codigoCache;
+  final Map<String, GlobalKey> _chavesRevisao = {};
+
+  /// O código na tela: o da versão com as mudanças já aceitas por cima.
+  CodigoFonte get _codigo {
+    final controle = _refatoracao;
+    if (controle == null || controle.versaoCopia == 0) return widget.codigo;
+    return _codigoCache ??= codigoComCopiaDeTrabalho(widget.codigo, controle);
+  }
+
   PreviaMontada? _previaCache;
   List<EndpointEncontrado>? _endpointsCache;
 
-  PreviaMontada get _previa => _previaCache ??= montarPrevia(widget.codigo.arquivos);
-  List<EndpointEncontrado> get _endpoints => _endpointsCache ??= extrairEndpoints(widget.codigo.arquivos);
+  PreviaMontada get _previa => _previaCache ??= montarPrevia(_codigo.arquivos);
+  List<EndpointEncontrado> get _endpoints => _endpointsCache ??= extrairEndpoints(_codigo.arquivos);
 
   @override
   void initState() {
     super.initState();
+    _criarRefatoracao();
     _inicializar();
   }
 
   @override
   void didUpdateWidget(covariant CodigoFonteViewer oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!identical(oldWidget.codigo, widget.codigo)) _inicializar();
+    if (oldWidget.documentoId != widget.documentoId) {
+      _encerrarRefatoracao();
+      _criarRefatoracao();
+    }
+    if (!identical(oldWidget.codigo, widget.codigo)) {
+      _codigoCache = null;
+      _inicializar();
+    }
+  }
+
+  @override
+  void dispose() {
+    _encerrarRefatoracao();
+    super.dispose();
+  }
+
+  /// O assistente só existe no estúdio (modo embutido).
+  void _criarRefatoracao() {
+    if (!widget.embutido || widget.documentoId <= 0) return;
+    _refatoracao = ControleRefatoracao(documentoId: widget.documentoId, api: widget.refatoracaoApi)
+      ..addListener(_aoMudarRefatoracao);
+    _copiaNaTela = 0;
+    _codigoCache = null;
+  }
+
+  void _encerrarRefatoracao() {
+    final controle = _refatoracao;
+    if (controle == null) return;
+    controle.removeListener(_aoMudarRefatoracao);
+    controle.dispose();
+    _refatoracao = null;
+    _chavesRevisao.clear();
+  }
+
+  /// Mudança aceita: a árvore, o arquivo aberto e a prévia passam a mostrar
+  /// a cópia de trabalho (mesma aba, mesmo arquivo se ele ainda existe).
+  void _aoMudarRefatoracao() {
+    if (!mounted) return;
+    final controle = _refatoracao!;
+    for (final a in controle.proposta?.arquivos ?? const <ArquivoProposta>[]) {
+      _chavesRevisao.putIfAbsent(a.caminho, GlobalKey.new);
+    }
+    setState(() {
+      if (controle.versaoCopia == _copiaNaTela) return;
+      _copiaNaTela = controle.versaoCopia;
+      _codigoCache = null;
+      final caminho = _selecionado?.caminho;
+      _raiz = construirArvoreArquivos(_codigo.arquivos);
+      _selecionado = _codigo.arquivos.where((a) => a.caminho == caminho).firstOrNull ?? _arquivoInicial();
+      _linhas = aplanarArvore(_raiz, _pastasAbertas);
+      _previaCache = null;
+      _endpointsCache = null;
+      _recarregar++;
+    });
   }
 
   void _inicializar() {
-    _raiz = construirArvoreArquivos(widget.codigo.arquivos);
+    _raiz = construirArvoreArquivos(_codigo.arquivos);
     _selecionado = _arquivoInicial();
     _pastasAbertas = pastasIniciaisAbertas(_raiz, caminhoArquivo: _selecionado?.caminho);
     _linhas = aplanarArvore(_raiz, _pastasAbertas);
-    _repositorio = widget.codigo.repositorio;
+    _repositorio = _codigo.repositorio;
     _previaCache = null;
     _endpointsCache = null;
     _visualizacao = visualizacaoDoTipo(widget.tipoProjeto);
@@ -166,7 +246,7 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
 
   /// README (se houver) ou o primeiro arquivo que não falhou.
   ArquivoCodigo? _arquivoInicial() {
-    final arquivos = widget.codigo.arquivos;
+    final arquivos = _codigo.arquivos;
     if (arquivos.isEmpty) return null;
     for (final arquivo in arquivos) {
       if (arquivo.nome.toLowerCase().startsWith('readme') && arquivo.pasta.isEmpty && !arquivo.falhou) {
@@ -196,7 +276,7 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
   String _nomeBaseParaRepositorio() {
     final projeto = widget.nomeProjeto?.trim();
     if (projeto != null && projeto.isNotEmpty) return projeto;
-    final titulo = widget.codigo.titulo.trim();
+    final titulo = _codigo.titulo.trim();
     if (titulo.isNotEmpty) return titulo;
     return widget.nomeArquivo;
   }
@@ -244,14 +324,20 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
 
     final corpo = _buildCorpo(acoesNoCabecalho);
     if (widget.embutido) {
-      return Column(
-        key: const Key('codigo-embutido'),
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _buildBarraFerramentas(),
-          const SizedBox(height: 12),
-          Expanded(child: corpo),
-        ],
+      return PopScope(
+        canPop: !(_refatoracao?.temPendencias ?? false),
+        onPopInvokedWithResult: (saiu, _) {
+          if (!saiu) _confirmarSaida();
+        },
+        child: Column(
+          key: const Key('codigo-embutido'),
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _buildBarraFerramentas(),
+            const SizedBox(height: 12),
+            Expanded(child: corpo),
+          ],
+        ),
       );
     }
 
@@ -290,6 +376,14 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
           icone: FontAwesomeIcons.wandMagicSparkles,
           cor: _assistenteVisivel ? StyleProjetos.laranja : null,
           aoTocar: () => setState(() => _assistenteAberto = !_assistenteVisivel),
+        ),
+      if ((_refatoracao?.mudancas.length ?? 0) > 0)
+        BotaoPrincipalIdv(
+          key: const Key('btn-salvar-refatoracao'),
+          rotulo: 'Salvar versão (${_refatoracao!.mudancas.length})',
+          icone: FontAwesomeIcons.floppyDisk,
+          carregando: _refatoracao!.ocupado && _refatoracao!.proposta == null,
+          aoTocar: _salvarRefatoracao,
         ),
       const SizedBox(width: 6),
       _buildAcoesPublicacao(compacta: true),
@@ -339,28 +433,138 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
     );
   }
 
-  /// Espaço reservado para o assistente que vai alterar o site por pedidos
-  /// à IA. Ainda não existe no sistema: só mostra o lugar, sem fazer nada.
-  /// Aberto pelo botão da barra; sem escolha, abre sozinho em tela larga.
+  /// Assistente de IA do estúdio: pedidos de mudança no código (a
+  /// refatoração). Aberto pelo botão da barra; sem escolha, abre sozinho em
+  /// tela larga.
   bool get _assistenteVisivel =>
       widget.embutido && (_assistenteAberto ?? MediaQuery.sizeOf(context).width >= 1200);
 
   Widget _comAssistente(Widget conteudo) {
-    if (!_assistenteVisivel) return conteudo;
+    // Aviso de regra ou proposta esperando resposta: a revisão fica no lugar
+    // do código (ou da prévia).
+    final controle = _refatoracao;
+    final principal = controle != null && controle.emRevisao
+        ? PainelRevisaoRefatoracao(controle: controle, aoAplicar: _aceitarProposta, chaves: _chavesRevisao)
+        : conteudo;
+    if (!_assistenteVisivel) return principal;
     return LayoutBuilder(
       builder: (context, c) {
         // Tela estreita: o assistente cobre a prévia (o botão da barra fecha).
-        if (c.maxWidth < 700) return const _AssistenteEmBreve();
+        if (c.maxWidth < 700) return _buildAssistente();
         return Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(child: conteudo),
+            Expanded(child: principal),
             const SizedBox(width: 16),
-            SizedBox(width: c.maxWidth >= 1000 ? 320 : 280, child: const _AssistenteEmBreve()),
+            SizedBox(width: c.maxWidth >= 1000 ? 320 : 280, child: _buildAssistente()),
           ],
         );
       },
     );
+  }
+
+  Widget _buildAssistente() {
+    final controle = _refatoracao;
+    final site = temPrevia(_visualizacao);
+    return ChatIAPanel(
+      key: const Key('assistente-ia'),
+      mensagens: controle?.mensagens ?? const [],
+      isLoading: controle?.pensando ?? false,
+      onEnviar: (texto) => controle?.enviar(texto),
+      placeholder: site ? 'Ex.: mude o botão para verde' : 'Ex.: corrija o import que falta em server.dart',
+      subtitulo: site
+          ? 'Peça mudanças no site e revise antes de aceitar.'
+          : 'Peça mudanças no código e revise antes de aceitar.',
+      avisoDesabilitado: controle == null ? 'O assistente precisa de uma versão salva do código.' : null,
+      sugestoes: site
+          ? const ['Mude as cores do site', 'Adicione uma seção de contato']
+          : const ['Revise os imports e as versões das dependências', 'Adicione testes para a lógica principal'],
+      aoTocarArquivo: _irParaArquivo,
+    );
+  }
+
+  /// "Editou (arquivo)" na conversa: com a proposta aberta, rola até o
+  /// arquivo; depois de aceita, abre o arquivo no código.
+  void _irParaArquivo(String caminho) {
+    final controle = _refatoracao;
+    if (controle != null && controle.proposta != null) {
+      final alvo = _chavesRevisao[caminho]?.currentContext;
+      if (alvo != null) Scrollable.ensureVisible(alvo, duration: const Duration(milliseconds: 250));
+      return;
+    }
+    final arquivo = _codigo.arquivos.where((a) => a.caminho == caminho).firstOrNull;
+    if (arquivo == null) return;
+    setState(() {
+      _aba = _AbaEstudio.codigo;
+      _selecionado = arquivo;
+      _pastasAbertas.addAll(pastasIniciaisAbertas(_raiz, caminhoArquivo: caminho));
+      _linhas = aplanarArvore(_raiz, _pastasAbertas);
+    });
+  }
+
+  Future<void> _aceitarProposta({required bool tudo}) async {
+    final controle = _refatoracao;
+    if (controle == null) return;
+    final erro = await controle.aplicar(tudo: tudo);
+    if (erro != null && mounted) avisar(context, erro, tipo: TipoAviso.info);
+  }
+
+  /// "Salvar versão": confirma os commits, salva a versão nova e o estúdio
+  /// passa a mostrá-la.
+  Future<void> _salvarRefatoracao() async {
+    final controle = _refatoracao;
+    final sessao = controle?.sessao;
+    if (controle == null || sessao == null || controle.mudancas.isEmpty || controle.ocupado) return;
+    if (controle.pensando || controle.conflito != null) {
+      avisar(context, 'Espere a IA terminar o pedido (ou responda ao aviso de regra) antes de salvar.',
+          tipo: TipoAviso.info);
+      return;
+    }
+    final publicar = await showDialog<bool>(
+      context: context,
+      builder: (_) => DialogoSalvarRefatoracao(
+        mudancas: controle.mudancas,
+        repositorioUrl: sessao.repositorioUrl,
+        branch: sessao.branch,
+        podePublicar: sessao.podePublicar,
+        propostaAberta: controle.proposta != null,
+      ),
+    );
+    if (publicar == null || !mounted) return;
+    try {
+      final resultado = await controle.concluir(publicar: publicar);
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (_) => DialogoResultadoRefatoracao(resultado: resultado, publicou: publicar),
+      );
+      widget.aoNovaVersao?.call(resultado.documentoId);
+    } catch (erro) {
+      if (mounted) avisar(context, mensagemDeErro(erro));
+    }
+  }
+
+  /// Sair do estúdio com mudança aceita e não salva (ou a IA trabalhando)
+  /// pede confirmação.
+  Future<void> _confirmarSaida() async {
+    final controle = _refatoracao;
+    if (controle == null) return;
+    final n = controle.mudancas.length;
+    final sair = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => ConfirmacaoIdv(
+        titulo: 'Descartar as mudanças?',
+        mensagem: n > 0
+            ? '${n == 1 ? 'A mudança aceita ainda não foi salva' : 'As $n mudanças aceitas ainda não foram salvas'}. '
+                'Sair agora descarta tudo e nada vai para o GitHub.'
+            : 'A IA ainda está trabalhando no pedido. Sair agora descarta o pedido.',
+        rotuloAcao: 'Descartar',
+        aoConfirmar: () => Navigator.pop(ctx, true),
+      ),
+    );
+    if (sair != true || !mounted) return;
+    controle.descartar();
+    Navigator.of(context).pop();
   }
 
   /// Topo dos detalhes no estúdio: o que antes ficava no bloco de cima
@@ -629,7 +833,7 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
   }
 
   void _abrirArquivo(String caminho) {
-    final arquivo = widget.codigo.arquivos.where((a) => a.caminho == caminho).firstOrNull;
+    final arquivo = _codigo.arquivos.where((a) => a.caminho == caminho).firstOrNull;
     if (arquivo == null) return;
     setState(() {
       _selecionado = arquivo;
@@ -712,12 +916,12 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
   /// O título só aparece nos detalhes quando é diferente do nome já mostrado
   /// no cabeçalho.
   bool get _tituloDiferenteDoNome {
-    final titulo = widget.codigo.titulo.trim();
+    final titulo = _codigo.titulo.trim();
     return titulo.isNotEmpty && titulo != widget.nomeArquivo.trim();
   }
 
   bool get _temDetalhes {
-    final codigo = widget.codigo;
+    final codigo = _codigo;
     return _tituloDiferenteDoNome ||
         _repositorio != null ||
         codigo.resumoArquitetura.trim().isNotEmpty ||
@@ -728,7 +932,7 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
   /// Stack, números e repositório numa linha (rola para o lado se faltar
   /// espaço).
   Widget _buildInfoLinha() {
-    final codigo = widget.codigo;
+    final codigo = _codigo;
     final repositorio = _repositorio;
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
@@ -812,7 +1016,7 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
   /// O que sai da barra: título (se diferente do nome), repositório,
   /// resumo da arquitetura, camadas e convenções.
   Widget _buildDetalhes() {
-    final codigo = widget.codigo;
+    final codigo = _codigo;
     final resumo = codigo.resumoArquitetura.trim();
     final estiloSecao = fonteIdv(tamanho: 13, peso: FontWeight.w600);
 
@@ -875,7 +1079,7 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
   }
 
   String _linhaResumo() {
-    final codigo = widget.codigo;
+    final codigo = _codigo;
     final total = codigo.totalArquivos;
     final partes = <String>[total == 1 ? '1 arquivo' : '$total arquivos'];
 
@@ -1084,7 +1288,7 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
   }
 
   Widget _buildSeletorArvore() {
-    final total = widget.codigo.totalArquivos;
+    final total = _codigo.totalArquivos;
     return Container(
       decoration: StyleProjetos.painel(raio: 14),
       clipBehavior: Clip.antiAlias,
@@ -1125,7 +1329,7 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
 
   /// Painel da árvore no mesmo formato da "Estrutura" do editor.
   Widget _buildPainelArvore() {
-    final codigo = widget.codigo;
+    final codigo = _codigo;
     final problemas = codigo.arquivosComProblema;
 
     return Container(
@@ -1265,7 +1469,7 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
       );
     }
     // A key recria o painel (e zera a rolagem) a cada arquivo selecionado.
-    return PainelCodigoArquivo(key: ValueKey(arquivo.caminho), arquivo: arquivo);
+    return PainelCodigoArquivo(key: ValueKey('${arquivo.caminho}#$_copiaNaTela'), arquivo: arquivo);
   }
 }
 
@@ -1672,92 +1876,6 @@ class _SemPrevia extends StatelessWidget {
           ),
         ),
       ),
-    );
-  }
-}
-
-/// TEMPORÁRIO: liga uma demonstração do chat (conversa de exemplo e
-/// respostas prontas, sem chamar a IA nem o back). Voltar para false antes de
-/// subir: aí o painel fica desligado ("Indisponível por enquanto").
-const bool demonstracaoAssistente = false;
-
-/// Assistente de IA do estúdio ("peça mudanças no site"), no mesmo visual do
-/// chat de criar projetos ([ChatIAPanel]). Ainda não existe no back: fica
-/// desligado, a não ser na [demonstracaoAssistente].
-class _AssistenteEmBreve extends StatefulWidget {
-  const _AssistenteEmBreve();
-
-  @override
-  State<_AssistenteEmBreve> createState() => _AssistenteEmBreveState();
-}
-
-class _AssistenteEmBreveState extends State<_AssistenteEmBreve> {
-  bool _pensando = false;
-  late final List<ChatMensagem> _mensagens = demonstracaoAssistente
-      ? [
-          ChatMensagem(texto: 'Deixe o botão "Agendar agora" verde.', deUsuario: true),
-          _resposta(
-            'Pronto! Troquei a cor do botão principal para verde e ajustei o tom ao passar o mouse.',
-            ['css/estilo.css'],
-          ),
-          ChatMensagem(texto: 'Agora mostre o telefone da clínica no rodapé.', deUsuario: true),
-          _resposta(
-            'Adicionei o telefone (11) 4002-8922 no rodapé, ao lado do nome da clínica. Veja na prévia.',
-            ['index.html', 'css/estilo.css'],
-          ),
-        ]
-      : [];
-
-  /// Resposta da IA com o registro dos arquivos alterados e o desfazer.
-  ChatMensagem _resposta(String texto, List<String> arquivos, {bool desfeita = false}) {
-    late final ChatMensagem msg;
-    msg = ChatMensagem(
-      texto: texto,
-      deUsuario: false,
-      arquivosAlterados: arquivos,
-      desfeita: desfeita,
-      aoDesfazer: () => _desfazer(msg),
-    );
-    return msg;
-  }
-
-  // Demonstração: só marca como desfeita (não mexe no código de verdade).
-  void _desfazer(ChatMensagem msg) {
-    final i = _mensagens.indexOf(msg);
-    if (i < 0) return;
-    setState(() => _mensagens[i] = _resposta(msg.texto, msg.arquivosAlterados, desfeita: true));
-  }
-
-  Future<void> _enviar(String texto) async {
-    setState(() {
-      _mensagens.add(ChatMensagem(texto: texto, deUsuario: true));
-      _pensando = true;
-    });
-    await Future.delayed(const Duration(milliseconds: 1200));
-    if (!mounted) return;
-    setState(() {
-      _pensando = false;
-      _mensagens.add(_resposta(
-        'Isto é uma demonstração: quando o recurso existir, eu altero os arquivos do site e a prévia '
-        'atualiza aqui ao lado. Sempre guardo a versão anterior para você poder desfazer.',
-        ['index.html'],
-      ));
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return ChatIAPanel(
-      key: const Key('assistente-em-breve'),
-      mensagens: _mensagens,
-      isLoading: _pensando,
-      onEnviar: _enviar,
-      placeholder: 'Ex.: mude o botão para verde',
-      subtitulo: 'Peça mudanças no site e veja na prévia.',
-      avisoDesabilitado: demonstracaoAssistente
-          ? null
-          : 'Em breve você vai poder pedir à IA para alterar o site e ver o resultado na prévia.',
-      sugestoes: const ['Mude as cores do site', 'Adicione uma seção de contato'],
     );
   }
 }

@@ -32,6 +32,7 @@ class AbaCodigoProjeto extends StatelessWidget {
     this.carregarConteudo,
     this.aceitaPages = false,
     this.tipoProjeto,
+    this.aoNovaVersao,
   });
 
   /// Documentos "Código-Fonte" do projeto, do mais recente para o mais antigo.
@@ -53,6 +54,9 @@ class AbaCodigoProjeto extends StatelessWidget {
   /// Tipo do projeto: escolhe as abas do estúdio (prévia web, rotas...).
   final String? tipoProjeto;
 
+  /// A refatoração do assistente salvou uma versão nova (id dela).
+  final ValueChanged<int>? aoNovaVersao;
+
   @override
   Widget build(BuildContext context) {
     final documento = selecionado;
@@ -66,6 +70,7 @@ class AbaCodigoProjeto extends StatelessWidget {
       aoPublicar: aoPublicar,
       aceitaPages: aceitaPages,
       tipoProjeto: tipoProjeto,
+      aoNovaVersao: aoNovaVersao,
       acoes: [
         if (versoes.length > 1) _SeletorVersao(versoes: versoes, atual: documento, aoSelecionar: aoSelecionar),
         BotaoIconeIdv(
@@ -102,6 +107,7 @@ class _CodigoDoDocumento extends StatefulWidget {
     this.aoPublicar,
     this.aceitaPages = false,
     this.tipoProjeto,
+    this.aoNovaVersao,
   });
 
   final Documento documento;
@@ -112,6 +118,7 @@ class _CodigoDoDocumento extends StatefulWidget {
   final VoidCallback? aoPublicar;
   final bool aceitaPages;
   final String? tipoProjeto;
+  final ValueChanged<int>? aoNovaVersao;
 
   @override
   State<_CodigoDoDocumento> createState() => _CodigoDoDocumentoState();
@@ -184,6 +191,7 @@ class _CodigoDoDocumentoState extends State<_CodigoDoDocumento> {
       aoPublicar: widget.aoPublicar == null ? null : (_) => widget.aoPublicar!(),
       aceitaPages: widget.aceitaPages,
       tipoProjeto: widget.tipoProjeto,
+      aoNovaVersao: widget.aoNovaVersao,
     );
   }
 }

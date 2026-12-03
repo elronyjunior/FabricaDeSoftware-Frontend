@@ -6,7 +6,8 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 /// Estúdio de código do projeto (botão "Entrar no estúdio" ao lado de
 /// "Editar projeto"): o código gerado na tela toda, com as opções dentro
-/// (versões, gerar nova versão, excluir, publicar, ver site, prévia web).
+/// (versões, gerar nova versão, excluir, publicar, ver site, prévia web) e o
+/// assistente de IA, que refatora o código a pedido.
 ///
 /// As versões vêm da tela do projeto: depois de gerar ou excluir, ela
 /// recarrega e o estúdio lê a lista de novo. Sem nenhuma versão (excluiu a
@@ -104,6 +105,8 @@ class _EstudioCodigoScreenState extends State<EstudioCodigoScreen> {
         aoPublicar: () => widget.recarregar(),
         aceitaPages: widget.aceitaPages,
         tipoProjeto: widget.tipoProjeto,
+        // A refatoração salva uma versão nova: o estúdio passa a mostrá-la.
+        aoNovaVersao: (id) => _atualizar(abrir: id),
       ),
     );
   }
