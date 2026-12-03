@@ -127,6 +127,9 @@ class CodigoFonteViewer extends StatefulWidget {
 /// Conversa do assistente esperando a versão nova abrir (id do documento).
 final Map<int, List<ChatMensagem>> _conversasDasVersoesNovas = {};
 
+/// Aba do estúdio aberta quando a versão nova foi criada (id do documento).
+final Map<int, _AbaEstudio> _abaDasVersoesNovas = {};
+
 class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
   // A árvore é construída UMA vez (e quando as pastas abrem/fecham só a lista
   // achatada é recalculada): o conteúdo dos arquivos pode ter dezenas de KB e
@@ -271,7 +274,10 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
     _previaCache = null;
     _endpointsCache = null;
     _visualizacao = visualizacaoDoTipo(widget.tipoProjeto);
-    _aba = _abasEstudio.first;
+    // Versão nova saída do estúdio (salvar, publicar, editar à mão): fica na
+    // mesma aba em que a pessoa estava.
+    final abaAnterior = _abaDasVersoesNovas.remove(widget.documentoId);
+    _aba = abaAnterior != null && _abasEstudio.contains(abaAnterior) ? abaAnterior : _abasEstudio.first;
     _dispositivo = _visualizacao == VisualizacaoProjeto.mobile ? _Dispositivo.celular : _Dispositivo.computador;
   }
 
@@ -594,6 +600,7 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
           builder: (_) => DialogoResultadoRefatoracao(resultado: resultado, publicou: true),
         );
       }
+      _abaDasVersoesNovas[resultado.documentoId] = _aba;
       widget.aoNovaVersao?.call(resultado.documentoId);
     } catch (erro) {
       if (mounted) avisar(context, mensagemDeErro(erro));
@@ -615,6 +622,7 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
       if (!mounted) return;
       avisar(context, 'Mudança salva numa versão nova. Use "Publicar novamente" para enviar ao GitHub.',
           tipo: TipoAviso.sucesso);
+      _abaDasVersoesNovas[resultado.documentoId] = _aba;
       widget.aoNovaVersao?.call(resultado.documentoId);
     } catch (erro) {
       // Sem salvar, o botão "Salvar versão" continua na barra.
@@ -651,6 +659,7 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
         context: context,
         builder: (_) => DialogoResultadoRefatoracao(resultado: resultado, publicou: publicar),
       );
+      _abaDasVersoesNovas[resultado.documentoId] = _aba;
       widget.aoNovaVersao?.call(resultado.documentoId);
     } catch (erro) {
       if (mounted) avisar(context, mensagemDeErro(erro));
