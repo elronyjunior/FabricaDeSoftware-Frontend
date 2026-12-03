@@ -204,11 +204,6 @@ class _SeletorVersao extends StatelessWidget {
   final Documento atual;
   final ValueChanged<Documento> aoSelecionar;
 
-  /// No botão: só a data e a hora ("03/12 18:28").
-  static String _curto(Documento d) => d.dataCriacao == null
-      ? d.nomeDoArquivo
-      : 'v. ${_dataHora.format(d.dataCriacao!.toLocal()).replaceAll(RegExp(r'/\d{4}'), '').replaceAll(' às', '')}';
-
   static String rotulo(Documento d) =>
       d.dataCriacao == null ? d.nomeDoArquivo : 'Versão de ${_dataHora.format(d.dataCriacao!.toLocal())}';
 
@@ -216,7 +211,7 @@ class _SeletorVersao extends StatelessWidget {
   Widget build(BuildContext context) {
     return PopupMenuButton<Documento>(
       key: const Key('seletor-versao-codigo'),
-      tooltip: 'Trocar de versão',
+      tooltip: 'Versões · ${rotulo(atual)}',
       onSelected: aoSelecionar,
       color: Colors.white,
       surfaceTintColor: Colors.white,
@@ -249,25 +244,12 @@ class _SeletorVersao extends StatelessWidget {
             ),
           ),
       ],
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: StyleProjetos.tinta(0x1F)),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(FontAwesomeIcons.clockRotateLeft, size: 11, color: StyleProjetos.azulEscuro),
-            const SizedBox(width: 6),
-            Text(
-              '${_curto(atual)} · ${versoes.length}',
-              style: fonteIdv(tamanho: 12, peso: FontWeight.w500),
-            ),
-            const SizedBox(width: 2),
-            Icon(Icons.expand_more, size: 16, color: StyleProjetos.azulEscuro),
-          ],
+      // Só o ícone, igual aos outros botões da barra; o menu abre ao tocar.
+      child: IgnorePointer(
+        child: BotaoIconeIdv(
+          dica: '',
+          icone: FontAwesomeIcons.clockRotateLeft,
+          aoTocar: () {},
         ),
       ),
     );
