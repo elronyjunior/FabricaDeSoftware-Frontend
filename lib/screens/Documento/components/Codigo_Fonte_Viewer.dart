@@ -1,16 +1,25 @@
 // ignore_for_file: file_names
 
+import 'dart:math' as math;
+
 import 'package:fabrica_software_app/Widgets/Layout_principal/layout_principal.dart';
+import 'package:fabrica_software_app/Widgets/Modal_de_criacao/components/Chat_IA_Panel.dart';
 import 'package:fabrica_software_app/Widgets/Modal_de_criacao/components/idv_formulario.dart';
 import 'package:fabrica_software_app/Widgets/Modal_de_criacao/components/painel_idv.dart';
 import 'package:fabrica_software_app/models/codigo_fonte.dart';
+import 'package:fabrica_software_app/models/refatoracao.dart';
 import 'package:fabrica_software_app/screens/Documento/components/Publicar_GitHub_Dialog.dart';
+import 'package:fabrica_software_app/screens/Documento/estudio/analise_codigo.dart';
+import 'package:fabrica_software_app/screens/Documento/estudio/quadro_html.dart';
+import 'package:fabrica_software_app/screens/Documento/estudio/refatoracao_estudio.dart';
 import 'package:fabrica_software_app/screens/Documento/components/moldura_documento.dart';
 import 'package:fabrica_software_app/screens/Gerenciar_Projetos/Styles/style_projetos.dart';
 import 'package:fabrica_software_app/services/github_service.dart';
+import 'package:fabrica_software_app/services/refatoracao_service.dart';
 import 'package:fabrica_software_app/utils/abrir_url.dart';
 import 'package:fabrica_software_app/utils/destaque_sintaxe.dart';
 import 'package:fabrica_software_app/utils/json_tolerante.dart';
+import 'package:fabrica_software_app/utils/mensagem_erro.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
@@ -66,10 +75,13 @@ class CodigoFonteViewer extends StatefulWidget {
   /// (sem Scaffold nem "Voltar"); nome, aviso de IA e ações numa linha só.
   final bool embutido;
 
-  /// Botões extras antes das ações de publicação: na linha de cima no modo
-  /// [embutido] (versão, gerar de novo, tela cheia...) e no cabeçalho da
-  /// página no estúdio (refatorar).
+  /// Botões extras da linha de cima no modo [embutido] (versão, gerar de
+  /// novo, tela cheia...), antes das ações de publicação.
   final List<Widget> acoesExtras;
+
+  /// Botão de excluir a versão (modo [embutido]): fica depois dos outros
+  /// ícones, antes dos botões de publicação.
+  final Widget? acaoExcluir;
 
   /// Chamado quando a publicação no GitHub muda o repositório do código.
   final ValueChanged<RepositorioGithub>? aoPublicar;
@@ -77,9 +89,18 @@ class CodigoFonteViewer extends StatefulWidget {
   /// O projeto tem tela (não é API): a publicação oferece o GitHub Pages.
   final bool aceitaPages;
 
+  /// Tipo do projeto (Web, API, Mobile...): escolhe as abas (prévia web,
+  /// rotas da API). Sem ele, o estúdio fica só com Código e Detalhes.
+  final String? tipoProjeto;
+
+  /// Chamado com o id da versão nova quando a refatoração do assistente é
+  /// salva (o estúdio passa a mostrar essa versão).
+  final ValueChanged<int>? aoNovaVersao;
+
   /// Injetáveis para testes.
   final GithubApi? githubService;
   final AbrirUrlExterna? abrirUrl;
+  final RefatoracaoApi? refatoracaoApi;
 
   const CodigoFonteViewer({
     super.key,
@@ -89,10 +110,14 @@ class CodigoFonteViewer extends StatefulWidget {
     this.nomeProjeto,
     this.embutido = false,
     this.acoesExtras = const [],
+    this.acaoExcluir,
     this.aoPublicar,
     this.aceitaPages = false,
+    this.tipoProjeto,
+    this.aoNovaVersao,
     this.githubService,
     this.abrirUrl,
+    this.refatoracaoApi,
   });
 
   @override
@@ -109,31 +134,119 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
   ArquivoCodigo? _selecionado;
   RepositorioGithub? _repositorio;
   bool _arvoreAberta = false; // só no layout estreito
-  bool _detalhesAbertos = false;
+
+  // Estúdio: aba aberta, tamanho da prévia e o que é calculado do código.
+  late VisualizacaoProjeto _visualizacao;
+  late _AbaEstudio _aba;
+  _Dispositivo _dispositivo = _Dispositivo.computador;
+
+  /// Assistente de IA aberto ou fechado pelo botão da barra; `null` = ainda
+  /// não mexeu (abre sozinho só em tela larga).
+  bool? _assistenteAberto;
+  int _recarregar = 0;
+
+  /// Refatoração pelo assistente (só no estúdio) e a cópia de trabalho que
+  /// já está na tela.
+  ControleRefatoracao? _refatoracao;
+  int _copiaNaTela = 0;
+  CodigoFonte? _codigoCache;
+  final Map<String, GlobalKey> _chavesRevisao = {};
+
+  /// O código na tela: o da versão com as mudanças já aceitas por cima.
+  CodigoFonte get _codigo {
+    final controle = _refatoracao;
+    if (controle == null || controle.versaoCopia == 0) return widget.codigo;
+    return _codigoCache ??= codigoComCopiaDeTrabalho(widget.codigo, controle);
+  }
+
+  PreviaMontada? _previaCache;
+  List<EndpointEncontrado>? _endpointsCache;
+
+  PreviaMontada get _previa => _previaCache ??= montarPrevia(_codigo.arquivos);
+  List<EndpointEncontrado> get _endpoints => _endpointsCache ??= extrairEndpoints(_codigo.arquivos);
 
   @override
   void initState() {
     super.initState();
+    _criarRefatoracao();
     _inicializar();
   }
 
   @override
   void didUpdateWidget(covariant CodigoFonteViewer oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!identical(oldWidget.codigo, widget.codigo)) _inicializar();
+    if (oldWidget.documentoId != widget.documentoId) {
+      _encerrarRefatoracao();
+      _criarRefatoracao();
+    }
+    if (!identical(oldWidget.codigo, widget.codigo)) {
+      _codigoCache = null;
+      _inicializar();
+    }
+  }
+
+  @override
+  void dispose() {
+    _encerrarRefatoracao();
+    super.dispose();
+  }
+
+  /// O assistente só existe no estúdio (modo embutido).
+  void _criarRefatoracao() {
+    if (!widget.embutido || widget.documentoId <= 0) return;
+    _refatoracao = ControleRefatoracao(documentoId: widget.documentoId, api: widget.refatoracaoApi)
+      ..addListener(_aoMudarRefatoracao);
+    _copiaNaTela = 0;
+    _codigoCache = null;
+  }
+
+  void _encerrarRefatoracao() {
+    final controle = _refatoracao;
+    if (controle == null) return;
+    controle.removeListener(_aoMudarRefatoracao);
+    controle.dispose();
+    _refatoracao = null;
+    _chavesRevisao.clear();
+  }
+
+  /// Mudança aceita: a árvore, o arquivo aberto e a prévia passam a mostrar
+  /// a cópia de trabalho (mesma aba, mesmo arquivo se ele ainda existe).
+  void _aoMudarRefatoracao() {
+    if (!mounted) return;
+    final controle = _refatoracao!;
+    for (final a in controle.proposta?.arquivos ?? const <ArquivoProposta>[]) {
+      _chavesRevisao.putIfAbsent(a.caminho, GlobalKey.new);
+    }
+    setState(() {
+      if (controle.versaoCopia == _copiaNaTela) return;
+      _copiaNaTela = controle.versaoCopia;
+      _codigoCache = null;
+      final caminho = _selecionado?.caminho;
+      _raiz = construirArvoreArquivos(_codigo.arquivos);
+      _selecionado = _codigo.arquivos.where((a) => a.caminho == caminho).firstOrNull ?? _arquivoInicial();
+      _linhas = aplanarArvore(_raiz, _pastasAbertas);
+      _previaCache = null;
+      _endpointsCache = null;
+      _recarregar++;
+    });
   }
 
   void _inicializar() {
-    _raiz = construirArvoreArquivos(widget.codigo.arquivos);
+    _raiz = construirArvoreArquivos(_codigo.arquivos);
     _selecionado = _arquivoInicial();
     _pastasAbertas = pastasIniciaisAbertas(_raiz, caminhoArquivo: _selecionado?.caminho);
     _linhas = aplanarArvore(_raiz, _pastasAbertas);
-    _repositorio = widget.codigo.repositorio;
+    _repositorio = _codigo.repositorio;
+    _previaCache = null;
+    _endpointsCache = null;
+    _visualizacao = visualizacaoDoTipo(widget.tipoProjeto);
+    _aba = _abasEstudio.first;
+    _dispositivo = _visualizacao == VisualizacaoProjeto.mobile ? _Dispositivo.celular : _Dispositivo.computador;
   }
 
   /// README (se houver) ou o primeiro arquivo que não falhou.
   ArquivoCodigo? _arquivoInicial() {
-    final arquivos = widget.codigo.arquivos;
+    final arquivos = _codigo.arquivos;
     if (arquivos.isEmpty) return null;
     for (final arquivo in arquivos) {
       if (arquivo.nome.toLowerCase().startsWith('readme') && arquivo.pasta.isEmpty && !arquivo.falhou) {
@@ -163,7 +276,7 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
   String _nomeBaseParaRepositorio() {
     final projeto = widget.nomeProjeto?.trim();
     if (projeto != null && projeto.isNotEmpty) return projeto;
-    final titulo = widget.codigo.titulo.trim();
+    final titulo = _codigo.titulo.trim();
     if (titulo.isNotEmpty) return titulo;
     return widget.nomeArquivo;
   }
@@ -211,14 +324,20 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
 
     final corpo = _buildCorpo(acoesNoCabecalho);
     if (widget.embutido) {
-      return Column(
-        key: const Key('codigo-embutido'),
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          _buildCabecalhoEmbutido(),
-          const SizedBox(height: 10),
-          Expanded(child: corpo),
-        ],
+      return PopScope(
+        canPop: !(_refatoracao?.temPendencias ?? false),
+        onPopInvokedWithResult: (saiu, _) {
+          if (!saiu) _confirmarSaida();
+        },
+        child: Column(
+          key: const Key('codigo-embutido'),
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _buildBarraFerramentas(),
+            const SizedBox(height: 12),
+            Expanded(child: corpo),
+          ],
+        ),
       );
     }
 
@@ -227,87 +346,549 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
         nome: widget.nomeArquivo,
         icone: FontAwesomeIcons.code,
         status: _buildFaixaIA(),
-        acoes: [...widget.acoesExtras, if (acoesNoCabecalho) _buildAcoesPublicacao()],
+        acoes: [if (acoesNoCabecalho) _buildAcoesPublicacao()],
       ),
       corpo: corpo,
     );
   }
 
-  /// Linha de cima do modo embutido: nome + aviso de IA à esquerda; ações
-  /// extras e de publicação à direita (quebram para baixo em tela estreita).
-  Widget _buildCabecalhoEmbutido() {
-    return Wrap(
-      key: const Key('cabecalho-codigo-embutido'),
-      alignment: WrapAlignment.spaceBetween,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      spacing: 12,
-      runSpacing: 8,
-      children: [
-        ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 460),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                widget.nomeArquivo,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: fonteIdv(tamanho: 17, peso: FontWeight.w700),
-              ),
-              const SizedBox(height: 2),
-              _buildFaixaIA(),
-            ],
-          ),
+  /// Barra do estúdio: abas (Prévia web, Rotas, Código, Detalhes) à
+  /// esquerda e as ações (versão, gerar, excluir, publicação) à direita;
+  /// em tela estreita as ações descem para a linha de baixo.
+  Widget _buildBarraFerramentas() {
+    final site = _repositorio?.publicado == true && arquivoUrlAbrivel(_repositorio!.pagesUrl)
+        ? _repositorio!.pagesUrl
+        : null;
+    final acoes = [
+      ...widget.acoesExtras,
+      if (site != null)
+        BotaoIconeIdv(
+          key: const Key('btn-ver-site'),
+          dica: 'Ver site',
+          icone: FontAwesomeIcons.globe,
+          aoTocar: () => _abrirSite(site),
         ),
-        Wrap(
-          spacing: 10,
-          runSpacing: 8,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [...widget.acoesExtras, _buildAcoesPublicacao()],
+      if (widget.acaoExcluir != null) widget.acaoExcluir!,
+      if (widget.embutido)
+        BotaoIconeIdv(
+          key: const Key('btn-assistente'),
+          dica: _assistenteVisivel ? 'Fechar assistente de IA' : 'Abrir assistente de IA',
+          icone: FontAwesomeIcons.wandMagicSparkles,
+          cor: _assistenteVisivel ? StyleProjetos.laranja : null,
+          aoTocar: () => setState(() => _assistenteAberto = !_assistenteVisivel),
         ),
-      ],
-    );
-  }
-
-  Widget _buildCorpo(bool acoesNoCabecalho) {
+      if ((_refatoracao?.mudancas.length ?? 0) > 0)
+        BotaoPrincipalIdv(
+          key: const Key('btn-salvar-refatoracao'),
+          rotulo: 'Salvar versão (${_refatoracao!.mudancas.length})',
+          icone: FontAwesomeIcons.floppyDisk,
+          carregando: _refatoracao!.ocupado && _refatoracao!.proposta == null,
+          aoTocar: _salvarRefatoracao,
+        ),
+      const SizedBox(width: 6),
+      _buildAcoesPublicacao(compacta: true),
+    ];
     return LayoutBuilder(
-        builder: (context, restricoes) {
-          // Pela largura da tela, como o editor de documentos.
-          final largo = MediaQuery.sizeOf(context).width >= larguraMinimaLayoutLargo;
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
+      key: const Key('cabecalho-codigo-embutido'),
+      builder: (context, c) {
+        // Celular: as ações descem para a linha de baixo.
+        if (c.maxWidth < 900) {
+          return Wrap(
+            spacing: 16,
+            runSpacing: 10,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              // Uma linha só (stack + resumo); o resto fica em "Detalhes",
-              // para o código ganhar a altura da tela. Barra e detalhes rolam
-              // juntos se passarem de 40% da altura (celular com o aviso de
-              // envio incompleto e os detalhes abertos), sem esmagar o código.
-              ConstrainedBox(
-                constraints: BoxConstraints(maxHeight: restricoes.maxHeight * 0.4),
-                child: SingleChildScrollView(
-                  key: const Key('topo-codigo'),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
+              _buildAbas(),
+              Wrap(spacing: 10, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: acoes),
+            ],
+          );
+        }
+        // Na mesma linha das abas, encostadas à direita (encolhem um pouco
+        // se a tela não couber tudo).
+        return Row(
+          children: [
+            _buildAbas(),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Align(
+                alignment: Alignment.centerRight,
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerRight,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
-                      _buildBarraResumo(comAcoes: !acoesNoCabecalho),
-                      if (_detalhesAbertos && _temDetalhes) ...[
-                        const SizedBox(height: 8),
-                        Container(
-                          key: const Key('detalhes-codigo'),
-                          decoration: StyleProjetos.painel(raio: 14),
-                          clipBehavior: Clip.antiAlias,
-                          child: _buildDetalhes(),
-                        ),
+                      for (var i = 0; i < acoes.length; i++) ...[
+                        if (i > 0) const SizedBox(width: 10),
+                        acoes[i],
                       ],
                     ],
                   ),
                 ),
               ),
-              const SizedBox(height: 10),
-              Expanded(child: largo ? _buildLayoutLargo() : _buildLayoutEstreito()),
-            ],
-          );
-        },
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  /// Assistente de IA do estúdio: pedidos de mudança no código (a
+  /// refatoração). Aberto pelo botão da barra; sem escolha, abre sozinho em
+  /// tela larga.
+  bool get _assistenteVisivel =>
+      widget.embutido && (_assistenteAberto ?? MediaQuery.sizeOf(context).width >= 1200);
+
+  Widget _comAssistente(Widget conteudo) {
+    // Aviso de regra ou proposta esperando resposta: a revisão fica no lugar
+    // do código (ou da prévia).
+    final controle = _refatoracao;
+    final principal = controle != null && controle.emRevisao
+        ? PainelRevisaoRefatoracao(controle: controle, aoAplicar: _aceitarProposta, chaves: _chavesRevisao)
+        : conteudo;
+    if (!_assistenteVisivel) return principal;
+    return LayoutBuilder(
+      builder: (context, c) {
+        // Tela estreita: o assistente cobre a prévia (o botão da barra fecha).
+        if (c.maxWidth < 700) return _buildAssistente();
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(child: principal),
+            const SizedBox(width: 16),
+            SizedBox(width: c.maxWidth >= 1000 ? 320 : 280, child: _buildAssistente()),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildAssistente() {
+    final controle = _refatoracao;
+    final site = temPrevia(_visualizacao);
+    return ChatIAPanel(
+      key: const Key('assistente-ia'),
+      mensagens: controle?.mensagens ?? const [],
+      isLoading: controle?.pensando ?? false,
+      onEnviar: (texto) => controle?.enviar(texto),
+      placeholder: site ? 'Ex.: mude o botão para verde' : 'Ex.: corrija o import que falta em server.dart',
+      subtitulo: site
+          ? 'Peça mudanças no site e revise antes de aceitar.'
+          : 'Peça mudanças no código e revise antes de aceitar.',
+      avisoDesabilitado: controle == null ? 'O assistente precisa de uma versão salva do código.' : null,
+      sugestoes: site
+          ? const ['Mude as cores do site', 'Adicione uma seção de contato']
+          : const ['Revise os imports e as versões das dependências', 'Adicione testes para a lógica principal'],
+      aoTocarArquivo: _irParaArquivo,
+    );
+  }
+
+  /// "Editou (arquivo)" na conversa: com a proposta aberta, rola até o
+  /// arquivo; depois de aceita, abre o arquivo no código.
+  void _irParaArquivo(String caminho) {
+    final controle = _refatoracao;
+    if (controle != null && controle.proposta != null) {
+      final alvo = _chavesRevisao[caminho]?.currentContext;
+      if (alvo != null) Scrollable.ensureVisible(alvo, duration: const Duration(milliseconds: 250));
+      return;
+    }
+    final arquivo = _codigo.arquivos.where((a) => a.caminho == caminho).firstOrNull;
+    if (arquivo == null) return;
+    setState(() {
+      _aba = _AbaEstudio.codigo;
+      _selecionado = arquivo;
+      _pastasAbertas.addAll(pastasIniciaisAbertas(_raiz, caminhoArquivo: caminho));
+      _linhas = aplanarArvore(_raiz, _pastasAbertas);
+    });
+  }
+
+  Future<void> _aceitarProposta({required bool tudo}) async {
+    final controle = _refatoracao;
+    if (controle == null) return;
+    final erro = await controle.aplicar(tudo: tudo);
+    if (erro != null && mounted) avisar(context, erro, tipo: TipoAviso.info);
+  }
+
+  /// "Salvar versão": confirma os commits, salva a versão nova e o estúdio
+  /// passa a mostrá-la.
+  Future<void> _salvarRefatoracao() async {
+    final controle = _refatoracao;
+    final sessao = controle?.sessao;
+    if (controle == null || sessao == null || controle.mudancas.isEmpty || controle.ocupado) return;
+    if (controle.pensando || controle.conflito != null) {
+      avisar(context, 'Espere a IA terminar o pedido (ou responda ao aviso de regra) antes de salvar.',
+          tipo: TipoAviso.info);
+      return;
+    }
+    final publicar = await showDialog<bool>(
+      context: context,
+      builder: (_) => DialogoSalvarRefatoracao(
+        mudancas: controle.mudancas,
+        repositorioUrl: sessao.repositorioUrl,
+        branch: sessao.branch,
+        podePublicar: sessao.podePublicar,
+        propostaAberta: controle.proposta != null,
+      ),
+    );
+    if (publicar == null || !mounted) return;
+    try {
+      final resultado = await controle.concluir(publicar: publicar);
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        builder: (_) => DialogoResultadoRefatoracao(resultado: resultado, publicou: publicar),
+      );
+      widget.aoNovaVersao?.call(resultado.documentoId);
+    } catch (erro) {
+      if (mounted) avisar(context, mensagemDeErro(erro));
+    }
+  }
+
+  /// Sair do estúdio com mudança aceita e não salva (ou a IA trabalhando)
+  /// pede confirmação.
+  Future<void> _confirmarSaida() async {
+    final controle = _refatoracao;
+    if (controle == null) return;
+    final n = controle.mudancas.length;
+    final sair = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => ConfirmacaoIdv(
+        titulo: 'Descartar as mudanças?',
+        mensagem: n > 0
+            ? '${n == 1 ? 'A mudança aceita ainda não foi salva' : 'As $n mudanças aceitas ainda não foram salvas'}. '
+                'Sair agora descarta tudo e nada vai para o GitHub.'
+            : 'A IA ainda está trabalhando no pedido. Sair agora descarta o pedido.',
+        rotuloAcao: 'Descartar',
+        aoConfirmar: () => Navigator.pop(ctx, true),
+      ),
+    );
+    if (sair != true || !mounted) return;
+    controle.descartar();
+    Navigator.of(context).pop();
+  }
+
+  /// Topo dos detalhes no estúdio: o que antes ficava no bloco de cima
+  /// (nome, aviso de IA, stack, números e repositório).
+  Widget _buildIdentificacao() {
+    return Padding(
+      key: const Key('identificacao-codigo'),
+      padding: const EdgeInsets.fromLTRB(18, 16, 18, 4),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 44,
+            height: 44,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFFF59A4C), Color(0xFFE5671B)],
+              ),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: const FaIcon(FontAwesomeIcons.code, size: 16, color: Colors.white),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(widget.nomeArquivo, style: fonteIdv(tamanho: 17, peso: FontWeight.w700)),
+                const SizedBox(height: 2),
+                _buildFaixaIA(),
+                const SizedBox(height: 8),
+                _buildInfoLinha(),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildCorpo(bool acoesNoCabecalho) {
+    return LayoutBuilder(
+      builder: (context, restricoes) {
+        // Pela largura da tela, como o editor de documentos.
+        final largo = MediaQuery.sizeOf(context).width >= larguraMinimaLayoutLargo;
+        final repositorio = _repositorio;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // O seletor (Prévia web, Rotas, Código, Detalhes) numa linha. Rola
+            // se passar de 40% da altura (celular com o aviso de envio
+            // incompleto), sem esmagar o conteúdo.
+            ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: restricoes.maxHeight * 0.4),
+              child: SingleChildScrollView(
+                key: const Key('topo-codigo'),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (widget.embutido) ...[
+                      if (repositorio != null && !repositorio.publicado) ...[
+                        _buildAvisoPublicacaoIncompleta(),
+                        const SizedBox(height: 10),
+                      ],
+                    ] else
+                      _buildBarraResumo(comAcoes: !acoesNoCabecalho),
+                  ],
+                ),
+              ),
+            ),
+            if (!widget.embutido) const SizedBox(height: 10),
+            Expanded(
+              child: _comAssistente(switch (_aba) {
+                _AbaEstudio.codigo => largo ? _buildLayoutLargo() : _buildLayoutEstreito(),
+                _AbaEstudio.visao => Container(
+                    key: const Key('detalhes-codigo'),
+                    decoration: StyleProjetos.painel(raio: 14),
+                    clipBehavior: Clip.antiAlias,
+                    child: SingleChildScrollView(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (widget.embutido) ...[
+                            _buildIdentificacao(),
+                            Divider(height: 24, indent: 18, endIndent: 18, color: CoresIdv.tinta(0x1F)),
+                          ],
+                          _buildDetalhes(),
+                        ],
+                      ),
+                    ),
+                  ),
+                _AbaEstudio.previa => _buildPainelEstudio(_buildPrevia(), comBarraPrevia: true),
+                _AbaEstudio.rotas => _buildPainelEstudio(_buildRotas()),
+              }),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  // -------------------------------------------------------------------- Estúdio
+
+  /// Só as abas que funcionam para este código: a prévia web aparece quando
+  /// há uma página estática para abrir; as rotas, em projetos de API; os
+  /// detalhes, quando há o que mostrar.
+  List<_AbaEstudio> get _abasEstudio => [
+        if (temPrevia(_visualizacao) && _previa.html != null) _AbaEstudio.previa,
+        if (_visualizacao == VisualizacaoProjeto.api) _AbaEstudio.rotas,
+        _AbaEstudio.codigo,
+        if (_temDetalhes || widget.embutido) _AbaEstudio.visao,
+      ];
+
+  /// Seletor único: ver a versão web, as rotas, o código ou os detalhes.
+  /// Largura que as AbasIdv pedem com a letra cheia (mesma conta delas).
+  double _larguraAbas(List<_AbaEstudio> abas) {
+    final estilo = GoogleFonts.inter(fontSize: 15, fontWeight: FontWeight.w600);
+    var total = 10.0; // padding do fundo
+    for (final a in abas) {
+      final tp = TextPainter(
+        text: TextSpan(text: a.rotulo, style: estilo),
+        textDirection: TextDirection.ltr,
+        maxLines: 1,
+      )..layout();
+      total += tp.width + 40;
+      tp.dispose();
+    }
+    return total;
+  }
+
+  /// Mesmas abas do "Criar projeto" (AbasIdv), na largura que os rótulos
+  /// pedem.
+  Widget _buildAbas() {
+    final abas = _abasEstudio;
+    return LayoutBuilder(
+      builder: (context, c) => SizedBox(
+        key: const Key('abas-codigo'),
+        width: math.min(c.maxWidth, _larguraAbas(abas)),
+        child: AbasIdv(
+          rotulos: [for (final a in abas) a.rotulo],
+          atual: math.max(0, abas.indexOf(_aba)),
+          aoTocar: (i) => setState(() => _aba = abas[i]),
+        ),
+      ),
+    );
+  }
+
+  /// Cartão da prévia e das rotas (o código e os detalhes têm os seus).
+  Widget _buildPainelEstudio(Widget conteudo, {bool comBarraPrevia = false}) {
+    return Container(
+      decoration: StyleProjetos.painel(raio: 14),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (comBarraPrevia) ...[
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+              child: Row(
+                children: [
+                  Expanded(child: _buildBarraUrl()),
+                  const SizedBox(width: 6),
+                  // Um botão só: computador -> tablet -> celular -> computador.
+                  IconButton(
+                    key: const Key('dispositivo-alternar'),
+                    tooltip: 'Tela: ${_dispositivo.rotulo} (tocar para trocar)',
+                    onPressed: () => setState(() =>
+                        _dispositivo = _Dispositivo.values[(_dispositivo.index + 1) % _Dispositivo.values.length]),
+                    icon: FaIcon(_dispositivo.icone, size: 16, color: StyleProjetos.laranja),
+                  ),
+                ],
+              ),
+            ),
+            Divider(height: 1, color: CoresIdv.tinta(0x1F)),
+          ],
+          Expanded(child: conteudo),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBarraUrl() {
+    final previa = _previa;
+    final texto = previa.html != null ? 'prévia local · ${previa.arquivo}' : 'prévia ao vivo indisponível';
+    return Container(
+      height: 36,
+      padding: const EdgeInsets.only(left: 12),
+      decoration: BoxDecoration(
+        color: CoresIdv.campo,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: CoresIdv.borda),
+      ),
+      child: Row(children: [
+        Icon(previa.html != null ? FontAwesomeIcons.lock : FontAwesomeIcons.circleInfo,
+            size: 11, color: CoresIdv.textoSecundario),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(texto,
+              key: const Key('url-previa'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: fonteIdv(tamanho: 12.5, cor: CoresIdv.textoSecundario)),
+        ),
+        IconButton(
+          tooltip: 'Recarregar prévia',
+          visualDensity: VisualDensity.compact,
+          onPressed: previa.html == null ? null : () => setState(() => _recarregar++),
+          icon: Icon(Icons.refresh_rounded, size: 18, color: CoresIdv.textoSecundario),
+        ),
+      ]),
+    );
+  }
+
+  Widget _buildPrevia() {
+    final previa = _previa;
+    final quadro = previa.html == null
+        ? null
+        : quadroHtml(previa.html!, key: ValueKey('previa-$_recarregar-${_dispositivo.name}'));
+    final conteudo = quadro ??
+        _SemPrevia(
+          motivo: previa.html != null
+              ? 'A prévia abre na versão web do sistema.'
+              : (previa.motivo ?? 'Sem prévia para este código.'),
+          aoVerCodigo: () => setState(() => _aba = _AbaEstudio.codigo),
+        );
+    return LayoutBuilder(builder: (context, c) {
+      if (_dispositivo == _Dispositivo.computador) {
+        return Padding(
+          padding: const EdgeInsets.all(12),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: DecoratedBox(
+              decoration: BoxDecoration(border: Border.all(color: CoresIdv.borda)),
+              child: conteudo,
+            ),
+          ),
+        );
+      }
+      final tamanho = _dispositivo.tamanho!;
+      return Container(
+        color: CoresIdv.tinta(0x08),
+        padding: const EdgeInsets.all(16),
+        child: Center(
+          child: FittedBox(
+            child: Container(
+              key: Key('moldura-${_dispositivo.name}'),
+              width: tamanho.width + 20,
+              height: tamanho.height + 20,
+              padding: const EdgeInsets.all(10),
+              decoration: BoxDecoration(
+                color: const Color(0xFF15162E),
+                borderRadius: BorderRadius.circular(_dispositivo == _Dispositivo.celular ? 40 : 28),
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(_dispositivo == _Dispositivo.celular ? 30 : 18),
+                child: ColoredBox(color: StyleProjetos.superficie, child: conteudo),
+              ),
+            ),
+          ),
+        ),
+      );
+    });
+  }
+
+  void _abrirArquivo(String caminho) {
+    final arquivo = _codigo.arquivos.where((a) => a.caminho == caminho).firstOrNull;
+    if (arquivo == null) return;
+    setState(() {
+      _selecionado = arquivo;
+      _pastasAbertas = pastasIniciaisAbertas(_raiz, caminhoArquivo: caminho);
+      _linhas = aplanarArvore(_raiz, _pastasAbertas);
+      _aba = _AbaEstudio.codigo;
+    });
+  }
+
+  Widget _buildRotas() {
+    final rotas = _endpoints;
+    if (rotas.isEmpty) {
+      return _SemPrevia(
+        icone: FontAwesomeIcons.route,
+        titulo: 'Nenhuma rota encontrada',
+        motivo: 'Não achei rotas declaradas no código (Express, shelf_router, '
+            'FastAPI, Flask, Spring ou ASP.NET). Veja os arquivos na aba Código.',
+        aoVerCodigo: () => setState(() => _aba = _AbaEstudio.codigo),
+      );
+    }
+    return ListView(
+      key: const Key('lista-rotas'),
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+      children: [
+        Text(rotas.length == 1 ? '1 rota encontrada no código' : '${rotas.length} rotas encontradas no código',
+            style: fonteIdv(tamanho: 12.5, cor: CoresIdv.textoSecundario)),
+        const SizedBox(height: 10),
+        for (final r in rotas)
+          Material(
+            color: Colors.transparent,
+            child: InkWell(
+              borderRadius: BorderRadius.circular(10),
+              onTap: () => _abrirArquivo(r.arquivo),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 9),
+                child: Row(children: [
+                  _MetodoHttp(r.metodo),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(r.caminho,
+                        maxLines: 1, overflow: TextOverflow.ellipsis, style: estiloCodigoFonte(cor: CoresIdv.texto)),
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text('${r.arquivo}:${r.linha}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.right,
+                        style: fonteIdv(tamanho: 11.5, cor: CoresIdv.textoSecundario)),
+                  ),
+                ]),
+              ),
+            ),
+          ),
+      ],
     );
   }
 
@@ -335,12 +916,12 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
   /// O título só aparece nos detalhes quando é diferente do nome já mostrado
   /// no cabeçalho.
   bool get _tituloDiferenteDoNome {
-    final titulo = widget.codigo.titulo.trim();
+    final titulo = _codigo.titulo.trim();
     return titulo.isNotEmpty && titulo != widget.nomeArquivo.trim();
   }
 
   bool get _temDetalhes {
-    final codigo = widget.codigo;
+    final codigo = _codigo;
     return _tituloDiferenteDoNome ||
         _repositorio != null ||
         codigo.resumoArquitetura.trim().isNotEmpty ||
@@ -348,77 +929,73 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
         codigo.camadas.isNotEmpty;
   }
 
-  /// Barra fina acima do código: stack e números numa linha (rola para o lado
-  /// em tela estreita) e o botão "Detalhes". Só o que exige ação fica sempre
+  /// Stack, números e repositório numa linha (rola para o lado se faltar
+  /// espaço).
+  Widget _buildInfoLinha() {
+    final codigo = _codigo;
+    final repositorio = _repositorio;
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: Row(
+        children: [
+          if (codigo.stack.isNotEmpty) ...[
+            Row(
+              key: const Key('chips-stack'),
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                for (final nome in codigo.stack)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 6),
+                    child: _Etiqueta(texto: nome, cor: StyleProjetos.laranja),
+                  ),
+              ],
+            ),
+            const SizedBox(width: 6),
+          ],
+          Text(
+            _linhaResumo(),
+            key: const Key('linha-resumo'),
+            maxLines: 1,
+            style: fonteIdv(tamanho: 12.5, cor: CoresIdv.textoSecundario),
+          ),
+          if (repositorio != null) ...[
+            const SizedBox(width: 12),
+            Icon(FontAwesomeIcons.github, size: 12, color: CoresIdv.textoSecundario),
+            const SizedBox(width: 6),
+            Text(
+              repositorio.nomeCompleto,
+              maxLines: 1,
+              style: fonteIdv(tamanho: 12.5, cor: CoresIdv.textoSecundario),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// Barra fina acima do código (tela cheia): resumo numa linha e o seletor
+  /// (Prévia web, Rotas, Código, Detalhes). Só o que exige ação fica sempre
   /// à vista: os botões de publicação (em tela estreita) e o aviso de envio
   /// incompleto.
   Widget _buildBarraResumo({required bool comAcoes}) {
-    final codigo = widget.codigo;
     final repositorio = _repositorio;
 
     return Container(
       key: const Key('barra-resumo'),
       decoration: StyleProjetos.painel(raio: 14),
-      padding: const EdgeInsets.fromLTRB(14, 4, 4, 4),
+      padding: const EdgeInsets.fromLTRB(14, 6, 6, 6),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Row(
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 12,
+            runSpacing: 6,
             children: [
-              Expanded(
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: Row(
-                    children: [
-                      if (codigo.stack.isNotEmpty) ...[
-                        Row(
-                          key: const Key('chips-stack'),
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            for (final nome in codigo.stack)
-                              Padding(
-                                padding: const EdgeInsets.only(right: 6),
-                                child: _Etiqueta(texto: nome, cor: StyleProjetos.laranja),
-                              ),
-                          ],
-                        ),
-                        const SizedBox(width: 6),
-                      ],
-                      Text(
-                        _linhaResumo(),
-                        key: const Key('linha-resumo'),
-                        maxLines: 1,
-                        style: fonteIdv(tamanho: 12.5, cor: CoresIdv.textoSecundario),
-                      ),
-                      if (repositorio != null) ...[
-                        const SizedBox(width: 12),
-                        Icon(FontAwesomeIcons.github, size: 12, color: CoresIdv.textoSecundario),
-                        const SizedBox(width: 6),
-                        Text(
-                          repositorio.nomeCompleto,
-                          maxLines: 1,
-                          style: fonteIdv(tamanho: 12.5, cor: CoresIdv.textoSecundario),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ),
-              if (_temDetalhes)
-                TextButton.icon(
-                  key: const Key('btn-detalhes'),
-                  onPressed: () => setState(() => _detalhesAbertos = !_detalhesAbertos),
-                  icon: Icon(_detalhesAbertos ? Icons.expand_less : Icons.expand_more, size: 18),
-                  label: const Text('Detalhes'),
-                  style: TextButton.styleFrom(
-                    foregroundColor: StyleProjetos.laranja,
-                    textStyle: fonteIdv(tamanho: 12.5, peso: FontWeight.w600),
-                    padding: const EdgeInsets.symmetric(horizontal: 10),
-                    visualDensity: VisualDensity.compact,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-                  ),
-                ),
+              ConstrainedBox(constraints: const BoxConstraints(maxWidth: 640), child: _buildInfoLinha()),
+              _buildAbas(),
             ],
           ),
           if (comAcoes)
@@ -439,7 +1016,7 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
   /// O que sai da barra: título (se diferente do nome), repositório,
   /// resumo da arquitetura, camadas e convenções.
   Widget _buildDetalhes() {
-    final codigo = widget.codigo;
+    final codigo = _codigo;
     final resumo = codigo.resumoArquitetura.trim();
     final estiloSecao = fonteIdv(tamanho: 13, peso: FontWeight.w600);
 
@@ -489,7 +1066,8 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
                   children: [
                     Text('•  ', style: fonteIdv(tamanho: 13.5, cor: StyleProjetos.laranja)),
                     Expanded(
-                      child: Text(convencao, style: fonteIdv(tamanho: 13.5, cor: CoresIdv.textoDocumento, altura: 1.45)),
+                      child:
+                          Text(convencao, style: fonteIdv(tamanho: 13.5, cor: CoresIdv.textoDocumento, altura: 1.45)),
                     ),
                   ],
                 ),
@@ -501,7 +1079,7 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
   }
 
   String _linhaResumo() {
-    final codigo = widget.codigo;
+    final codigo = _codigo;
     final total = codigo.totalArquivos;
     final partes = <String>[total == 1 ? '1 arquivo' : '$total arquivos'];
 
@@ -521,14 +1099,55 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
   ///    para não parecer que está tudo certo;
   ///  * publicado: "Ver repositório" (+ "Ver site" com o GitHub Pages ligado)
   ///    + "Publicar novamente".
-  Widget _buildAcoesPublicacao() {
+  /// [compacta] (barra do estúdio): sem o "Ver site" (vira ícone na
+  /// barra), com ícone nos botões e o principal por último.
+  Widget _buildAcoesPublicacao({bool compacta = false}) {
     final repositorio = _repositorio;
 
     if (repositorio == null) {
       return BotaoPrincipalIdv(
         key: const Key('btn-publicar'),
         rotulo: 'Publicar no GitHub',
+        icone: compacta ? FontAwesomeIcons.github : null,
         aoTocar: _publicar,
+      );
+    }
+
+    if (compacta) {
+      final publicado = repositorio.publicado;
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (publicado)
+            BotaoSecundarioIdv(
+              key: const Key('btn-publicar-novamente'),
+              rotulo: 'Publicar novamente',
+              icone: FontAwesomeIcons.rotateRight,
+              aoTocar: _publicar,
+            )
+          else if (repositorio.urlAbrivel)
+            BotaoSecundarioIdv(
+              key: const Key('btn-abrir-repositorio'),
+              rotulo: 'Abrir repositório',
+              icone: FontAwesomeIcons.arrowUpRightFromSquare,
+              aoTocar: () => _abrirRepositorio(repositorio),
+            ),
+          const SizedBox(width: 10),
+          if (publicado)
+            BotaoPrincipalIdv(
+              key: const Key('btn-ver-repositorio'),
+              rotulo: 'Ver repositório',
+              icone: FontAwesomeIcons.github,
+              aoTocar: repositorio.urlAbrivel ? () => _abrirRepositorio(repositorio) : null,
+            )
+          else
+            BotaoPrincipalIdv(
+              key: const Key('btn-publicar-novamente'),
+              rotulo: 'Publicar novamente',
+              icone: FontAwesomeIcons.rotateRight,
+              aoTocar: _publicar,
+            ),
+        ],
       );
     }
 
@@ -669,7 +1288,7 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
   }
 
   Widget _buildSeletorArvore() {
-    final total = widget.codigo.totalArquivos;
+    final total = _codigo.totalArquivos;
     return Container(
       decoration: StyleProjetos.painel(raio: 14),
       clipBehavior: Clip.antiAlias,
@@ -710,7 +1329,7 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
 
   /// Painel da árvore no mesmo formato da "Estrutura" do editor.
   Widget _buildPainelArvore() {
-    final codigo = widget.codigo;
+    final codigo = _codigo;
     final problemas = codigo.arquivosComProblema;
 
     return Container(
@@ -850,7 +1469,7 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
       );
     }
     // A key recria o painel (e zera a rolagem) a cada arquivo selecionado.
-    return PainelCodigoArquivo(key: ValueKey(arquivo.caminho), arquivo: arquivo);
+    return PainelCodigoArquivo(key: ValueKey('${arquivo.caminho}#$_copiaNaTela'), arquivo: arquivo);
   }
 }
 
@@ -1160,6 +1779,103 @@ class _Etiqueta extends StatelessWidget {
         borderRadius: BorderRadius.circular(6),
       ),
       child: Text(texto, style: fonteIdv(tamanho: 11, peso: FontWeight.w600, cor: cor)),
+    );
+  }
+}
+
+// ------------------------------------------------------------------ Estúdio
+
+enum _AbaEstudio {
+  previa('Prévia web', FontAwesomeIcons.eye),
+  rotas('Rotas da API', FontAwesomeIcons.route),
+  visao('Detalhes', FontAwesomeIcons.circleInfo),
+  codigo('Código', FontAwesomeIcons.code);
+
+  const _AbaEstudio(this.rotulo, this.icone);
+  final String rotulo;
+  final IconData icone;
+}
+
+enum _Dispositivo {
+  computador('Computador', FontAwesomeIcons.desktop, null),
+  tablet('Tablet', FontAwesomeIcons.tabletScreenButton, Size(768, 1024)),
+  celular('Celular', FontAwesomeIcons.mobileScreenButton, Size(390, 844));
+
+  const _Dispositivo(this.rotulo, this.icone, this.tamanho);
+  final String rotulo;
+  final IconData icone;
+  final Size? tamanho;
+}
+
+class _MetodoHttp extends StatelessWidget {
+  const _MetodoHttp(this.metodo);
+  final String metodo;
+
+  @override
+  Widget build(BuildContext context) {
+    final cor = switch (metodo) {
+      'GET' => const Color(0xFF1E8E5A),
+      'POST' => const Color(0xFF2563EB),
+      'PUT' => const Color(0xFFD97706),
+      'PATCH' => const Color(0xFF7C3AED),
+      'DELETE' => CoresIdv.vermelho,
+      _ => CoresIdv.textoSecundario,
+    };
+    return Container(
+      width: 64,
+      padding: const EdgeInsets.symmetric(vertical: 4),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: cor.withValues(alpha: 0.12),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(metodo, style: fonteIdv(tamanho: 11.5, peso: FontWeight.w700, cor: cor)),
+    );
+  }
+}
+
+/// Lugar da prévia quando não dá para mostrar (precisa compilar, não é web...).
+class _SemPrevia extends StatelessWidget {
+  const _SemPrevia({
+    required this.motivo,
+    required this.aoVerCodigo,
+    this.titulo = 'Prévia ao vivo ainda não disponível',
+    this.icone = FontAwesomeIcons.display,
+  });
+  final String titulo;
+  final String motivo;
+  final IconData icone;
+  final VoidCallback aoVerCodigo;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 360),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 56,
+                height: 56,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: CoresIdv.laranjaSuave, shape: BoxShape.circle),
+                child: FaIcon(icone, size: 20, color: StyleProjetos.laranja),
+              ),
+              const SizedBox(height: 14),
+              Text(titulo, textAlign: TextAlign.center, style: fonteIdv(tamanho: 15, peso: FontWeight.w700)),
+              const SizedBox(height: 6),
+              Text(motivo,
+                  textAlign: TextAlign.center,
+                  style: fonteIdv(tamanho: 13, cor: CoresIdv.textoSecundario, altura: 1.45)),
+              const SizedBox(height: 14),
+              BotaoSecundarioIdv(rotulo: 'Ver o código', icone: FontAwesomeIcons.code, aoTocar: aoVerCodigo),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

@@ -1,14 +1,17 @@
-// Abas "Artefatos" e "Código" do Visualizar projeto. O código gerado pela IA
-// tem a aba própria, que abre direto o visualizador (versão mais recente,
-// troca de versão, estúdio, gerar nova versão, excluir); sem código, mostra
-// o cartão "Código do projeto". "Artefatos" fica só com os outros documentos.
+// Aba "Artefatos" e o estúdio de código do Visualizar projeto. O botão ao
+// lado de "Editar projeto" gera o código (sem código) ou entra no estúdio,
+// que abre o código na tela toda (versão mais recente, troca de versão, gerar
+// nova versão, excluir, publicar). "Artefatos" fica só com os outros
+// documentos.
 import 'package:fabrica_software_app/Widgets/Layout_principal/layout_principal.dart';
+import 'package:fabrica_software_app/Widgets/Modal_de_criacao/components/painel_idv.dart';
 import 'package:fabrica_software_app/models/projeto.dart';
 import 'package:fabrica_software_app/providers/auth_provider.dart';
 import 'package:fabrica_software_app/providers/projetos_provider.dart';
 import 'package:fabrica_software_app/screens/Documento/Gerar_Codigo_Modal.dart';
 import 'package:fabrica_software_app/screens/Documento/Visualizar_Documento_Screen.dart';
 import 'package:fabrica_software_app/screens/Documento/components/Codigo_Fonte_Viewer.dart';
+import 'package:fabrica_software_app/screens/Gerenciar_Projetos/components/estudio_codigo_screen.dart';
 import 'package:fabrica_software_app/screens/Gerenciar_Projetos/components/visualizador_Projetos_Screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -181,7 +184,12 @@ Future<void> _comTela(
       ),
     ));
     await _assentar(tester);
-    await tester.tap(find.text(aba).first);
+    if (aba == 'Estúdio') {
+      // Botão ao lado de "Editar projeto".
+      await tester.tap(find.byKey(const Key('btn-codigo-projeto')));
+    } else {
+      await tester.tap(find.text(aba).first);
+    }
     await _assentar(tester);
     await corpo();
   });
@@ -189,10 +197,15 @@ Future<void> _comTela(
 
 Finder _acao(String dica) => find.byTooltip(dica);
 
+/// Botão ao lado de "Editar projeto" (com rótulo no desktop, ícone com dica
+/// no estreito).
+Finder _botaoCodigo(String rotulo) => find.byWidgetPredicate(
+    (w) => (w is BotaoPrincipalIdv && w.rotulo == rotulo) || (w is IconButton && w.tooltip == rotulo));
+
 CodigoFonteViewer _viewer(WidgetTester tester) => tester.widget<CodigoFonteViewer>(find.byType(CodigoFonteViewer));
 
 void main() {
-  group('aba Código', () {
+  group('estúdio de código', () {
     testWidgets('abre direto o código mais recente, embutido e sem url_launcher', (tester) async {
       final backend = _Backend();
       final urlsAbertas = _capturarUrlsAbertas(tester);
@@ -209,23 +222,24 @@ void main() {
         // Sugere o nome do repositório pelo projeto.
         expect(viewer.nomeProjeto, 'Loja Virtual');
 
+        // Nome, aviso de IA e resumo ficam em "Detalhes".
+        await tester.tap(find.text('Detalhes'));
+        await _assentar(tester);
         expect(find.text('Código-Fonte - Loja'), findsOneWidget);
         expect(find.text('Gerado por IA — revise antes de usar'), findsOneWidget);
         expect(find.byKey(const Key('btn-publicar')), findsOneWidget);
-        expect(find.text('Gerar nova versão'), findsOneWidget);
-        expect(_acao('Abrir no estúdio'), findsOneWidget);
-        // Sem a moldura de página: não há um segundo "Voltar".
-        expect(find.byTooltip('Voltar'), findsOneWidget);
+        expect(find.byTooltip('Gerar nova versão'), findsOneWidget);
+        expect(find.byType(EstudioCodigoScreen), findsOneWidget);
         expect(urlsAbertas, isEmpty);
-      }, aba: 'Código');
+      }, aba: 'Estúdio');
     });
 
-    testWidgets('o código ocupa a altura que sobra abaixo das abas', (tester) async {
+    testWidgets('o código ocupa a altura da tela', (tester) async {
       await _comTela(tester, _Backend(), () async {
         final area = find.byKey(const Key('codigo-embutido'));
         expect(tester.getBottomLeft(area).dy - tester.getTopLeft(area).dy, greaterThan(600));
         expect(tester.takeException(), isNull);
-      }, aba: 'Código');
+      }, aba: 'Estúdio');
     });
 
     testWidgets('troca de versão pelo seletor', (tester) async {
@@ -244,50 +258,48 @@ void main() {
         expect(backend.chamadas, contains('GET /api/documentos/2/conteudo'));
         expect(_viewer(tester).documentoId, 2);
         expect(_viewer(tester).codigo.titulo, 'Código-Fonte — Publicado');
-        // A versão publicada mostra o repositório.
+        // A versão publicada mostra o repositório (em "Detalhes").
+        await tester.tap(find.text('Detalhes'));
+        await _assentar(tester);
         expect(find.text('maria/loja-virtual'), findsOneWidget);
-      }, aba: 'Código');
+      }, aba: 'Estúdio');
     });
 
     testWidgets('uma versão só: sem seletor', (tester) async {
       await _comTela(tester, _Backend(documentos: [_codigoRecente, _legado]), () async {
         expect(find.byKey(const Key('seletor-versao-codigo')), findsNothing);
         expect(find.byType(CodigoFonteViewer), findsOneWidget);
-      }, aba: 'Código');
+      }, aba: 'Estúdio');
     });
 
-    testWidgets('sem código gerado: cartão "Código do projeto" com o botão de gerar', (tester) async {
+    testWidgets('sem código gerado: o botão é "Gerar código" e abre o modal', (tester) async {
       await _comTela(tester, _Backend(documentos: [_legado]), () async {
-        expect(find.text('Código do projeto'), findsOneWidget);
-        expect(find.byType(CodigoFonteViewer), findsNothing);
+        expect(_botaoCodigo('Gerar código'), findsOneWidget);
+        expect(_botaoCodigo('Entrar no estúdio'), findsNothing);
 
-        await tester.tap(find.text('Gerar Código com IA'));
+        await tester.tap(find.byKey(const Key('btn-codigo-projeto')));
         await _assentar(tester);
         expect(find.byType(ModalGerarCodigoIA), findsOneWidget);
-      }, aba: 'Código');
+        expect(find.byType(EstudioCodigoScreen), findsNothing);
+      }, aba: 'Resumo');
     });
 
-    testWidgets('estúdio abre o visualizador do documento e recarrega ao voltar', (tester) async {
-      final backend = _Backend();
+    testWidgets('com código: o botão é "Entrar no estúdio" e não há mais a aba Código', (tester) async {
+      await _comTela(tester, _Backend(), () async {
+        expect(_botaoCodigo('Entrar no estúdio'), findsOneWidget);
+        expect(find.text('Código'), findsNothing);
+      }, aba: 'Resumo');
+    });
+
+    testWidgets('voltar do estúdio volta ao projeto', (tester) async {
       final urlsAbertas = _capturarUrlsAbertas(tester);
-
-      await _comTela(tester, backend, () async {
-        final antes = backend.chamadasLista();
-        await tester.tap(_acao('Abrir no estúdio'));
-        await _assentar(tester);
-
-        expect(find.byType(VisualizarDocumentoScreen), findsOneWidget);
-        expect(_viewer(tester).embutido, isFalse);
+      await _comTela(tester, _Backend(), () async {
         expect(urlsAbertas, isEmpty); // nunca tenta abrir "codigo-fonte://pendente"
-
         await tester.tap(find.byTooltip('Voltar').last);
         await _assentar(tester);
-
-        expect(find.byType(VisualizarDocumentoScreen), findsNothing);
-        expect(backend.chamadasLista(), antes + 1);
-        // Continua na aba Código.
-        expect(find.byKey(const Key('codigo-embutido')), findsOneWidget);
-      }, aba: 'Código');
+        expect(find.byType(EstudioCodigoScreen), findsNothing);
+        expect(_botaoCodigo('Entrar no estúdio'), findsOneWidget);
+      }, aba: 'Estúdio');
     });
 
     testWidgets('excluir avisa que o repositório no GitHub não é apagado', (tester) async {
@@ -298,7 +310,7 @@ void main() {
         expect(find.textContaining('não será apagado'), findsOneWidget);
         await tester.tap(find.text('Cancelar'));
         await _assentar(tester);
-      }, aba: 'Código');
+      }, aba: 'Estúdio');
     });
   });
 
@@ -307,7 +319,7 @@ void main() {
       final backend = _Backend();
 
       await _comTela(tester, backend, () async {
-        await tester.tap(find.text('Gerar nova versão'));
+        await tester.tap(find.byKey(const Key('btn-gerar-versao')));
         await _assentar(tester);
 
         expect(find.byType(ModalGerarCodigoIA), findsOneWidget);
@@ -317,16 +329,16 @@ void main() {
         await tester.tap(find.byTooltip('Fechar').last);
         await _assentar(tester);
         expect(find.byType(ModalGerarCodigoIA), findsNothing);
-      }, aba: 'Código');
+      }, aba: 'Estúdio');
     });
 
-    testWidgets('gerar -> "Abrir código" mostra a versão nova na aba Código', (tester) async {
+    testWidgets('gerar -> "Abrir código" entra no estúdio com a versão nova', (tester) async {
       // Começa sem código: a versão nova é a única.
       final backend = _Backend(documentos: [_legado]);
       final urlsAbertas = _capturarUrlsAbertas(tester);
 
       await _comTela(tester, backend, () async {
-        await tester.tap(find.text('Gerar Código com IA'));
+        await tester.tap(find.byKey(const Key('btn-codigo-projeto')));
         await _assentar(tester);
 
         backend.documentos.add(_codigoRecente);
@@ -342,13 +354,13 @@ void main() {
         await _assentar(tester);
 
         expect(find.byType(ModalGerarCodigoIA), findsNothing);
-        // Sem abrir outra página: a própria aba mostra o código.
+        expect(find.byType(EstudioCodigoScreen), findsOneWidget);
         expect(find.byType(VisualizarDocumentoScreen), findsNothing);
         expect(backend.chamadas, contains('GET /api/documentos/1/conteudo'));
         expect(_viewer(tester).documentoId, 1);
         expect(_viewer(tester).embutido, isTrue);
         expect(urlsAbertas, isEmpty);
-      }, aba: 'Código');
+      }, aba: 'Resumo');
     });
   });
 

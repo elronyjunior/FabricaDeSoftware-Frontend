@@ -2,6 +2,7 @@ import 'package:fabrica_software_app/Widgets/Modal_de_criacao/components/idv_for
 import 'package:fabrica_software_app/screens/Gerenciar_Projetos/Styles/style_projetos.dart';
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import 'package:google_fonts/google_fonts.dart';
 
 // Mensagem de exibição do chat - só cosmética. A memória de verdade da
 // conversa vive no backend (sessionId + chatSessionStore.js); esta lista é
@@ -10,7 +11,24 @@ class ChatMensagem {
   final String texto;
   final bool deUsuario; // true = usuário, false = IA
 
-  ChatMensagem({required this.texto, required this.deUsuario});
+  /// Arquivos que a IA alterou para esta resposta: aparecem na conversa,
+  /// antes da bolha ("Editou css/estilo.css"), como um registro do que fez.
+  final List<String> arquivosAlterados;
+
+  /// Quando não-nulo, mostra o ícone de desfazer ao lado da bolha.
+  final VoidCallback? aoDesfazer;
+
+  /// A alteração desta resposta já foi desfeita (some o ícone e o registro
+  /// mostra "desfeito").
+  final bool desfeita;
+
+  ChatMensagem({
+    required this.texto,
+    required this.deUsuario,
+    this.arquivosAlterados = const [],
+    this.aoDesfazer,
+    this.desfeita = false,
+  });
 }
 
 // Painel de chat reaproveitado pelos passos de Requisitos e Diagrama - só
@@ -36,6 +54,10 @@ class ChatIAPanel extends StatefulWidget {
   /// Pedidos prontos mostrados na conversa vazia; tocar envia o pedido.
   final List<String> sugestoes;
 
+  /// Quando não-nulo, o registro "Editou (arquivo)" vira um atalho para o
+  /// arquivo (ex.: o estúdio mostra a mudança dele).
+  final ValueChanged<String>? aoTocarArquivo;
+
   const ChatIAPanel({
     super.key,
     required this.mensagens,
@@ -47,6 +69,7 @@ class ChatIAPanel extends StatefulWidget {
     this.raio = 14,
     this.subtitulo = 'Converse para ajustar o projeto.',
     this.sugestoes = const [],
+    this.aoTocarArquivo,
   });
 
   @override
@@ -238,20 +261,87 @@ class _ChatIAPanelState extends State<ChatIAPanel> {
       ),
     );
 
+    final podeDesfazer = !doUsuario && msg.aoDesfazer != null && !msg.desfeita;
+    final linha = Row(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      mainAxisAlignment:
+          doUsuario ? MainAxisAlignment.end : MainAxisAlignment.start,
+      children: doUsuario
+          ? [const SizedBox(width: 48), bolha]
+          : [
+              _iconeIa(tamanho: 28),
+              const SizedBox(width: 8),
+              bolha,
+              if (podeDesfazer) ...[
+                const SizedBox(width: 4),
+                IconButton(
+                  key: const Key('chat-desfazer'),
+                  tooltip: 'Desfazer esta alteração',
+                  onPressed: msg.aoDesfazer,
+                  visualDensity: VisualDensity.compact,
+                  iconSize: 15,
+                  color: CoresIdv.textoSecundario,
+                  icon: const Icon(FontAwesomeIcons.rotateLeft),
+                ),
+                const SizedBox(width: 8),
+              ] else
+                const SizedBox(width: 48),
+            ],
+    );
+
+    if (doUsuario || msg.arquivosAlterados.isEmpty) {
+      return Padding(padding: const EdgeInsets.only(bottom: 12), child: linha);
+    }
+    // Registro do que a IA alterou, na própria conversa, antes da resposta.
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        mainAxisAlignment:
-            doUsuario ? MainAxisAlignment.end : MainAxisAlignment.start,
-        children: doUsuario
-            ? [const SizedBox(width: 48), bolha]
-            : [
-                _iconeIa(tamanho: 28),
-                const SizedBox(width: 8),
-                bolha,
-                const SizedBox(width: 48),
-              ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          for (final arquivo in msg.arquivosAlterados)
+            _registroAlteracao(arquivo, msg.desfeita),
+          const SizedBox(height: 6),
+          linha,
+        ],
+      ),
+    );
+  }
+
+  Widget _registroAlteracao(String arquivo, bool desfeita) {
+    final cor = CoresIdv.textoSecundario;
+    final aoTocar = desfeita || widget.aoTocarArquivo == null
+        ? null
+        : () => widget.aoTocarArquivo!(arquivo);
+    return Padding(
+      key: Key('chat-registro-alteracao-$arquivo'),
+      padding: const EdgeInsets.only(left: 36, bottom: 4),
+      child: InkWell(
+        onTap: aoTocar,
+        borderRadius: BorderRadius.circular(6),
+        child: Row(
+          children: [
+            Icon(
+                desfeita
+                    ? FontAwesomeIcons.rotateLeft
+                    : FontAwesomeIcons.penToSquare,
+                size: 11,
+                color: cor),
+            const SizedBox(width: 8),
+            Text(desfeita ? 'Desfez ' : 'Editou ',
+                style: fonteIdv(tamanho: 12.5, cor: cor)),
+            Flexible(
+              child: Text(
+                arquivo,
+                overflow: TextOverflow.ellipsis,
+                style: GoogleFonts.robotoMono(
+                  fontSize: 12,
+                  color: desfeita ? cor : CoresIdv.texto,
+                  decoration: desfeita ? TextDecoration.lineThrough : null,
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

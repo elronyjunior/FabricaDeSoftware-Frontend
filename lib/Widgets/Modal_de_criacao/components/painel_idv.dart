@@ -434,12 +434,16 @@ class BotaoPrincipalIdv extends StatelessWidget {
     required this.aoTocar,
     this.carregando = false,
     this.perigo = false,
+    this.icone,
   });
 
   final String rotulo;
   final VoidCallback? aoTocar;
   final bool carregando;
   final bool perigo;
+
+  /// Ícone antes do rótulo (opcional).
+  final IconData? icone;
 
   @override
   Widget build(BuildContext context) {
@@ -479,7 +483,52 @@ class BotaoPrincipalIdv extends StatelessWidget {
                 child: CircularProgressIndicator(
                     strokeWidth: 2, color: Colors.white),
               )
-            : Text(rotulo),
+            : icone == null
+                ? Text(rotulo)
+                : Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(icone, size: 16),
+                      const SizedBox(width: 10),
+                      Text(rotulo),
+                    ],
+                  ),
+      ),
+    );
+  }
+}
+
+/// Botão só de ícone com a mesma borda e altura do [BotaoSecundarioIdv]
+/// (a dica aparece ao passar o mouse).
+class BotaoIconeIdv extends StatelessWidget {
+  const BotaoIconeIdv({
+    super.key,
+    required this.dica,
+    required this.icone,
+    required this.aoTocar,
+    this.cor,
+  });
+
+  final String dica;
+  final IconData icone;
+  final VoidCallback? aoTocar;
+  final Color? cor;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: dica,
+      child: OutlinedButton(
+        onPressed: aoTocar,
+        style: OutlinedButton.styleFrom(
+          foregroundColor: cor ?? StyleProjetos.texto,
+          side: BorderSide(color: StyleProjetos.tinta(0x33)),
+          shape: _pilula,
+          minimumSize: const Size(46, 46),
+          fixedSize: const Size(46, 46),
+          padding: EdgeInsets.zero,
+        ),
+        child: Icon(icone, size: 17),
       ),
     );
   }

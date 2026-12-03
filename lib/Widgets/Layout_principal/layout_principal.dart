@@ -184,6 +184,11 @@ Future<void> tratarSessaoExpirada() async {
   }
 }
 
+/// `true` enquanto o mouse está sobre o menu lateral fixo (ele se abre por
+/// cima do conteúdo). A prévia web do estúdio é um iframe, que o vidro do
+/// menu não consegue desfocar; por isso ela se esconde enquanto isto é true.
+final ValueNotifier<bool> menuLateralAberto = ValueNotifier<bool>(false);
+
 /// O menu lateral já ligado às rotas do app.
 class MenuLateral extends StatelessWidget {
   const MenuLateral({super.key, this.sempreAberta = false, this.aoNavegar});
@@ -201,7 +206,7 @@ class MenuLateral extends StatelessWidget {
       for (var i = 0; i < RotasApp.menu.length; i++)
         if (!RotasApp.permitida(RotasApp.menu[i], nivel)) i,
     };
-    return ListenableBuilder(
+    final menu = ListenableBuilder(
       listenable: observadorRotas,
       builder: (context, _) => SidebarFlutuante(
         sempreAberta: sempreAberta,
@@ -221,6 +226,12 @@ class MenuLateral extends StatelessWidget {
           sairDaConta(context);
         },
       ),
+    );
+    if (sempreAberta) return menu;
+    return MouseRegion(
+      onEnter: (_) => menuLateralAberto.value = true,
+      onExit: (_) => menuLateralAberto.value = false,
+      child: menu,
     );
   }
 }
