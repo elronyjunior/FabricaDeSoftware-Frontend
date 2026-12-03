@@ -15,9 +15,8 @@ typedef CarregarConteudoCodigo = Future<Map<String, dynamic>?> Function(int docu
 final _dataHora = DateFormat("dd/MM/yyyy 'às' HH:mm");
 
 /// Aba "Código" do Visualizar projeto com código gerado: abre direto o
-/// código (a versão escolhida ou a mais recente), com troca de versão,
-/// refatorar com IA, gerar nova versão, estúdio (tela cheia), excluir e
-/// publicar no GitHub. Sem
+/// código (a versão escolhida ou a mais recente), com troca de versão, gerar
+/// nova versão, estúdio (tela cheia), excluir e publicar no GitHub. Sem
 /// código, a aba mostra o cartão "Código do projeto" (na tela do projeto).
 class AbaCodigoProjeto extends StatelessWidget {
   const AbaCodigoProjeto({
@@ -27,12 +26,12 @@ class AbaCodigoProjeto extends StatelessWidget {
     required this.nomeProjeto,
     required this.aoSelecionar,
     required this.aoGerar,
-    required this.aoTelaCheia,
+    this.aoTelaCheia,
     required this.aoExcluir,
-    this.aoRefatorar,
     this.aoPublicar,
     this.carregarConteudo,
     this.aceitaPages = false,
+    this.tipoProjeto,
   });
 
   /// Documentos "Código-Fonte" do projeto, do mais recente para o mais antigo.
@@ -43,16 +42,16 @@ class AbaCodigoProjeto extends StatelessWidget {
   final String nomeProjeto;
   final ValueChanged<Documento> aoSelecionar;
   final VoidCallback aoGerar;
-  final ValueChanged<Documento> aoTelaCheia;
+  final ValueChanged<Documento>? aoTelaCheia;
   final ValueChanged<Documento> aoExcluir;
-
-  /// "Refatorar com IA" sobre a versão aberta (sem gerar do zero).
-  final ValueChanged<Documento>? aoRefatorar;
   final VoidCallback? aoPublicar;
   final CarregarConteudoCodigo? carregarConteudo;
 
   /// O projeto tem tela (não é API): a publicação oferece o GitHub Pages.
   final bool aceitaPages;
+
+  /// Tipo do projeto: escolhe as abas do estúdio (prévia web, rotas...).
+  final String? tipoProjeto;
 
   @override
   Widget build(BuildContext context) {
@@ -66,33 +65,28 @@ class AbaCodigoProjeto extends StatelessWidget {
       carregarConteudo: carregarConteudo ?? DocumentoService().getConteudoDocumento,
       aoPublicar: aoPublicar,
       aceitaPages: aceitaPages,
+      tipoProjeto: tipoProjeto,
       acoes: [
-        if (versoes.length > 1)
-          _SeletorVersao(versoes: versoes, atual: documento, aoSelecionar: aoSelecionar),
-        if (aoRefatorar != null)
-          BotaoSecundarioIdv(
-            key: const Key('refatorar-codigo'),
-            rotulo: 'Refatorar com IA',
-            icone: FontAwesomeIcons.wandMagicSparkles,
-            aoTocar: () => aoRefatorar!(documento),
-          ),
-        BotaoSecundarioIdv(
-          rotulo: 'Gerar nova versão',
+        if (versoes.length > 1) _SeletorVersao(versoes: versoes, atual: documento, aoSelecionar: aoSelecionar),
+        BotaoIconeIdv(
+          key: const Key('btn-gerar-versao'),
+          dica: 'Gerar nova versão',
           icone: FontAwesomeIcons.code,
           aoTocar: aoGerar,
         ),
-        _BotaoIcone(
-          dica: 'Abrir no estúdio',
-          icone: FontAwesomeIcons.expand,
-          aoTocar: () => aoTelaCheia(documento),
-        ),
-        _BotaoIcone(
-          dica: 'Excluir versão',
-          icone: FontAwesomeIcons.trashCan,
-          cor: const Color(0xFFD62A1E),
-          aoTocar: () => aoExcluir(documento),
-        ),
+        if (aoTelaCheia != null)
+          BotaoIconeIdv(
+            dica: 'Tela cheia',
+            icone: FontAwesomeIcons.expand,
+            aoTocar: () => aoTelaCheia!(documento),
+          ),
       ],
+      acaoExcluir: BotaoIconeIdv(
+        dica: 'Excluir versão',
+        icone: FontAwesomeIcons.trashCan,
+        cor: const Color(0xFFD62A1E),
+        aoTocar: () => aoExcluir(documento),
+      ),
     );
   }
 }
@@ -104,16 +98,20 @@ class _CodigoDoDocumento extends StatefulWidget {
     required this.nomeProjeto,
     required this.carregarConteudo,
     required this.acoes,
+    this.acaoExcluir,
     this.aoPublicar,
     this.aceitaPages = false,
+    this.tipoProjeto,
   });
 
   final Documento documento;
   final String nomeProjeto;
   final CarregarConteudoCodigo carregarConteudo;
   final List<Widget> acoes;
+  final Widget? acaoExcluir;
   final VoidCallback? aoPublicar;
   final bool aceitaPages;
+  final String? tipoProjeto;
 
   @override
   State<_CodigoDoDocumento> createState() => _CodigoDoDocumentoState();
@@ -182,8 +180,10 @@ class _CodigoDoDocumentoState extends State<_CodigoDoDocumento> {
       nomeProjeto: widget.nomeProjeto,
       embutido: true,
       acoesExtras: widget.acoes,
+      acaoExcluir: widget.acaoExcluir,
       aoPublicar: widget.aoPublicar == null ? null : (_) => widget.aoPublicar!(),
       aceitaPages: widget.aceitaPages,
+      tipoProjeto: widget.tipoProjeto,
     );
   }
 }
@@ -247,24 +247,6 @@ class _SeletorVersao extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-class _BotaoIcone extends StatelessWidget {
-  const _BotaoIcone({required this.dica, required this.icone, required this.aoTocar, this.cor});
-
-  final String dica;
-  final IconData icone;
-  final VoidCallback aoTocar;
-  final Color? cor;
-
-  @override
-  Widget build(BuildContext context) {
-    return IconButton(
-      tooltip: dica,
-      onPressed: aoTocar,
-      icon: FaIcon(icone, size: 17, color: cor ?? StyleProjetos.azulEscuro),
     );
   }
 }

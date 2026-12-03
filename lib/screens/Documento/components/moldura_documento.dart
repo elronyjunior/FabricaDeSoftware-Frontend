@@ -13,7 +13,17 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 // =====================================================================
 
 class MolduraDocumento extends StatelessWidget {
-  const MolduraDocumento({super.key, required this.cabecalho, required this.corpo, this.barra});
+  const MolduraDocumento({
+    super.key,
+    required this.cabecalho,
+    required this.corpo,
+    this.barra,
+    this.alinharComMenu = false,
+  });
+
+  /// O corpo termina na mesma altura do menu lateral (em vez de encostar no
+  /// fim da tela). Para telas com painéis fixos, como o estúdio de código.
+  final bool alinharComMenu;
 
   final Widget cabecalho;
   final Widget? barra;
@@ -34,8 +44,15 @@ class MolduraDocumento extends StatelessWidget {
         child: SafeArea(
           child: Padding(
             padding: desktop
-                ? const EdgeInsets.fromLTRB(25, 28, 36, 0)
-                : const EdgeInsets.fromLTRB(12, 12, 12, 0),
+                ? EdgeInsets.fromLTRB(
+                    25,
+                    28,
+                    36,
+                    // O menu fica a 23 (na escala da tela) do fim da janela.
+                    alinharComMenu
+                        ? 23 * LayoutPrincipal.escala(MediaQuery.sizeOf(context).width)
+                        : 0)
+                : EdgeInsets.fromLTRB(12, 12, 12, alinharComMenu ? 12 : 0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [

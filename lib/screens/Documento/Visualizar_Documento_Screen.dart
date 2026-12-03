@@ -1,5 +1,3 @@
-import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:fabrica_software_app/Widgets/Layout_principal/layout_principal.dart';
 import 'package:fabrica_software_app/Widgets/Modal_de_criacao/components/idv_formulario.dart';
@@ -8,8 +6,8 @@ import 'package:fabrica_software_app/models/documento_conteudo.dart';
 import 'package:fabrica_software_app/providers/documento_editor_provider.dart';
 import 'package:fabrica_software_app/providers/secao_hover_provider.dart';
 import 'package:fabrica_software_app/models/codigo_fonte.dart';
-import 'package:fabrica_software_app/screens/Documento/Refatorar_Codigo_Screen.dart';
 import 'package:fabrica_software_app/screens/Documento/components/Codigo_Fonte_Viewer.dart';
+import 'package:fabrica_software_app/screens/Documento/components/diagrama_mermaid_view.dart';
 import 'package:fabrica_software_app/screens/Documento/components/moldura_documento.dart';
 import 'package:fabrica_software_app/screens/Documento/components/SecaoRevisao_Widget.dart';
 import 'package:fabrica_software_app/screens/Documento/components/Secao_Widget.dart';
@@ -54,6 +52,9 @@ class VisualizarDocumentoScreen extends StatefulWidget {
   /// GitHub Pages.
   final bool aceitaPages;
 
+  /// Tipo do projeto (Web, API, Mobile...): escolhe as abas do estúdio.
+  final String? tipoProjeto;
+
   const VisualizarDocumentoScreen({
     super.key,
     required this.documentoId,
@@ -61,6 +62,7 @@ class VisualizarDocumentoScreen extends StatefulWidget {
     required this.arquivoUrl,
     this.nomeProjeto,
     this.aceitaPages = false,
+    this.tipoProjeto,
   });
 
   @override
@@ -88,19 +90,6 @@ class _VisualizarDocumentoScreenState extends State<VisualizarDocumentoScreen> {
   // mesmo editor (o editor é todo em volta de seções editáveis, retrabalho
   // com IA, PDF por seção; o código é uma árvore de arquivos). O formato é
   // decidido antes, pelo conteudo_json bruto.
-  /// "Refatorar com IA": a versão nova é outro documento; volta à tela
-  /// anterior com o id dela (a aba Código do projeto já a abre).
-  Future<void> _refatorarCodigo() async {
-    final novaVersao = await mostrarDialogo<int>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => ModalRefatorarCodigo(documentoId: widget.documentoId, nomeArquivo: widget.nomeArquivo),
-    );
-    if (novaVersao == null || !mounted) return;
-    avisarApp('Versão nova do código salva.', tipo: TipoAviso.sucesso);
-    Navigator.pop(context, novaVersao);
-  }
-
   Future<void> _decidirFormatoECarregar() async {
     setState(() {
       _carregando = true;
@@ -178,7 +167,7 @@ class _VisualizarDocumentoScreenState extends State<VisualizarDocumentoScreen> {
     }
 
     if (_conteudoDiagrama != null) {
-      return _DiagramaMermaid(
+      return DiagramaMermaidView(
           nomeArquivo: widget.nomeArquivo, conteudo: _conteudoDiagrama!);
     }
 
@@ -189,14 +178,7 @@ class _VisualizarDocumentoScreenState extends State<VisualizarDocumentoScreen> {
         nomeArquivo: widget.nomeArquivo,
         nomeProjeto: widget.nomeProjeto,
         aceitaPages: widget.aceitaPages,
-        acoesExtras: [
-          BotaoSecundarioIdv(
-            key: const Key('refatorar-codigo'),
-            rotulo: 'Refatorar com IA',
-            icone: FontAwesomeIcons.wandMagicSparkles,
-            aoTocar: _refatorarCodigo,
-          ),
-        ],
+        tipoProjeto: widget.tipoProjeto,
       );
     }
 
@@ -1837,122 +1819,6 @@ class _PainelRetrabalhoState extends State<_PainelRetrabalho> {
           ),
         );
       },
-    );
-  }
-}
-
-// =====================================================================
-// Diagrama Mermaid (sem edição)
-// =====================================================================
-
-class _DiagramaMermaid extends StatelessWidget {
-  final String nomeArquivo;
-  final Map<String, dynamic> conteudo;
-
-  const _DiagramaMermaid({required this.nomeArquivo, required this.conteudo});
-
-  @override
-  Widget build(BuildContext context) {
-    final titulo = (conteudo['titulo'] as String?) ?? nomeArquivo;
-    final atores = (conteudo['atores'] as List<dynamic>? ?? [])
-        .map((e) => e.toString())
-        .toList();
-    final mermaid = conteudo['mermaid'] as String?;
-    final imagemBase64 = conteudo['imagem_base64'] as String?;
-    // base64 corrompido: cai na mensagem em vez de derrubar a tela.
-    Uint8List? imagem;
-    if (imagemBase64 != null) {
-      try {
-        imagem = base64Decode(imagemBase64);
-      } catch (_) {
-        imagem = null;
-      }
-    }
-    final semImagem = Text('Não foi possível carregar a imagem do diagrama.',
-        style: fonteIdv(tamanho: 13, cor: StyleProjetos.textoSecundario));
-
-    return MolduraDocumento(
-      cabecalho: CabecalhoDocumento(
-        nome: nomeArquivo,
-        status: Text('Diagrama · somente leitura',
-            style: fonteIdv(tamanho: 12.5, cor: StyleProjetos.textoSecundario)),
-      ),
-      corpo: SingleChildScrollView(
-        padding: const EdgeInsets.only(bottom: 40),
-        child: Center(
-          child: Container(
-            width: 900,
-            padding: const EdgeInsets.all(40),
-            decoration: BoxDecoration(
-              color: StyleProjetos.superficie,
-              borderRadius: BorderRadius.circular(10),
-              boxShadow: [
-                BoxShadow(
-                  color: StyleProjetos.azulEscuro.withOpacity(0.08),
-                  blurRadius: 24,
-                  offset: const Offset(0, 8),
-                ),
-              ],
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(titulo,
-                    style: fonteIdv(tamanho: 26, peso: FontWeight.w700)),
-                const SizedBox(height: 20),
-                if (atores.isNotEmpty) ...[
-                  const _Rotulo('Elementos identificados'),
-                  Wrap(spacing: 8, runSpacing: 8, children: [
-                    for (final a in atores)
-                      TagIdv(texto: a, cor: StyleProjetos.laranja),
-                  ]),
-                  const SizedBox(height: 22),
-                ],
-                if (imagem != null)
-                  Container(
-                    height: 460,
-                    width: double.infinity,
-                    decoration: BoxDecoration(
-                      border: Border.all(color: StyleProjetos.tinta(0x1F)),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    clipBehavior: Clip.antiAlias,
-                    child: InteractiveViewer(
-                      minScale: 0.5,
-                      maxScale: 4,
-                      boundaryMargin: const EdgeInsets.all(40),
-                      child: Center(
-                        child: Image.memory(imagem,
-                            errorBuilder: (_, __, ___) => semImagem),
-                      ),
-                    ),
-                  )
-                else
-                  semImagem,
-                if (mermaid != null) ...[
-                  const SizedBox(height: 24),
-                  const _Rotulo('Código Mermaid'),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: StyleProjetos.azulFundo,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: SelectableText(
-                      mermaid,
-                      style: const TextStyle(
-                          color: Color(0xFFFFB27A),
-                          fontFamily: 'monospace',
-                          fontSize: 12.5),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-          ),
-        ),
-      ),
     );
   }
 }
