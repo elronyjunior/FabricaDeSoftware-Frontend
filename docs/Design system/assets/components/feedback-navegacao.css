@@ -1,0 +1,141 @@
+/* Fábrica de Software · lote "feedback e navegação"
+   Confirmação, Carregamento, Estado vazio, Dica, Abas, Assistente de etapas, Paginação (rolagem infinita)
+   e Barra de ferramentas. Complementa assets/components.css; usa SOMENTE variáveis de token. */
+
+/* Confirmação (ConfirmacaoIdv): cartão de 460px, alinhado à esquerda, botões à direita ---------- */
+.confirm--idv{width:100%;max-width:460px;box-sizing:border-box;padding:28px 28px 22px;text-align:left;align-items:flex-start;
+  gap:0;border-radius:var(--radius-sheet);font-family:var(--font-sans)}
+.confirm--idv .confirm__icon{width:46px;height:46px;margin-bottom:16px}
+.confirm--idv .confirm__title{font-size:var(--text-3xl);letter-spacing:var(--tracking-tight);margin-bottom:8px}
+.confirm--idv .confirm__text{line-height:var(--leading-normal);margin:0}
+.confirm--idv .row{margin-top:26px;justify-content:flex-end;align-self:stretch}
+.confirm__icon--neutral{background:var(--color-bg-primary-subtle);color:var(--color-icon-accent)}
+
+/* Carregamento ------------------------------------------------------------------------------ */
+/* CircularProgressIndicator do Flutter: arco sem trilho. */
+.spinner--bare{border-color:transparent;border-top-color:var(--color-bg-primary);border-right-color:var(--color-bg-primary)}
+.spinner--md{width:22px;height:22px;border-width:2px}
+.spinner--lg{width:36px;height:36px;border-width:4px}
+.spinner--on-dark{border-color:transparent;border-top-color:var(--color-text-on-primary);border-right-color:var(--color-text-on-primary)}
+.loading-area{display:grid;place-items:center;min-height:140px;padding:24px}
+.loading-chip{display:inline-grid;place-items:center;padding:8px;border-radius:var(--radius-md);background:var(--color-bg-panel);
+  box-shadow:var(--shadow-card)}
+.list-foot{display:flex;justify-content:center;padding:20px 0}
+.progress{display:flex;align-items:center;gap:10px;font-family:var(--font-sans)}
+.progress__track{flex:1;height:8px;border-radius:var(--radius-xs);background:var(--color-bg-track);overflow:hidden}
+.progress__bar{height:100%;background:var(--color-bg-primary);border-radius:inherit}
+.progress__value{width:38px;text-align:right;font-size:var(--text-sm);font-weight:var(--font-weight-semibold);color:var(--color-text-default)}
+.progress-box{padding:16px;border-radius:var(--radius-control);background:var(--color-bg-primary-subtle);display:flex;flex-direction:column;gap:10px;
+  font-family:var(--font-sans);max-width:420px}
+.progress-box__head{display:flex;justify-content:space-between;font-size:var(--text-md);font-weight:var(--font-weight-semibold);color:var(--color-text-default)}
+.progress-box__head b{color:var(--color-text-accent);font-weight:var(--font-weight-bold)}
+.progress-box .progress__track{background:var(--color-bg-panel)}
+.typing{display:inline-flex;gap:5px;padding:14px 16px;border-radius:16px 16px 16px 4px;border:1px solid var(--color-border-input);
+  background:var(--color-bg-panel)}
+.typing i{width:7px;height:7px;border-radius:50%;background:var(--color-icon-muted);opacity:.3;animation:ds-typing 1.1s linear infinite}
+.typing i:nth-child(2){animation-delay:.366s}.typing i:nth-child(3){animation-delay:.733s}
+@keyframes ds-typing{0%{opacity:1}33%{opacity:.3}100%{opacity:.3}}
+
+/* Estado vazio: só texto (padrão das listas), com ícone (relatórios) e em caixa (recursos do projeto) */
+.empty--plain{padding:28px 16px;font-size:var(--text-base);line-height:var(--leading-snug)}
+.empty--compact{padding:28px 16px;font-size:var(--text-md);gap:8px}
+.empty__glyph{color:var(--color-icon-muted)}
+.empty--boxed{border:1px solid var(--color-border-input);border-radius:var(--radius-button);padding:32px 20px;gap:4px}
+.empty--boxed .empty__title{font-size:var(--text-base);margin-top:6px}
+.empty--boxed .empty__desc{font-size:var(--text-md);margin-bottom:10px}
+.empty-error{display:flex;flex-direction:column;align-items:center;gap:8px;padding:28px 16px;text-align:center;font-family:var(--font-sans);
+  font-size:var(--text-base);color:var(--color-text-default)}
+.link-btn{border:0;background:none;padding:6px 10px;border-radius:var(--radius-sm);font:inherit;font-size:var(--text-base);
+  font-weight:var(--font-weight-medium);color:var(--color-text-accent);cursor:pointer}
+.link-btn:hover{background:var(--color-bg-primary-subtle)}
+.link-btn:focus-visible{outline:2px solid var(--color-border-focus);outline-offset:1px}
+
+/* Dica (AjudaIdv e Tooltip) -------------------------------------------------------------------- */
+.help{display:inline-grid;place-items:center;color:var(--color-icon-muted);cursor:help;border:0;background:none;padding:0}
+.help:focus-visible{outline:2px solid var(--color-border-focus);outline-offset:2px;border-radius:50%}
+.tip{display:inline-block;max-width:360px;box-sizing:border-box;padding:10px 14px;border-radius:var(--radius-md);
+  background:var(--color-bg-brand);color:var(--color-text-on-brand);font-family:var(--font-sans);font-size:var(--text-md);
+  line-height:1.4}
+/* Tooltip sem tema (padrão do Flutter, cinza-escuro translúcido): aproximado com text-muted, não há token próprio. */
+.tip--plain{background:var(--color-text-muted);padding:4px 8px;border-radius:var(--radius-xs);font-size:var(--text-sm);line-height:var(--leading-snug)}
+.tip-demo{display:inline-flex;flex-direction:column;align-items:flex-start;gap:8px}
+.tip-demo--center{align-items:center}
+
+/* Abas ------------------------------------------------------------------------------------------ */
+/* AbasIdv: largura proporcional ao texto (flex-grow por aba), mesma letra para todas. */
+.tabs--fit .tabs__tab{flex:1 1 0;min-width:0;overflow:hidden;text-overflow:clip}
+.tabs--sm .tabs__tab{font-size:var(--text-md)}
+.tabs__tab:disabled{cursor:default}
+/* Abas de sublinhado da tela de Relatórios (divergem da AbasIdv). */
+.tabs-line{display:flex;gap:28px;border-bottom:1px solid var(--color-border-strong);font-family:var(--font-sans);overflow-x:auto}
+.tabs-line__tab{border:0;background:none;padding:4px 0 10px;margin-bottom:-1px;border-bottom:2.5px solid transparent;
+  font:inherit;font-size:var(--text-base);font-weight:var(--font-weight-medium);color:var(--color-text-muted);cursor:pointer;white-space:nowrap}
+.tabs-line__tab[aria-selected="true"]{border-bottom-color:var(--color-border-focus);color:var(--color-text-default);font-weight:var(--font-weight-semibold)}
+
+/* Assistente de etapas (ModalNovoProjeto) --------------------------------------------------------- */
+.wizard{display:flex;align-items:flex-start;gap:12px;justify-content:flex-end;font-family:var(--font-sans)}
+.wizard .sheet{max-width:620px}
+.ai-tab{display:inline-flex;align-items:center;gap:10px;height:48px;padding:0 18px;border:0;border-radius:var(--radius-button);
+  background:var(--color-bg-brand);color:var(--color-text-on-brand);font:inherit;font-size:var(--text-lg);font-weight:var(--font-weight-semibold);
+  cursor:pointer;white-space:nowrap}
+.ai-tab .mi,.ai-tab .mi-r{color:var(--color-bg-primary-end)}
+.ai-tab:focus-visible{outline:2px solid var(--color-border-focus);outline-offset:2px}
+.wizard__aside{padding-top:113px}
+.chat-mini{width:300px;background:var(--color-bg-panel);border-radius:var(--radius-sheet);box-shadow:var(--shadow-overlay);overflow:hidden;
+  display:flex;flex-direction:column}
+.chat-mini__head{display:flex;align-items:center;gap:10px;padding:16px 18px;font-weight:var(--font-weight-semibold);
+  font-size:var(--text-lg);color:var(--color-text-default);border-bottom:1px solid var(--color-border-default)}
+.chat-mini__body{background:var(--color-bg-field);padding:16px;display:flex;flex-direction:column;gap:10px;min-height:160px}
+.chat-mini__msg{align-self:flex-start;max-width:85%;padding:10px 14px;border-radius:16px 16px 16px 4px;background:var(--color-bg-panel);
+  border:1px solid var(--color-border-input);font-size:var(--text-md);color:var(--color-text-default);line-height:var(--leading-snug)}
+
+/* Paginação = rolagem infinita: lista com borda de cima esmaecida e rodapé carregando ---------------- */
+.infinite{position:relative;max-height:260px;overflow:auto;font-family:var(--font-sans)}
+.infinite.is-scrolled{-webkit-mask-image:linear-gradient(to bottom,transparent 0,var(--color-text-default) 28px);
+  mask-image:linear-gradient(to bottom,transparent 0,var(--color-text-default) 28px)}
+.counter{font-family:var(--font-sans);font-size:var(--text-base);color:var(--color-text-default);white-space:nowrap}
+
+/* Barra de ferramentas das telas de gestão ----------------------------------------------------- */
+.page-head{display:flex;align-items:center;gap:16px;font-family:var(--font-sans)}
+.page-head .toolbar__title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.btn--page{height:50px;min-width:172px;border-radius:var(--radius-pill)}
+.toolbar--gestao{flex-wrap:nowrap;gap:0;font-family:var(--font-sans)}
+.toolbar__lead{display:flex;align-items:center;gap:20px;flex:none}
+.toolbar__sub{font-size:var(--text-2xl);font-weight:var(--font-weight-semibold);color:var(--color-text-default);white-space:nowrap}
+.toolbar__center{flex:1;display:flex;justify-content:center;min-width:0}
+.toolbar__center .search{max-width:349px;margin:0 24px}
+/* Na barra, a pesquisa tem borda azul-escura cheia (CampoPesquisaGestao), não a borda clara da busca genérica. */
+.toolbar--gestao .search,.toolbar--stacked .search{border-color:var(--color-icon-default);background:transparent;color:var(--color-icon-default);padding:0 12px}
+.toolbar--gestao .search:focus-within,.toolbar--stacked .search:focus-within{border-color:var(--color-border-focus);box-shadow:0 0 0 .5px var(--color-border-focus)}
+.toolbar--gestao .search input,.toolbar--stacked .search input{font-size:var(--text-lg)}
+.toolbar--gestao .search input::placeholder,.toolbar--stacked .search input::placeholder{color:var(--color-text-default)}
+.toolbar__tools{display:flex;align-items:center;gap:6px;flex:none}
+.toolbar__tools .counter{margin-left:2px}
+.toolbar--stacked{flex-direction:column;align-items:flex-start;gap:14px}
+.toolbar--stacked .toolbar__row{display:flex;flex-wrap:wrap;align-items:center;gap:12px 16px}
+.toolbar--stacked .search{max-width:none;width:100%}
+.filter-pill--brand{border-color:var(--color-icon-default);position:relative}
+.filter-pill--brand .mi{color:var(--color-icon-accent)}
+.filter-pill__badge{position:absolute;top:-10px;right:-6px;display:grid;place-items:center;width:20px;height:20px;border-radius:50%;
+  background:var(--color-bg-primary);color:var(--color-text-on-primary);font-size:var(--text-sm)}
+.filter-pill:focus-visible{outline:2px solid var(--color-border-focus);outline-offset:2px}
+.tool-btn{display:inline-grid;place-items:center;width:var(--size-toolbar);height:var(--size-toolbar);border:0;border-radius:50%;
+  background:transparent;color:var(--color-icon-default);cursor:pointer;padding:0;
+  transition:background var(--duration-hover) var(--ease-standard)}
+.tool-btn:hover{background:var(--color-bg-selected)}
+.tool-btn:focus-visible{outline:2px solid var(--color-border-focus);outline-offset:1px}
+.tool-btn.is-active{color:var(--color-icon-accent)}
+.tool-btn .mi,.tool-btn .mi-r{font-size:22px}
+.az{display:inline-flex;align-items:center;gap:0;line-height:1}
+.az__letters{display:flex;flex-direction:column;align-items:center;font-size:var(--text-2xs);font-weight:var(--font-weight-bold);gap:1px}
+.az .mi{font-size:14px}
+.quick-range{display:inline-flex;padding:3px;border-radius:var(--radius-pill);background:var(--color-bg-glass);border:1px solid var(--color-border-strong);
+  font-family:var(--font-sans)}
+.quick-range__opt{border:0;background:none;padding:6px 14px;border-radius:var(--radius-pill);font:inherit;font-size:var(--text-md);
+  font-weight:var(--font-weight-medium);color:var(--color-text-default);cursor:pointer;white-space:nowrap}
+.quick-range__opt[aria-pressed="true"]{background:var(--color-bg-brand);color:var(--color-text-on-brand);font-weight:var(--font-weight-semibold)}
+
+@media (prefers-reduced-motion:reduce){
+  .typing i{animation-duration:3s}
+  .tool-btn{transition:none}
+}
