@@ -179,8 +179,10 @@ class _PlanejamentoEdicao extends StatefulWidget {
 
 class _PlanejamentoEdicaoState extends State<_PlanejamentoEdicao> {
   final _orcamentoCtrl = TextEditingController();
-  final _terminoCtrl = TextEditingController();
-  bool _calendarioAberto = false;
+  /// Data de conclusão que o projeto já tinha ao abrir (volta se a pessoa
+  /// desligar e ligar de novo sem salvar).
+  late final DateTime? _conclusaoOriginal = projetoDraft.dataFinal;
+
 
   @override
   void initState() {
@@ -189,14 +191,11 @@ class _PlanejamentoEdicaoState extends State<_PlanejamentoEdicao> {
     if (orcamento != null && orcamento > 0) {
       _orcamentoCtrl.text = formatarMoedaBr(orcamento);
     }
-    final termino = projetoDraft.dataFinal;
-    if (termino != null) _terminoCtrl.text = formatarDataIdv(termino);
   }
 
   @override
   void dispose() {
     _orcamentoCtrl.dispose();
-    _terminoCtrl.dispose();
     super.dispose();
   }
 
@@ -222,11 +221,17 @@ class _PlanejamentoEdicaoState extends State<_PlanejamentoEdicao> {
     return true;
   }
 
-  void _escolherTermino(DateTime? dia) {
+  /// Concluir: grava a data de hoje (do computador). Desligar volta o
+  /// projeto para em andamento.
+  void _alternarConclusao(bool concluido) {
     setState(() {
-      projetoDraft.dataFinal = dia;
-      _terminoCtrl.text = dia == null ? '' : formatarDataIdv(dia);
-      if (dia != null) _calendarioAberto = false;
+      if (!concluido) {
+        projetoDraft.dataFinal = null;
+      } else {
+        final agora = DateTime.now();
+        projetoDraft.dataFinal =
+            _conclusaoOriginal ?? DateTime(agora.year, agora.month, agora.day);
+      }
     });
   }
 
@@ -268,41 +273,71 @@ class _PlanejamentoEdicaoState extends State<_PlanejamentoEdicao> {
           ),
         ),
         const SizedBox(height: 20),
-        ComponentsConfiguracaoInicalProjeto.buildLabel('Término real'),
-        Container(
-          height: 50,
-          decoration: ComponentsConfiguracaoInicalProjeto.inputBoxDecoration,
-          child: TextField(
-            controller: _terminoCtrl,
-            readOnly: true,
-            onTap: () => setState(() => _calendarioAberto = !_calendarioAberto),
-            style: fonteIdv(),
-            textAlignVertical: TextAlignVertical.center,
-            decoration: ComponentsConfiguracaoInicalProjeto.inputDecoration(
-                    'Preencha quando o projeto for concluído')
-                .copyWith(
-              suffixIcon: _terminoCtrl.text.isEmpty
-                  ? Icon(Icons.calendar_today_outlined,
-                      color: CoresIdv.textoSecundario, size: 20)
-                  : IconButton(
-                      tooltip: 'Limpar término real',
-                      icon: Icon(Icons.close,
-                          color: CoresIdv.textoSecundario, size: 20),
-                      onPressed: () => _escolherTermino(null),
-                    ),
-            ),
-          ),
+        ComponentsConfiguracaoInicalProjeto.buildLabel('Conclusão'),
+        _BotaoConclusao(
+          concluidoEm: projetoDraft.dataFinal,
+          aoMudar: _alternarConclusao,
         ),
-        if (_calendarioAberto)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: CalendarioDiaIdv(
-              selecionado: projetoDraft.dataFinal,
-              aoEscolher: _escolherTermino,
-            ),
-          ),
         const SizedBox(height: 8),
       ],
+    );
+  }
+}
+
+/// "Projeto concluído": liga e desliga. Ligado, mostra a data (a de hoje,
+/// pega do computador, ou a que o projeto já tinha).
+class _BotaoConclusao extends StatelessWidget {
+  const _BotaoConclusao({required this.concluidoEm, required this.aoMudar});
+
+  final DateTime? concluidoEm;
+  final ValueChanged<bool> aoMudar;
+
+  @override
+  Widget build(BuildContext context) {
+    final concluido = concluidoEm != null;
+    return Material(
+      key: const Key('botao-conclusao'),
+      color: concluido ? CoresIdv.verde.withValues(alpha: 0.10) : CoresIdv.campo,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: concluido ? CoresIdv.verde : CoresIdv.borda),
+      ),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: () => aoMudar(!concluido),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+          child: Row(
+            children: [
+              Icon(concluido ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded,
+                  color: concluido ? CoresIdv.verde : CoresIdv.textoSecundario, size: 22),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(concluido ? 'Projeto concluído' : 'Marcar como concluído',
+                        style: fonteIdv(peso: FontWeight.w600)),
+                    const SizedBox(height: 2),
+                    Text(
+                      concluido
+                          ? 'Concluído em ${formatarDataIdv(concluidoEm!)}'
+                          : 'Ative quando o projeto for entregue. A data de hoje é usada.',
+                      style: fonteIdv(tamanho: 12.5, cor: CoresIdv.textoSecundario),
+                    ),
+                  ],
+                ),
+              ),
+              Switch(
+                value: concluido,
+                activeThumbColor: Colors.white,
+                activeTrackColor: CoresIdv.verde,
+                onChanged: aoMudar,
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
