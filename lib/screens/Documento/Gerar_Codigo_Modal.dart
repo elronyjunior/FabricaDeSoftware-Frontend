@@ -168,7 +168,7 @@ class _ModalGerarCodigoIAState extends State<ModalGerarCodigoIA> {
         _Destino.novo => DestinoCodigo.novo(
             nome: _nomeRepoController.text.trim(),
             privado: _privado,
-            pages: _projetoWeb && _pages,
+            pages: _aceitaPages && _pages,
           ),
         _Destino.existente => DestinoCodigo.existente(nomeCompleto: _repoSelecionado!.nomeCompleto),
       };
@@ -1211,8 +1211,8 @@ class _ModalGerarCodigoIAState extends State<ModalGerarCodigoIA> {
     );
   }
 
-  /// Só projeto do tipo Web pode publicar o código como site (GitHub Pages).
-  bool get _projetoWeb => projetoEhWeb(_contexto?.projeto.tipo);
+  /// Projeto com tela (não API) pode publicar uma prévia no GitHub Pages.
+  bool get _aceitaPages => projetoAceitaPages(_contexto?.projeto.tipo);
 
   Widget _buildRepositorioNovo() {
     final login = _githubStatus?.login;
@@ -1258,7 +1258,7 @@ class _ModalGerarCodigoIAState extends State<ModalGerarCodigoIA> {
             ),
           ],
         ),
-        if (_projetoWeb) ...[
+        if (_aceitaPages) ...[
           Row(
             children: [
               Switch(
@@ -1270,7 +1270,8 @@ class _ModalGerarCodigoIAState extends State<ModalGerarCodigoIA> {
               const SizedBox(width: 6),
               Expanded(
                 child: Text(
-                  'Publicar como site (GitHub Pages): o HTML fica num endereço público.',
+                  'Publicar prévia no GitHub Pages: site em HTML vai direto; apps React (Vite) e '
+                  'Flutter são compilados pelo GitHub Actions.',
                   style: fonteIdv(tamanho: 13, cor: CoresIdv.textoSecundario),
                 ),
               ),

@@ -66,15 +66,16 @@ class CodigoFonteViewer extends StatefulWidget {
   /// (sem Scaffold nem "Voltar"); nome, aviso de IA e ações numa linha só.
   final bool embutido;
 
-  /// Botões extras da linha de cima no modo [embutido] (versão, gerar de
-  /// novo, tela cheia...), antes das ações de publicação.
+  /// Botões extras antes das ações de publicação: na linha de cima no modo
+  /// [embutido] (versão, gerar de novo, tela cheia...) e no cabeçalho da
+  /// página no estúdio (refatorar).
   final List<Widget> acoesExtras;
 
   /// Chamado quando a publicação no GitHub muda o repositório do código.
   final ValueChanged<RepositorioGithub>? aoPublicar;
 
-  /// O projeto é do tipo Web: a publicação oferece o GitHub Pages.
-  final bool projetoWeb;
+  /// O projeto tem tela (não é API): a publicação oferece o GitHub Pages.
+  final bool aceitaPages;
 
   /// Injetáveis para testes.
   final GithubApi? githubService;
@@ -89,7 +90,7 @@ class CodigoFonteViewer extends StatefulWidget {
     this.embutido = false,
     this.acoesExtras = const [],
     this.aoPublicar,
-    this.projetoWeb = false,
+    this.aceitaPages = false,
     this.githubService,
     this.abrirUrl,
   });
@@ -175,7 +176,7 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
         documentoId: widget.documentoId,
         nomeBase: _nomeBaseParaRepositorio(),
         repositorioExistente: _repositorio,
-        projetoWeb: widget.projetoWeb,
+        aceitaPages: widget.aceitaPages,
         service: widget.githubService,
         abrirUrl: widget.abrirUrl,
       ),
@@ -226,7 +227,7 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
         nome: widget.nomeArquivo,
         icone: FontAwesomeIcons.code,
         status: _buildFaixaIA(),
-        acoes: [if (acoesNoCabecalho) _buildAcoesPublicacao()],
+        acoes: [...widget.acoesExtras, if (acoesNoCabecalho) _buildAcoesPublicacao()],
       ),
       corpo: corpo,
     );

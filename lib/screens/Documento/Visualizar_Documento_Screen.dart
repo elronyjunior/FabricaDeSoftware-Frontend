@@ -8,6 +8,7 @@ import 'package:fabrica_software_app/models/documento_conteudo.dart';
 import 'package:fabrica_software_app/providers/documento_editor_provider.dart';
 import 'package:fabrica_software_app/providers/secao_hover_provider.dart';
 import 'package:fabrica_software_app/models/codigo_fonte.dart';
+import 'package:fabrica_software_app/screens/Documento/Refatorar_Codigo_Screen.dart';
 import 'package:fabrica_software_app/screens/Documento/components/Codigo_Fonte_Viewer.dart';
 import 'package:fabrica_software_app/screens/Documento/components/moldura_documento.dart';
 import 'package:fabrica_software_app/screens/Documento/components/SecaoRevisao_Widget.dart';
@@ -49,9 +50,9 @@ class VisualizarDocumentoScreen extends StatefulWidget {
   /// o nome do repositório ao publicar no GitHub); opcional.
   final String? nomeProjeto;
 
-  /// O projeto é do tipo Web: no formato "codigo", a publicação oferece o
+  /// O projeto tem tela (não é API): no formato "codigo", a publicação oferece o
   /// GitHub Pages.
-  final bool projetoWeb;
+  final bool aceitaPages;
 
   const VisualizarDocumentoScreen({
     super.key,
@@ -59,7 +60,7 @@ class VisualizarDocumentoScreen extends StatefulWidget {
     required this.nomeArquivo,
     required this.arquivoUrl,
     this.nomeProjeto,
-    this.projetoWeb = false,
+    this.aceitaPages = false,
   });
 
   @override
@@ -87,6 +88,19 @@ class _VisualizarDocumentoScreenState extends State<VisualizarDocumentoScreen> {
   // mesmo editor (o editor é todo em volta de seções editáveis, retrabalho
   // com IA, PDF por seção; o código é uma árvore de arquivos). O formato é
   // decidido antes, pelo conteudo_json bruto.
+  /// "Refatorar com IA": a versão nova é outro documento; volta à tela
+  /// anterior com o id dela (a aba Código do projeto já a abre).
+  Future<void> _refatorarCodigo() async {
+    final novaVersao = await mostrarDialogo<int>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => ModalRefatorarCodigo(documentoId: widget.documentoId, nomeArquivo: widget.nomeArquivo),
+    );
+    if (novaVersao == null || !mounted) return;
+    avisarApp('Versão nova do código salva.', tipo: TipoAviso.sucesso);
+    Navigator.pop(context, novaVersao);
+  }
+
   Future<void> _decidirFormatoECarregar() async {
     setState(() {
       _carregando = true;
@@ -174,7 +188,15 @@ class _VisualizarDocumentoScreenState extends State<VisualizarDocumentoScreen> {
         documentoId: widget.documentoId,
         nomeArquivo: widget.nomeArquivo,
         nomeProjeto: widget.nomeProjeto,
-        projetoWeb: widget.projetoWeb,
+        aceitaPages: widget.aceitaPages,
+        acoesExtras: [
+          BotaoSecundarioIdv(
+            key: const Key('refatorar-codigo'),
+            rotulo: 'Refatorar com IA',
+            icone: FontAwesomeIcons.wandMagicSparkles,
+            aoTocar: _refatorarCodigo,
+          ),
+        ],
       );
     }
 

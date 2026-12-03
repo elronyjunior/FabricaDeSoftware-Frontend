@@ -23,12 +23,14 @@ bool ehTipoCodigoFonte(String? tipo) {
   return _semAcentos(tipo.trim().toLowerCase()) == 'codigo-fonte';
 }
 
-/// true se o tipo do projeto (projetos.tipo) é "Web": só ele pode publicar o
-/// código como site no GitHub Pages. "Web e Mobile" não conta (mesma regra do
-/// backend).
-bool projetoEhWeb(String? tipo) {
+const _tiposComTela = {'web', 'mobile', 'desktop', 'hibrido', 'web e mobile'};
+
+/// true se o tipo do projeto (projetos.tipo) tem tela e por isso pode publicar
+/// uma prévia no GitHub Pages: Web, Mobile, Desktop e Híbrido (um app Flutter
+/// mobile também compila para a web). API não tem (mesma regra do backend).
+bool projetoAceitaPages(String? tipo) {
   if (tipo == null) return false;
-  return _semAcentos(tipo.trim().toLowerCase()) == 'web';
+  return _tiposComTela.contains(_semAcentos(tipo.trim().toLowerCase()).replaceAll(RegExp(r'\s+'), ' '));
 }
 
 /// Regra de segurança para `arquivo_url`: antes de publicar, o backend grava
@@ -1139,7 +1141,16 @@ class ResultadoPages {
   final String? url;
   final String? motivo;
 
-  const ResultadoPages({required this.ativado, this.url, this.motivo});
+  /// 'actions' quando o GitHub Actions compila o app (React/Vite, CRA,
+  /// Flutter Web) antes de publicar; null no site estático servido do branch.
+  final String? modo;
+
+  /// Stack compilada no modo Actions: 'vite', 'cra' ou 'flutter'.
+  final String? stack;
+
+  const ResultadoPages({required this.ativado, this.url, this.motivo, this.modo, this.stack});
+
+  bool get compilado => modo == 'actions';
 
   static ResultadoPages? tryFromJson(dynamic json) {
     final mapa = lerMapa(json);
@@ -1150,11 +1161,24 @@ class ResultadoPages {
       ativado: (lerBool(mapa['ativado']) ?? false) && url != null,
       url: url,
       motivo: lerTextoOpcional(mapa['motivo']),
+      modo: lerTextoOpcional(mapa['modo']),
+      stack: lerTextoOpcional(mapa['stack']),
     );
   }
 
+  String get _nomeDaStack => switch (stack) {
+        'flutter' => 'o app Flutter',
+        'vite' || 'cra' => 'o app React',
+        _ => 'o app',
+      };
+
   /// Frase curta para a tela.
-  String get descricao => ativado
-      ? 'Site publicado no GitHub Pages (pode levar 1 ou 2 minutos para abrir).'
-      : 'O GitHub Pages não foi ligado: ${motivo ?? 'motivo não informado.'}';
+  String get descricao {
+    if (!ativado) return 'O GitHub Pages não foi ligado: ${motivo ?? 'motivo não informado.'}';
+    if (compilado) {
+      return 'Prévia no GitHub Pages: o GitHub Actions compila $_nomeDaStack e publica o site a cada envio. '
+          'Na primeira vez leva alguns minutos (acompanhe na aba Actions do repositório).';
+    }
+    return 'Site publicado no GitHub Pages (pode levar 1 ou 2 minutos para abrir).';
+  }
 }

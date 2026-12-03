@@ -15,8 +15,9 @@ typedef CarregarConteudoCodigo = Future<Map<String, dynamic>?> Function(int docu
 final _dataHora = DateFormat("dd/MM/yyyy 'às' HH:mm");
 
 /// Aba "Código" do Visualizar projeto com código gerado: abre direto o
-/// código (a versão escolhida ou a mais recente), com troca de versão, gerar
-/// nova versão, estúdio (tela cheia), excluir e publicar no GitHub. Sem
+/// código (a versão escolhida ou a mais recente), com troca de versão,
+/// refatorar com IA, gerar nova versão, estúdio (tela cheia), excluir e
+/// publicar no GitHub. Sem
 /// código, a aba mostra o cartão "Código do projeto" (na tela do projeto).
 class AbaCodigoProjeto extends StatelessWidget {
   const AbaCodigoProjeto({
@@ -28,9 +29,10 @@ class AbaCodigoProjeto extends StatelessWidget {
     required this.aoGerar,
     required this.aoTelaCheia,
     required this.aoExcluir,
+    this.aoRefatorar,
     this.aoPublicar,
     this.carregarConteudo,
-    this.projetoWeb = false,
+    this.aceitaPages = false,
   });
 
   /// Documentos "Código-Fonte" do projeto, do mais recente para o mais antigo.
@@ -43,11 +45,14 @@ class AbaCodigoProjeto extends StatelessWidget {
   final VoidCallback aoGerar;
   final ValueChanged<Documento> aoTelaCheia;
   final ValueChanged<Documento> aoExcluir;
+
+  /// "Refatorar com IA" sobre a versão aberta (sem gerar do zero).
+  final ValueChanged<Documento>? aoRefatorar;
   final VoidCallback? aoPublicar;
   final CarregarConteudoCodigo? carregarConteudo;
 
-  /// O projeto é do tipo Web: a publicação oferece o GitHub Pages.
-  final bool projetoWeb;
+  /// O projeto tem tela (não é API): a publicação oferece o GitHub Pages.
+  final bool aceitaPages;
 
   @override
   Widget build(BuildContext context) {
@@ -60,10 +65,17 @@ class AbaCodigoProjeto extends StatelessWidget {
       nomeProjeto: nomeProjeto,
       carregarConteudo: carregarConteudo ?? DocumentoService().getConteudoDocumento,
       aoPublicar: aoPublicar,
-      projetoWeb: projetoWeb,
+      aceitaPages: aceitaPages,
       acoes: [
         if (versoes.length > 1)
           _SeletorVersao(versoes: versoes, atual: documento, aoSelecionar: aoSelecionar),
+        if (aoRefatorar != null)
+          BotaoSecundarioIdv(
+            key: const Key('refatorar-codigo'),
+            rotulo: 'Refatorar com IA',
+            icone: FontAwesomeIcons.wandMagicSparkles,
+            aoTocar: () => aoRefatorar!(documento),
+          ),
         BotaoSecundarioIdv(
           rotulo: 'Gerar nova versão',
           icone: FontAwesomeIcons.code,
@@ -93,7 +105,7 @@ class _CodigoDoDocumento extends StatefulWidget {
     required this.carregarConteudo,
     required this.acoes,
     this.aoPublicar,
-    this.projetoWeb = false,
+    this.aceitaPages = false,
   });
 
   final Documento documento;
@@ -101,7 +113,7 @@ class _CodigoDoDocumento extends StatefulWidget {
   final CarregarConteudoCodigo carregarConteudo;
   final List<Widget> acoes;
   final VoidCallback? aoPublicar;
-  final bool projetoWeb;
+  final bool aceitaPages;
 
   @override
   State<_CodigoDoDocumento> createState() => _CodigoDoDocumentoState();
@@ -171,7 +183,7 @@ class _CodigoDoDocumentoState extends State<_CodigoDoDocumento> {
       embutido: true,
       acoesExtras: widget.acoes,
       aoPublicar: widget.aoPublicar == null ? null : (_) => widget.aoPublicar!(),
-      projetoWeb: widget.projetoWeb,
+      aceitaPages: widget.aceitaPages,
     );
   }
 }

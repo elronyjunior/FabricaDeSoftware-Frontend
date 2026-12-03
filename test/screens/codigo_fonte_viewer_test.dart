@@ -84,7 +84,7 @@ Future<void> _montar(
   GithubApi? github,
   _AbrirUrlFalso? abrirUrl,
   String? nomeProjeto = 'Loja Virtual',
-  bool projetoWeb = false,
+  bool aceitaPages = false,
 }) async {
   tester.view.physicalSize = tamanho;
   tester.view.devicePixelRatio = 1.0;
@@ -102,7 +102,7 @@ Future<void> _montar(
         documentoId: 9,
         nomeArquivo: 'Código-Fonte - Loja Virtual',
         nomeProjeto: nomeProjeto,
-        projetoWeb: projetoWeb,
+        aceitaPages: aceitaPages,
         githubService: github,
         abrirUrl: abrirUrl?.call,
       ),
@@ -668,13 +668,13 @@ void main() {
       expect(find.byKey(const Key('btn-ver-site')), findsNothing);
     });
 
-    testWidgets('projeto Web: o diálogo de publicar oferece o GitHub Pages', (tester) async {
-      await _montar(tester, _codigo(), github: GithubApiFalsa(), projetoWeb: true);
+    testWidgets('projeto com tela: o diálogo de publicar oferece o GitHub Pages', (tester) async {
+      await _montar(tester, _codigo(), github: GithubApiFalsa(), aceitaPages: true);
       await _abrirPublicacao(tester, const Key('btn-publicar'));
       expect(find.byKey(const Key('switch-pages')), findsOneWidget);
     });
 
-    testWidgets('projeto que não é Web: o diálogo não oferece o Pages', (tester) async {
+    testWidgets('projeto do tipo API: o diálogo não oferece o Pages', (tester) async {
       await _montar(tester, _codigo(), github: GithubApiFalsa());
       await _abrirPublicacao(tester, const Key('btn-publicar'));
       expect(find.byKey(const Key('nome-repositorio')), findsOneWidget);

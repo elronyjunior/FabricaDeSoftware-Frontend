@@ -80,7 +80,7 @@ abstract class GithubApi {
   Future<ListaRepositoriosGithub> listarRepositorios();
 
   /// POST /documentos/:id/publicar-github. [pages] liga o GitHub Pages depois
-  /// do envio (só projeto do tipo Web: o backend responde 400 nos outros).
+  /// do envio (projeto com tela; no tipo API o backend responde 400).
   Future<ResultadoPublicacao> publicar(
     int documentoId, {
     required String nomeRepo,

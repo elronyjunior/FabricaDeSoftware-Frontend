@@ -1112,15 +1112,15 @@ void main() {
     });
   });
 
-  group('GitHub Pages (só projeto Web)', () {
+  group('GitHub Pages (projetos com tela)', () {
     Future<void> ligarPages(WidgetTester tester) async {
       await tester.ensureVisible(find.byKey(const Key('publicar-pages')));
       await tester.tap(find.byKey(const Key('publicar-pages')));
       await tester.pump();
     }
 
-    testWidgets('projeto que não é Web: repositório novo sem a opção do Pages', (tester) async {
-      final api = _ApiFalsa(contexto: _contextoCompleto(tipoProjeto: 'Mobile'))..statuses.add(_done());
+    testWidgets('projeto do tipo API: repositório novo sem a opção do Pages', (tester) async {
+      final api = _ApiFalsa(contexto: _contextoCompleto(tipoProjeto: 'API'))..statuses.add(_done());
       await _abrirModal(tester, api, github: GithubApiFalsa());
       await _carregarFormulario(tester);
       await _escolherDestino(tester, 'Repositório novo');
@@ -1128,6 +1128,19 @@ void main() {
       expect(find.byKey(const Key('publicar-pages')), findsNothing);
       await _tocarGerar(tester);
       expect(api.iniciadas.single['repositorio'], {'tipo': 'novo', 'nome': 'loja-virtual', 'privado': true});
+    });
+
+    testWidgets('projeto Mobile (ex.: Flutter): oferece a prévia compilada pelo Actions', (tester) async {
+      final api = _ApiFalsa(contexto: _contextoCompleto(tipoProjeto: 'Mobile'))..statuses.add(_done());
+      await _abrirModal(tester, api, github: GithubApiFalsa());
+      await _carregarFormulario(tester);
+      await _escolherDestino(tester, 'Repositório novo');
+
+      expect(find.byKey(const Key('publicar-pages')), findsOneWidget);
+      expect(find.textContaining('Flutter são compilados pelo GitHub Actions'), findsOneWidget);
+      await ligarPages(tester);
+      await _tocarGerar(tester);
+      expect(api.iniciadas.single['repositorio'], containsPair('pages', true));
     });
 
     testWidgets('projeto Web: avisa com repositório privado e envia pages', (tester) async {
