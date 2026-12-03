@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
+import '../../app_icon.dart';
 
 /// Abre o painel "Novo projeto" deslizando da direita.
 /// Completa quando o painel fecha (cancelado ou projeto criado).
@@ -356,7 +357,7 @@ class _ModalNovoProjetoState extends State<ModalNovoProjeto> {
               padding: const EdgeInsets.only(right: 8),
               child: TextButton.icon(
                 onPressed: _assistente.abrir,
-                icon: const Icon(FontAwesomeIcons.wandMagicSparkles,
+                icon: const FaIcon(FontAwesomeIcons.wandMagicSparkles,
                     size: 14, color: StyleProjetos.laranja),
                 label: Text('Assistente IA',
                     style: GoogleFonts.inter(

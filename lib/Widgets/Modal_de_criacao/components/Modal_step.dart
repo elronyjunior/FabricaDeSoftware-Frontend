@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 abstract class ModalStep {
   String get title;
-  IconData get icon;
+  Object get icon;
   String get tabName;
   List<Color> get cores;
 

@@ -9,6 +9,7 @@ import 'package:fabrica_software_app/screens/Usuarios/components/usuario_modal.d
 import 'package:provider/provider.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../../app_icon.dart';
 
 /// Menu lateral em pílula de vidro.
 /// Fechado: só ícones (89px). Aberto (hover ou toque no logo): 400px,
@@ -270,7 +271,7 @@ class _Item extends StatelessWidget {
   });
 
   final double t;
-  final IconData icone;
+  final Object icone;
   final String rotulo;
   final bool ativo;
   final VoidCallback onTap;
@@ -279,7 +280,7 @@ class _Item extends StatelessWidget {
   Widget build(BuildContext context) {
     return _Linha(
       t: t,
-      inicio: Icon(
+      inicio: appIcon(
         icone,
         size: 24,
         color: ativo ? StyleProjetos.laranja : StyleProjetos.azulEscuro,
@@ -505,7 +506,7 @@ class _BotaoRodape extends StatelessWidget {
   const _BotaoRodape(
       {required this.icone, required this.dica, required this.onTap});
 
-  final IconData icone;
+  final Object icone;
   final String dica;
   final VoidCallback onTap;
 
@@ -517,7 +518,7 @@ class _BotaoRodape extends StatelessWidget {
       IconButton(
         onPressed: onTap,
         splashRadius: 20,
-        icon: Icon(icone, size: 22, color: StyleProjetos.azulEscuro),
+        icon: appIcon(icone, size: 22, color: StyleProjetos.azulEscuro),
       ),
     );
   }

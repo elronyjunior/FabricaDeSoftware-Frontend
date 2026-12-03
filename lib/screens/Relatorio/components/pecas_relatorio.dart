@@ -4,6 +4,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:intl/intl.dart';
+import '../../../app_icon.dart';
 
 // =====================================================================
 // Peças da tela de Relatórios no visual da IDV: cartões claros de cantos
@@ -96,7 +97,7 @@ class IndicadorRelatorio extends StatelessWidget {
     this.destaque = false,
   });
 
-  final IconData icone;
+  final Object icone;
   final String titulo;
   final String valor;
 
@@ -144,7 +145,7 @@ class IndicadorRelatorio extends StatelessWidget {
                   gradient: destaque ? StyleProjetos.gradienteLaranja : null,
                   color: destaque ? null : StyleProjetos.azulEscuro,
                 ),
-                child: Icon(icone, size: 17, color: Colors.white),
+                child: appIcon(icone, size: 17, color: Colors.white),
               ),
               const SizedBox(width: 10),
               Expanded(

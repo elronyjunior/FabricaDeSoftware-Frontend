@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import 'package:fabrica_software_app/config/projeto_dto.dart';
 import 'package:fabrica_software_app/services/api_service.dart';
 import 'package:fabrica_software_app/providers/auth_provider.dart'; // Import necessário
+import '../../../../../app_icon.dart';
 
 class PlanejamentoOrcamentoStep extends ModalStep {
   @override
@@ -21,7 +22,7 @@ class PlanejamentoOrcamentoStep extends ModalStep {
       'Escolha o período do projeto no calendário (início e fim) e informe o orçamento, ou peça uma estimativa à IA.';
 
   @override
-  IconData get icon => FontAwesomeIcons.calendarCheck;
+  Object get icon => FontAwesomeIcons.calendarCheck;
 
   @override
   List<Color> get cores => <Color>[Colors.orangeAccent, Colors.deepOrange];

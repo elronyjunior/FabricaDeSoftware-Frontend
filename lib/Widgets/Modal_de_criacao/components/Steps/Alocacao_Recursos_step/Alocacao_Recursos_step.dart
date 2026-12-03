@@ -7,6 +7,7 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:provider/provider.dart';
 import 'package:fabrica_software_app/config/projeto_dto.dart';
 import 'package:fabrica_software_app/services/api_service.dart';
+import '../../../../../app_icon.dart';
 
 class AlocacaoRecursosStep extends ModalStep {
   @override
@@ -18,7 +19,7 @@ class AlocacaoRecursosStep extends ModalStep {
   String get ajuda =>
       'Marque as pessoas que vão participar do projeto (ao menos uma) e os recursos que ele vai usar. Use a busca para encontrar mais rápido.';
   @override
-  IconData get icon => FontAwesomeIcons.usersGear;
+  Object get icon => FontAwesomeIcons.usersGear;
   @override
   List<Color> get cores => <Color>[Colors.teal, Colors.green];
 

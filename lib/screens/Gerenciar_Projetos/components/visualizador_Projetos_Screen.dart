@@ -31,6 +31,7 @@ import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:provider/provider.dart';
+import '../../../app_icon.dart';
 
 // =====================================================================
 // Visualizar projeto: o mesmo modelo de Relatórios (abas sublinhadas,
@@ -918,7 +919,7 @@ class _Cabecalho extends StatelessWidget {
           child: IconButton(
             tooltip: 'Voltar',
             onPressed: () => Navigator.maybePop(context),
-            icon: const Icon(FontAwesomeIcons.arrowLeft,
+            icon: const FaIcon(FontAwesomeIcons.arrowLeft,
                 color: StyleProjetos.azulEscuro),
           ),
         ),
@@ -1197,7 +1198,7 @@ class _AvisoFalha extends StatelessWidget {
       ),
       child: Row(
         children: [
-          const Icon(FontAwesomeIcons.triangleExclamation,
+          const FaIcon(FontAwesomeIcons.triangleExclamation,
               size: 20, color: CoresIdv.vermelho),
           const SizedBox(width: 10),
           Expanded(
@@ -1218,7 +1219,7 @@ class _AcoesLinha extends StatelessWidget {
   const _AcoesLinha(this.acoes);
 
   /// (ícone, dica, ao tocar, é de perigo)
-  final List<(IconData, String, VoidCallback, bool)> acoes;
+  final List<(Object, String, VoidCallback, bool)> acoes;
 
   @override
   Widget build(BuildContext context) {
@@ -1231,7 +1232,7 @@ class _AcoesLinha extends StatelessWidget {
             onPressed: aoTocar,
             visualDensity: VisualDensity.compact,
             // Mesmos ícones e cores das ações do card de projeto.
-            icon: FaIcon(icone,
+            icon: appIcon(icone,
                 size: 16,
                 color: perigo ? const Color(0xFFD62A1E) : StyleProjetos.azulEscuro),
           ),

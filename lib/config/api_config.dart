@@ -1,6 +1,6 @@
 /// Configuração única da API (antes havia uma cópia em services/).
 class ApiConfig {
-  static const String baseUrl = 'http://localhost:3000/api';
+  static const String baseUrl = '/api';
 
   static Map<String, String> getAuthHeaders(String? token) {
     final headers = {

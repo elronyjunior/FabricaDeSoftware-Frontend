@@ -11,6 +11,7 @@ import 'package:fabrica_software_app/services/api_service.dart';
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:provider/provider.dart';
+import '../../../../../app_icon.dart';
 
 // Passo do wizard: pede pra IA gerar um diagrama de casos de uso (Mermaid ->
 // PNG via backend, usando mermaid.ink) a partir dos requisitos já levantados
@@ -38,7 +39,7 @@ class DiagramaCasoUsoStep extends ModalStep {
       'A IA gera um diagrama de casos de uso a partir dos requisitos funcionais. Esta aba é opcional.';
 
   @override
-  IconData get icon => FontAwesomeIcons.diagramProject;
+  Object get icon => FontAwesomeIcons.diagramProject;
 
   @override
   List<Color> get cores => <Color>[Colors.deepPurple, Colors.indigo];
@@ -494,13 +495,13 @@ class _DiagramaCasoUsoContentState extends State<_DiagramaCasoUsoContent> {
   }
 
   Widget _buildEstadoVazio(
-      {required IconData icon, required Color cor, required String texto}) {
+      {required Object icon, required Color cor, required String texto}) {
     return Center(
       child: Padding(
         padding: const EdgeInsets.all(24.0),
         child: Column(
           children: [
-            Icon(icon, size: 36, color: cor.withOpacity(0.6)),
+            appIcon(icon, size: 36, color: cor.withOpacity(0.6)),
             const SizedBox(height: 10),
             Text(texto,
                 textAlign: TextAlign.center,

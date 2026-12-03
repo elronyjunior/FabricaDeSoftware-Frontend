@@ -8,6 +8,7 @@ import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:provider/provider.dart';
 import 'package:fabrica_software_app/config/projeto_dto.dart';
 import 'package:fabrica_software_app/services/api_service.dart';
+import '../../../../../app_icon.dart';
 
 // --- MODELO LOCAL DE DADOS ---
 class RequisitoItem {
@@ -44,7 +45,7 @@ class LevantamentosRequisitosStep extends ModalStep {
       'Descreva o escopo do projeto e gere os requisitos com IA, ou adicione manualmente. Depois, ajuste a lista pelo assistente de IA. É preciso ter ao menos um requisito.';
 
   @override
-  IconData get icon => FontAwesomeIcons.listCheck;
+  Object get icon => FontAwesomeIcons.listCheck;
 
   @override
   List<Color> get cores => <Color>[Colors.blueAccent, Colors.purpleAccent];
@@ -816,7 +817,7 @@ class _LevantamentoRequisitosContentState
                 const SizedBox(width: 6),
                 Tooltip(
                   message: req.isAiGenerated ? 'Gerado pela IA' : 'Manual',
-                  child: Icon(
+                  child: appIcon(
                       req.isAiGenerated
                           ? FontAwesomeIcons.wandMagicSparkles
                           : Icons.person_outline_rounded,

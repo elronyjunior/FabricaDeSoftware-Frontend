@@ -14,6 +14,7 @@ import 'package:flutter/services.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import '../../app_icon.dart';
 
 // =====================================================================
 // Recursos de um projeto. O recurso é do cadastro geral (menu "Gestão de
@@ -304,7 +305,7 @@ class _LinhaVinculo extends StatelessWidget {
           IconButton(
             tooltip: 'Editar custo e período',
             onPressed: aoEditar,
-            icon: const Icon(FontAwesomeIcons.penToSquare,
+            icon: const FaIcon(FontAwesomeIcons.penToSquare,
                 size: 15, color: StyleProjetos.azulEscuro),
           ),
           IconButton(

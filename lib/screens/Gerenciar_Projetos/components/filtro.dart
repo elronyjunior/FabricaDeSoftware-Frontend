@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
+import '../../../app_icon.dart';
 
 // Os mesmos status que o card calcula (Projeto.statusCalculado).
 const _opcoesStatus = ['Em processo', 'Atrasado', 'Concluído'];
@@ -516,7 +517,7 @@ class _Pilula extends StatelessWidget {
   const _Pilula({required this.filho, required this.icone, this.aoTocar});
 
   final Widget filho;
-  final IconData icone;
+  final Object icone;
   final VoidCallback? aoTocar;
 
   @override
@@ -532,7 +533,7 @@ class _Pilula extends StatelessWidget {
         children: [
           Expanded(child: filho),
           const SizedBox(width: 10),
-          Icon(icone, size: 22, color: StyleProjetos.azulEscuro),
+          appIcon(icone, size: 22, color: StyleProjetos.azulEscuro),
         ],
       ),
     );

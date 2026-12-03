@@ -9,6 +9,7 @@ import 'package:fabrica_software_app/Widgets/Modal_de_criacao/components/idv_for
 import 'package:fabrica_software_app/config/projeto_dto.dart';
 import 'package:fabrica_software_app/services/api_service.dart';
 import 'package:fabrica_software_app/providers/projetos_provider.dart';
+import '../../../../../app_icon.dart';
 
 class ConfiguracaoInicialProjetoStep extends ModalStep {
   @override
@@ -22,7 +23,7 @@ class ConfiguracaoInicialProjetoStep extends ModalStep {
       'Dados gerais do projeto: nome, tipo, modelo, cliente e tecnologias. Os campos com * são obrigatórios.';
 
   @override
-  IconData get icon => FontAwesomeIcons.gears;
+  Object get icon => FontAwesomeIcons.gears;
 
   @override
   List<Color> get cores => <Color>[const Color.fromARGB(255, 4, 187, 233)];

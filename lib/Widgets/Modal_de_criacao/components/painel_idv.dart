@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../../app_icon.dart';
 
 // =====================================================================
 // Painel de criação/edição no mesmo formato do "Novo projeto": entra pela
@@ -255,7 +256,7 @@ class BotaoSecundarioIdv extends StatelessWidget {
 
   final String rotulo;
   final VoidCallback? aoTocar;
-  final IconData? icone;
+  final Object? icone;
 
   @override
   Widget build(BuildContext context) {
@@ -274,7 +275,7 @@ class BotaoSecundarioIdv extends StatelessWidget {
     return OutlinedButton.icon(
       onPressed: aoTocar,
       style: estilo,
-      icon: Icon(icone, size: 18),
+      icon: appIcon(icone, size: 18),
       label: Text(rotulo),
     );
   }
@@ -378,7 +379,7 @@ class ConfirmacaoIdv extends StatelessWidget {
                     color: cor.withOpacity(0.1),
                     shape: BoxShape.circle,
                   ),
-                  child: Icon(
+                  child: appIcon(
                       perigo
                           ? FontAwesomeIcons.trashCan
                           : Icons.help_outline_rounded,

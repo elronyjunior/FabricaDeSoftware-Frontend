@@ -12,6 +12,7 @@ import 'package:fabrica_software_app/providers/projetos_provider.dart';
 import 'package:fabrica_software_app/Widgets/Modal_de_criacao/components/Modal_step.dart';
 import 'package:fabrica_software_app/Widgets/Modal_de_criacao/components/Steps/Configuracao_Inicial_Projeto_step/Configuracao_Inicial_Projeto_step.dart';
 import 'package:fabrica_software_app/Widgets/Modal_de_criacao/components/Steps/Configuracao_Inicial_Projeto_step/components.dart';
+import '../../../../../app_icon.dart';
 
 class EdicaoProjetoStep extends ModalStep {
   final _basicInfoStep = ConfiguracaoInicialProjetoStep();
@@ -24,7 +25,7 @@ class EdicaoProjetoStep extends ModalStep {
   String get ajuda =>
       'Altere as informações gerais do projeto. Os campos com * são obrigatórios.';
   @override
-  IconData get icon => FontAwesomeIcons.penToSquare;
+  Object get icon => FontAwesomeIcons.penToSquare;
   @override
   List<Color> get cores => [Colors.blue.shade700, Colors.blue.shade500];
 

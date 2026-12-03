@@ -69,7 +69,7 @@ class ModalCriacaoProjetoProvider with ChangeNotifier {
 
   String returnTitle() => _listaAtiva[_indice].title;
   String returnTabName() => _listaAtiva[_indice].tabName;
-  IconData returnIcon() => _listaAtiva[_indice].icon;
+  Object returnIcon() => _listaAtiva[_indice].icon;
   List<Color> returnColors() => _listaAtiva[_indice].cores;
 
   double returnPercentNumber() {

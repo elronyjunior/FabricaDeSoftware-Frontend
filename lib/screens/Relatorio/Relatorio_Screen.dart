@@ -12,6 +12,7 @@ import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:provider/provider.dart';
+import '../../app_icon.dart';
 
 // =====================================================================
 // Relatórios no padrão das telas de gestão: título e "Exportar" (PDF),
@@ -792,7 +793,7 @@ class _BotaoFiltro extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(FontAwesomeIcons.filter,
+                  const FaIcon(FontAwesomeIcons.filter,
                       size: 13, color: StyleProjetos.laranja),
                   const SizedBox(width: 8),
                   Text('Filtro', style: StyleProjetos.controle),
@@ -842,7 +843,7 @@ class _BotaoExportar extends StatelessWidget {
                 dimension: 16,
                 child: CircularProgressIndicator(
                     strokeWidth: 2, color: Colors.white))
-            : const Icon(FontAwesomeIcons.fileArrowDown,
+            : const FaIcon(FontAwesomeIcons.fileArrowDown,
                 size: 16, color: Colors.white),
         label: Text('Exportar PDF', style: StyleProjetos.botao),
         style: ElevatedButton.styleFrom(

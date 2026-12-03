@@ -2,6 +2,7 @@ import 'package:fabrica_software_app/Widgets/Modal_de_criacao/components/idv_for
 import 'package:fabrica_software_app/screens/Gerenciar_Projetos/Styles/style_projetos.dart';
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import '../../../app_icon.dart';
 
 // Mensagem de exibição do chat - só cosmética. A memória de verdade da
 // conversa vive no backend (sessionId + chatSessionStore.js); esta lista é
@@ -139,7 +140,7 @@ class _ChatIAPanelState extends State<ChatIAPanel> {
           borderRadius: BorderRadius.circular(tamanho * 0.3),
         ),
         alignment: Alignment.center,
-        child: Icon(FontAwesomeIcons.wandMagicSparkles,
+        child: FaIcon(FontAwesomeIcons.wandMagicSparkles,
             size: tamanho * 0.4, color: StyleProjetos.laranjaClaro),
       );
 

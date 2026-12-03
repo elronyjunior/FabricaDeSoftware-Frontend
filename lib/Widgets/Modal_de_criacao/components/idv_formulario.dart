@@ -5,6 +5,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../../../app_icon.dart';
 
 // =====================================================================
 // Componentes do formulário de projeto no tema da IDV (azul-escuro,
@@ -85,7 +86,7 @@ class SelecaoIdv<T> extends StatelessWidget {
   final ValueChanged<T?> aoMudar;
 
   /// Ícone antes do nome de cada opção (opcional).
-  final IconData Function(T item)? icone;
+  final Object Function(T item)? icone;
 
   @override
   Widget build(BuildContext context) {
@@ -115,7 +116,7 @@ class SelecaoIdv<T> extends StatelessWidget {
                         ? Text(rotulo(item),
                             overflow: TextOverflow.ellipsis, style: fonteIdv())
                         : Row(children: [
-                            Icon(icone!(item), size: 18, color: CoresIdv.azul),
+                            appIcon(icone!(item), size: 18, color: CoresIdv.azul),
                             const SizedBox(width: 10),
                             Flexible(
                               child: Text(rotulo(item),
@@ -204,7 +205,7 @@ class BotaoIa extends StatelessWidget {
                 child: CircularProgressIndicator(
                     strokeWidth: 2, color: Colors.white))
           else
-            const Icon(FontAwesomeIcons.wandMagicSparkles,
+            const FaIcon(FontAwesomeIcons.wandMagicSparkles,
                 size: 14, color: StyleProjetos.laranjaClaro),
           const SizedBox(width: 10),
           Text(carregando ? (rotuloCarregando ?? rotulo) : rotulo),
@@ -223,7 +224,7 @@ class TagIdv extends StatelessWidget {
 
   final String texto;
   final Color cor;
-  final IconData? icone;
+  final Object? icone;
 
   @override
   Widget build(BuildContext context) {
@@ -237,7 +238,7 @@ class TagIdv extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icone != null) ...[
-            Icon(icone, size: 10, color: cor),
+            appIcon(icone, size: 10, color: cor),
             const SizedBox(width: 4),
           ],
           Text(texto,
@@ -914,7 +915,7 @@ class _CartaoAviso extends StatelessWidget {
             children: [
               Padding(
                 padding: const EdgeInsets.only(top: 1),
-                child: Icon(icone, size: 20, color: cor),
+                child: appIcon(icone, size: 20, color: cor),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -1132,9 +1133,9 @@ class _PeriodoIdvState extends State<PeriodoIdv> {
     );
   }
 
-  Widget _seta(IconData icone, VoidCallback aoTocar) => IconButton(
+  Widget _seta(Object icone, VoidCallback aoTocar) => IconButton(
         onPressed: aoTocar,
-        icon: Icon(icone, color: CoresIdv.texto),
+        icon: appIcon(icone, color: CoresIdv.texto),
         splashRadius: 18,
         visualDensity: VisualDensity.compact,
       );
@@ -1415,7 +1416,7 @@ class AbaAssistenteIdv extends StatelessWidget {
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  const Icon(FontAwesomeIcons.wandMagicSparkles,
+                  const FaIcon(FontAwesomeIcons.wandMagicSparkles,
                       size: 15, color: StyleProjetos.laranjaClaro),
                   const SizedBox(width: 10),
                   Text('Assistente IA',

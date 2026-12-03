@@ -9,6 +9,7 @@ import 'package:fabrica_software_app/screens/Gerenciar_Projetos/components/visua
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:provider/provider.dart';
+import '../../../app_icon.dart';
 
 class ProjectCard extends StatefulWidget {
   const ProjectCard({super.key, required this.projeto, this.aoPassarMouse});
@@ -34,7 +35,7 @@ class _ProjectCardState extends State<ProjectCard> {
     return tipo.isNotEmpty ? tipo : (widget.projeto.modeloProjeto ?? 'Geral');
   }
 
-  IconData get _icone {
+  Object get _icone {
     final t = _tipo.toUpperCase();
     if (t.contains('WEB')) return Icons.language;
     if (t.contains('MOBILE') || t.contains('APP')) return Icons.smartphone;
@@ -228,7 +229,7 @@ class _ProjectCardState extends State<ProjectCard> {
                                     children: [
                                       // Fixado: o pino fica à vista.
                                       if (_fixado) ...[
-                                        const Icon(FontAwesomeIcons.thumbtack,
+                                        const FaIcon(FontAwesomeIcons.thumbtack,
                                             size: 13,
                                             color: StyleProjetos.laranja),
                                         const SizedBox(width: 8),
@@ -260,7 +261,7 @@ class _ProjectCardState extends State<ProjectCard> {
 
 class _IconeTipo extends StatelessWidget {
   const _IconeTipo({required this.icone});
-  final IconData icone;
+  final Object icone;
 
   @override
   Widget build(BuildContext context) {
@@ -271,7 +272,7 @@ class _IconeTipo extends StatelessWidget {
         color: StyleProjetos.azulEscuro,
         shape: BoxShape.circle,
       ),
-      child: Icon(icone, color: Colors.white, size: 24),
+      child: appIcon(icone, color: Colors.white, size: 24),
     );
   }
 }
@@ -409,7 +410,7 @@ class _Acao extends StatefulWidget {
     required this.onTap,
   });
 
-  final IconData icone;
+  final Object icone;
   final String dica;
   final Color cor;
   final VoidCallback onTap;
@@ -451,7 +452,7 @@ class _AcaoState extends State<_Acao> {
                   ),
                   duration: duracao,
                   builder: (_, cor, __) =>
-                      FaIcon(widget.icone, size: 16, color: cor),
+                      appIcon(widget.icone, size: 16, color: cor),
                 ),
               ),
             ),

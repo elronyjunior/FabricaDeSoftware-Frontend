@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
+import '../../app_icon.dart';
 
 class NivelIcon extends StatelessWidget {
   final String nivel;
@@ -9,7 +10,7 @@ class NivelIcon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    late IconData icon = FontAwesomeIcons.x;
+    late Object icon = FontAwesomeIcons.x;
     if (nivel.toUpperCase() == 'MASTER') {
       icon = FontAwesomeIcons.dragon;
     }
@@ -20,6 +21,6 @@ class NivelIcon extends StatelessWidget {
       icon = FontAwesomeIcons.solidUser;
     }
 
-    return FaIcon(icon, color: color, size: size);
+    return appIcon(icon, color: color, size: size);
   }
 }

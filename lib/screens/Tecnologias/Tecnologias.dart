@@ -7,6 +7,7 @@ import 'package:fabrica_software_app/screens/Tecnologias/components/Tecnologia_m
 import 'package:flutter/material.dart';
 import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import 'package:provider/provider.dart';
+import '../../app_icon.dart';
 
 /// Gestão de Tecnologias em cards no mesmo formato dos cards de Projetos,
 /// com a barra padrão das telas de gestão (Filtro lateral, pesquisa,
@@ -76,7 +77,7 @@ class _CardTecnologiaState extends State<_CardTecnologia> {
   bool _pressionado = false;
 
   /// Ícone pela categoria (como o ícone pelo tipo no card de projeto).
-  IconData get _icone {
+  Object get _icone {
     final c = widget.categoria.toLowerCase();
     if (c.contains('banco') || c.contains('dados')) return Icons.storage_rounded;
     if (c.contains('linguagem')) return Icons.code_rounded;
@@ -133,7 +134,7 @@ class _CardTecnologiaState extends State<_CardTecnologia> {
                             color: StyleProjetos.azulEscuro,
                             shape: BoxShape.circle,
                           ),
-                          child: Icon(_icone, color: Colors.white, size: 24),
+                          child: appIcon(_icone, color: Colors.white, size: 24),
                         ),
                         const SizedBox(width: 11),
                         Expanded(
@@ -237,7 +238,7 @@ class _Acao extends StatefulWidget {
     required this.aoTocar,
   });
 
-  final IconData icone;
+  final Object icone;
   final String dica;
   final Color cor;
   final VoidCallback aoTocar;
@@ -264,7 +265,7 @@ class _AcaoState extends State<_Acao> {
             duration: const Duration(milliseconds: 150),
             child: Padding(
               padding: const EdgeInsets.all(4),
-              child: Icon(widget.icone,
+              child: appIcon(widget.icone,
                   size: 17,
                   color: _hover ? widget.cor : widget.cor.withOpacity(0.75)),
             ),
