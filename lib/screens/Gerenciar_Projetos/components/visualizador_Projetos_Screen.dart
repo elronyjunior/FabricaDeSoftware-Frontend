@@ -408,7 +408,7 @@ class _VisualizarProjetoScreenState extends State<VisualizarProjetoScreen> {
             nomeArquivo: d.nomeDoArquivo,
             arquivoUrl: d.arquivoUrl,
             nomeProjeto: p.nomeProjeto,
-            projetoWeb: projetoEhWeb(p.tipo),
+            aceitaPages: projetoAceitaPages(p.tipo),
           ),
         ),
       );
@@ -663,7 +663,7 @@ class _VisualizarProjetoScreenState extends State<VisualizarProjetoScreen> {
       aoRefatorar: _refatorarCodigo,
       aoTelaCheia: _abrirDocumento,
       aoExcluir: _excluirDocumento,
-      projetoWeb: projetoEhWeb(p.tipo),
+      aceitaPages: projetoAceitaPages(p.tipo),
     );
     return LayoutBuilder(builder: (context, restricoes) {
       // Cabeçalho + abas ocupam ~200; abaixo disso o código ficaria apertado.
