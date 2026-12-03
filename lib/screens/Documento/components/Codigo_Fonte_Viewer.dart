@@ -124,6 +124,9 @@ class CodigoFonteViewer extends StatefulWidget {
   State<CodigoFonteViewer> createState() => _CodigoFonteViewerState();
 }
 
+/// Conversa do assistente esperando a versão nova abrir (id do documento).
+final Map<int, List<ChatMensagem>> _conversasDasVersoesNovas = {};
+
 class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
   // A árvore é construída UMA vez (e quando as pastas abrem/fecham só a lista
   // achatada é recalculada): o conteúdo dos arquivos pode ter dezenas de KB e
@@ -162,7 +165,23 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
   PreviaMontada? _previaCache;
   List<EndpointEncontrado>? _endpointsCache;
 
-  PreviaMontada get _previa => _previaCache ??= montarPrevia(_codigo.arquivos);
+  /// Com proposta aberta, a prévia já mostra o que está marcado nela (ver
+  /// como fica antes de aceitar).
+  PreviaMontada get _previa =>
+      _previaCache ??= montarPrevia(codigoComProposta(_codigo, _refatoracao).arquivos);
+
+  /// Proposta aberta e o que está marcado; muda -> a prévia é montada de novo.
+  String _propostaNaTela = '';
+
+  String get _assinaturaProposta {
+    final controle = _refatoracao;
+    final proposta = controle?.proposta;
+    if (controle == null || proposta == null) return '';
+    return [
+      proposta.id,
+      for (final a in proposta.arquivos) '${a.caminho}:${(controle.marcados[a.caminho] ?? const {}).join(',')}',
+    ].join('|');
+  }
   List<EndpointEncontrado> get _endpoints => _endpointsCache ??= extrairEndpoints(_codigo.arquivos);
 
   @override
@@ -195,7 +214,9 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
   void _criarRefatoracao() {
     if (!widget.embutido || widget.documentoId <= 0) return;
     _refatoracao = ControleRefatoracao(documentoId: widget.documentoId, api: widget.refatoracaoApi)
+      ..mensagens.addAll(_conversasDasVersoesNovas.remove(widget.documentoId) ?? const [])
       ..addListener(_aoMudarRefatoracao);
+    _propostaNaTela = '';
     _copiaNaTela = 0;
     _codigoCache = null;
   }
@@ -218,6 +239,15 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
       _chavesRevisao.putIfAbsent(a.caminho, GlobalKey.new);
     }
     setState(() {
+      final assinatura = _assinaturaProposta;
+      if (assinatura != _propostaNaTela) {
+        // Proposta nova: mostra o código com a mudança; a prévia web já
+        // monta com o que está marcado.
+        if (_propostaNaTela.isEmpty && assinatura.isNotEmpty) _aba = _AbaEstudio.codigo;
+        _propostaNaTela = assinatura;
+        _previaCache = null;
+        _recarregar++;
+      }
       if (controle.versaoCopia == _copiaNaTela) return;
       _copiaNaTela = controle.versaoCopia;
       _codigoCache = null;
@@ -443,7 +473,9 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
     // Aviso de regra ou proposta esperando resposta: a revisão fica no lugar
     // do código (ou da prévia).
     final controle = _refatoracao;
-    final principal = controle != null && controle.emRevisao
+    // Na prévia web, a proposta aparece aplicada (sem o painel por cima).
+    final naPrevia = _aba == _AbaEstudio.previa && controle?.proposta != null;
+    final principal = controle != null && controle.emRevisao && !naPrevia
         ? PainelRevisaoRefatoracao(controle: controle, aoAplicar: _aceitarProposta, chaves: _chavesRevisao)
         : conteudo;
     if (!_assistenteVisivel) return principal;
@@ -480,6 +512,7 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
           ? const ['Mude as cores do site', 'Adicione uma seção de contato']
           : const ['Revise os imports e as versões das dependências', 'Adicione testes para a lógica principal'],
       aoTocarArquivo: _irParaArquivo,
+      rodapeConversa: acoesRefatoracaoNoChat(controle, aoAplicar: _aceitarProposta),
     );
   }
 
@@ -506,7 +539,34 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
     final controle = _refatoracao;
     if (controle == null) return;
     final erro = await controle.aplicar(tudo: tudo);
-    if (erro != null && mounted) avisar(context, erro, tipo: TipoAviso.info);
+    if (!mounted) return;
+    if (erro != null) {
+      avisar(context, erro, tipo: TipoAviso.info);
+      return;
+    }
+    await _salvarAutomatico();
+  }
+
+  /// Mudança aceita é salva na hora como versão nova do código (sem ir ao
+  /// GitHub). O "Publicar novamente" envia depois, num commit novo. A
+  /// conversa continua na versão nova.
+  Future<void> _salvarAutomatico() async {
+    final controle = _refatoracao;
+    if (controle == null || controle.mudancas.isEmpty || controle.ocupado) return;
+    try {
+      final resultado = await controle.concluir(publicar: false);
+      _conversasDasVersoesNovas[resultado.documentoId] = [
+        ...controle.mensagens,
+        ChatMensagem(texto: 'Versão nova salva.', deUsuario: false),
+      ];
+      if (!mounted) return;
+      avisar(context, 'Mudança salva numa versão nova. Use "Publicar novamente" para enviar ao GitHub.',
+          tipo: TipoAviso.sucesso);
+      widget.aoNovaVersao?.call(resultado.documentoId);
+    } catch (erro) {
+      // Sem salvar, o botão "Salvar versão" continua na barra.
+      if (mounted) avisar(context, mensagemDeErro(erro));
+    }
   }
 
   /// "Salvar versão": confirma os commits, salva a versão nova e o estúdio

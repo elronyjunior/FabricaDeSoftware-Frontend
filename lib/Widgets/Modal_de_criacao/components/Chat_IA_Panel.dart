@@ -58,6 +58,10 @@ class ChatIAPanel extends StatefulWidget {
   /// arquivo (ex.: o estúdio mostra a mudança dele).
   final ValueChanged<String>? aoTocarArquivo;
 
+  /// Bloco no fim da conversa (ex.: os botões de aceitar ou recusar uma
+  /// proposta da IA). Rola junto com as mensagens.
+  final Widget? rodapeConversa;
+
   const ChatIAPanel({
     super.key,
     required this.mensagens,
@@ -70,6 +74,7 @@ class ChatIAPanel extends StatefulWidget {
     this.subtitulo = 'Converse para ajustar o projeto.',
     this.sugestoes = const [],
     this.aoTocarArquivo,
+    this.rodapeConversa,
   });
 
   @override
@@ -86,7 +91,8 @@ class _ChatIAPanelState extends State<ChatIAPanel> {
   void didUpdateWidget(covariant ChatIAPanel oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.mensagens.length != oldWidget.mensagens.length ||
-        widget.isLoading != oldWidget.isLoading) {
+        widget.isLoading != oldWidget.isLoading ||
+        (widget.rodapeConversa == null) != (oldWidget.rodapeConversa == null)) {
       WidgetsBinding.instance.addPostFrameCallback((_) => _scrollParaFinal());
     }
   }
@@ -131,18 +137,25 @@ class _ChatIAPanelState extends State<ChatIAPanel> {
           Expanded(
             child: ColoredBox(
               color: CoresIdv.campo,
-              child: widget.mensagens.isEmpty && !widget.isLoading
+              child: widget.mensagens.isEmpty && !widget.isLoading && widget.rodapeConversa == null
                   ? _conversaVazia()
                   : ListView.builder(
                       controller: _scrollController,
                       padding: const EdgeInsets.fromLTRB(16, 18, 16, 18),
-                      itemCount:
-                          widget.mensagens.length + (widget.isLoading ? 1 : 0),
+                      itemCount: widget.mensagens.length +
+                          (widget.isLoading ? 1 : 0) +
+                          (widget.rodapeConversa != null ? 1 : 0),
                       itemBuilder: (context, index) {
-                        if (index == widget.mensagens.length) {
+                        if (index < widget.mensagens.length) {
+                          return _bolha(widget.mensagens[index]);
+                        }
+                        if (index == widget.mensagens.length && widget.isLoading) {
                           return _bolhaDigitando();
                         }
-                        return _bolha(widget.mensagens[index]);
+                        return Padding(
+                          padding: const EdgeInsets.only(left: 36, top: 4),
+                          child: widget.rodapeConversa,
+                        );
                       },
                     ),
             ),
