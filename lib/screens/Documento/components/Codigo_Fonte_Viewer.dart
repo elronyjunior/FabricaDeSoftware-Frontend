@@ -673,7 +673,6 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
       builder: (context, restricoes) {
         // Pela largura da tela, como o editor de documentos.
         final largo = MediaQuery.sizeOf(context).width >= larguraMinimaLayoutLargo;
-        final repositorio = _repositorio;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -688,10 +687,6 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     if (widget.embutido) ...[
-                      if (repositorio != null && !repositorio.publicado) ...[
-                        _buildAvisoPublicacaoIncompleta(),
-                        const SizedBox(height: 10),
-                      ],
                     ] else
                       _buildBarraResumo(comAcoes: !acoesNoCabecalho),
                   ],
@@ -1038,7 +1033,6 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
   /// à vista: os botões de publicação (em tela estreita) e o aviso de envio
   /// incompleto.
   Widget _buildBarraResumo({required bool comAcoes}) {
-    final repositorio = _repositorio;
 
     return Container(
       key: const Key('barra-resumo'),
@@ -1062,11 +1056,6 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
             Padding(
               padding: const EdgeInsets.fromLTRB(0, 4, 10, 6),
               child: _buildAcoesPublicacao(),
-            ),
-          if (repositorio != null && !repositorio.publicado)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(0, 4, 10, 6),
-              child: _buildAvisoPublicacaoIncompleta(),
             ),
         ],
       ),
@@ -1255,36 +1244,6 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
           aoTocar: _publicar,
         ),
       ],
-    );
-  }
-
-  /// Aviso do estado "repositório criado, mas o envio não foi concluído".
-  Widget _buildAvisoPublicacaoIncompleta() {
-    return Container(
-      key: const Key('aviso-publicacao-incompleta'),
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: _corAtencao.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Padding(
-            padding: EdgeInsets.only(top: 1),
-            child: Icon(FontAwesomeIcons.triangleExclamation, size: 15, color: _corAtencao),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              'Repositório criado, mas o envio dos arquivos não foi concluído. Os arquivos ainda podem não '
-              'estar no GitHub: use “Publicar novamente” para concluir (o mesmo repositório é reaproveitado).',
-              style: fonteIdv(tamanho: 13, altura: 1.4),
-            ),
-          ),
-        ],
-      ),
     );
   }
 

@@ -204,6 +204,11 @@ class _SeletorVersao extends StatelessWidget {
   final Documento atual;
   final ValueChanged<Documento> aoSelecionar;
 
+  /// No botão: só a data e a hora ("03/12 18:28").
+  static String _curto(Documento d) => d.dataCriacao == null
+      ? d.nomeDoArquivo
+      : 'v. ${_dataHora.format(d.dataCriacao!.toLocal()).replaceAll(RegExp(r'/\d{4}'), '').replaceAll(' às', '')}';
+
   static String rotulo(Documento d) =>
       d.dataCriacao == null ? d.nomeDoArquivo : 'Versão de ${_dataHora.format(d.dataCriacao!.toLocal())}';
 
@@ -213,22 +218,31 @@ class _SeletorVersao extends StatelessWidget {
       key: const Key('seletor-versao-codigo'),
       tooltip: 'Trocar de versão',
       onSelected: aoSelecionar,
+      color: Colors.white,
+      surfaceTintColor: Colors.white,
+      elevation: 6,
+      position: PopupMenuPosition.under,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: StyleProjetos.tinta(0x1F)),
+      ),
       itemBuilder: (_) => [
         for (var i = 0; i < versoes.length; i++)
           PopupMenuItem<Documento>(
             value: versoes[i],
+            height: 38,
             child: Row(
               children: [
                 Icon(
                   versoes[i].id == atual.id ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-                  size: 16,
+                  size: 14,
                   color: StyleProjetos.laranja,
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 8),
                 Flexible(
                   child: Text(
-                    rotulo(versoes[i]) + (i == 0 ? ' (mais recente)' : ''),
-                    style: fonteIdv(tamanho: 13.5),
+                    rotulo(versoes[i]) + (i == 0 ? ' · atual' : ''),
+                    style: fonteIdv(tamanho: 12.5, peso: versoes[i].id == atual.id ? FontWeight.w600 : FontWeight.w400),
                   ),
                 ),
               ],
@@ -236,22 +250,23 @@ class _SeletorVersao extends StatelessWidget {
           ),
       ],
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: StyleProjetos.tinta(0x33)),
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: StyleProjetos.tinta(0x1F)),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(FontAwesomeIcons.clockRotateLeft, size: 13, color: StyleProjetos.azulEscuro),
-            const SizedBox(width: 8),
+            Icon(FontAwesomeIcons.clockRotateLeft, size: 11, color: StyleProjetos.azulEscuro),
+            const SizedBox(width: 6),
             Text(
-              '${rotulo(atual)} · ${versoes.length} versões',
-              style: fonteIdv(tamanho: 13, peso: FontWeight.w500),
+              '${_curto(atual)} · ${versoes.length}',
+              style: fonteIdv(tamanho: 12, peso: FontWeight.w500),
             ),
-            const SizedBox(width: 4),
-            Icon(Icons.expand_more, size: 18, color: StyleProjetos.azulEscuro),
+            const SizedBox(width: 2),
+            Icon(Icons.expand_more, size: 16, color: StyleProjetos.azulEscuro),
           ],
         ),
       ),
