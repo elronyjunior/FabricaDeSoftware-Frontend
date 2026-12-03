@@ -17,7 +17,7 @@ import 'package:fabrica_software_app/screens/Documento/Criar_Doc_Modal.dart';
 import 'package:fabrica_software_app/screens/Documento/Gerar_Codigo_Modal.dart';
 import 'package:fabrica_software_app/screens/Documento/Visualizar_Documento_Screen.dart';
 import 'package:fabrica_software_app/screens/Gerenciar_Projetos/Styles/style_projetos.dart';
-import 'package:fabrica_software_app/screens/Gerenciar_Projetos/components/aba_codigo_projeto.dart';
+import 'package:fabrica_software_app/screens/Gerenciar_Projetos/components/estudio_codigo_screen.dart';
 import 'package:fabrica_software_app/screens/Gerenciar_Projetos/components/escala_design.dart';
 import 'package:fabrica_software_app/screens/Recursos/recursos_do_projeto.dart';
 import 'package:fabrica_software_app/screens/Relatorio/components/pecas_relatorio.dart';
@@ -51,7 +51,6 @@ enum _Aba {
   recursos('Recursos'),
   testes('Testes'),
   artefatos('Artefatos'),
-  codigo('Código'),
   treinamentos('Treinamentos');
 
   const _Aba(this.rotulo);
@@ -76,8 +75,6 @@ class _VisualizarProjetoScreenState extends State<VisualizarProjetoScreen> {
   Map<int, Recurso> _recursos = {};
   List<Teste> _testes = [];
   List<Documento> _documentos = [];
-  // Versão aberta na aba "Código" (null = a mais recente).
-  int? _codigoId;
   List<Treinamento> _treinamentos = [];
   // Linhas cruas das rotas /requisitos-projeto/projeto/:id e
   // /tecnologias-projeto/projeto/:id (só leitura, não há model para elas).
@@ -162,8 +159,6 @@ class _VisualizarProjetoScreenState extends State<VisualizarProjetoScreen> {
       };
       _testes = (r[2] as List<Teste>?) ?? [];
       _documentos = (r[3] as List<Documento>?) ?? [];
-      // A aba "Código" vem da mesma lista de documentos.
-      if (_falhas.contains(_Aba.artefatos)) _falhas.add(_Aba.codigo);
       _treinamentos = [
         for (final t in (r[4] as List<Treinamento>?) ?? <Treinamento>[])
           if (t.projetoId == id) t
@@ -340,10 +335,9 @@ class _VisualizarProjetoScreenState extends State<VisualizarProjetoScreen> {
     if (mounted) _carregar();
   }
 
-  /// "Gerar Código com IA": o modal devolve o documento criado quando a
-  /// pessoa toca em "Abrir código" (e a lista já é recarregada assim que a
-  /// geração termina).
-  Future<void> _gerarCodigo() async {
+  /// "Gerar Código com IA": devolve o id da versão nova quando a pessoa
+  /// toca em "Abrir código" (a lista é recarregada de qualquer jeito).
+  Future<int?> _gerarCodigo() async {
     final gerado = await mostrarDialogo<DocumentoGerado>(
       context: context,
       builder: (_) => ModalGerarCodigoIA(
@@ -352,20 +346,29 @@ class _VisualizarProjetoScreenState extends State<VisualizarProjetoScreen> {
         requisitos: _listaRequisitos,
       ),
     );
-    if (!mounted) return;
-    final id = gerado?.id;
-    // "Abrir código": a aba Código já mostra a versão nova. Sem isso, a
-    // geração pode ter terminado com o modal fechado: só atualiza a lista
-    // (e a aba mostra a mais recente).
-    if (id != null) {
-      setState(() {
-        _codigoId = id;
-        _aba = _Aba.codigo;
-      });
-    } else {
-      _codigoId = null;
+    if (!mounted) return null;
+    await _carregar();
+    return gerado?.id;
+  }
+
+  /// Botão ao lado de "Editar projeto": sem código, gera; com código (ou
+  /// depois de gerar e tocar em "Abrir código"), entra no estúdio.
+  Future<void> _acaoCodigo() async {
+    int? versao;
+    if (_codigos.isEmpty) {
+      versao = await _gerarCodigo();
+      if (versao == null || !mounted || _codigos.isEmpty) return;
     }
-    _carregar();
+    await _abrirPagina(EstudioCodigoScreen(
+      nomeProjeto: p.nomeProjeto,
+      versoes: () => _codigos,
+      recarregar: _carregar,
+      aoGerar: _gerarCodigo,
+      aoExcluir: _excluirDocumento,
+      versaoInicial: versao,
+      tipoProjeto: p.tipo,
+      projetoWeb: projetoEhWeb(p.tipo),
+    ));
   }
 
   /// Abre o documento: no editor do app (com conteúdo salvo) ou o arquivo
@@ -382,6 +385,7 @@ class _VisualizarProjetoScreenState extends State<VisualizarProjetoScreen> {
         arquivoUrl: d.arquivoUrl,
         nomeProjeto: p.nomeProjeto,
         projetoWeb: projetoEhWeb(p.tipo),
+        tipoProjeto: p.tipo,
       ));
       return;
     }
@@ -545,11 +549,6 @@ class _VisualizarProjetoScreenState extends State<VisualizarProjetoScreen> {
   }
 
   Widget _conteudo(bool desktop) {
-    // Com código gerado, a aba Código abre o código direto, na altura toda.
-    if (_aba == _Aba.codigo && !_carregando && !_falhas.contains(_Aba.codigo)) {
-      final versoes = _codigos;
-      if (versoes.isNotEmpty) return _conteudoCodigo(desktop, versoes);
-    }
     return SingleChildScrollView(
       padding: desktop
           ? const EdgeInsets.fromLTRB(25, 48, 36, 32)
@@ -560,6 +559,8 @@ class _VisualizarProjetoScreenState extends State<VisualizarProjetoScreen> {
           _Cabecalho(
             projeto: p,
             desktop: desktop,
+            temCodigo: _codigos.isNotEmpty,
+            aoCodigo: _acaoCodigo,
             aoEditar: _editarProjeto,
             aoExcluir: _excluirProjeto,
           ),
@@ -585,7 +586,6 @@ class _VisualizarProjetoScreenState extends State<VisualizarProjetoScreen> {
               _Aba.recursos => _abaRecursos(),
               _Aba.testes => _abaTestes(desktop),
               _Aba.artefatos => _abaArtefatos(),
-              _Aba.codigo => _abaCodigo(),
               _Aba.treinamentos => _abaTreinamentos(),
             },
           ],
@@ -599,64 +599,6 @@ class _VisualizarProjetoScreenState extends State<VisualizarProjetoScreen> {
         atual: _aba.index,
         aoMudar: (i) => setState(() => _aba = _Aba.values[i]),
       );
-
-  /// Aba "Código" com código gerado: sem a rolagem da página, para o
-  /// visualizador ganhar toda a altura que sobra abaixo das abas (em tela
-  /// muito baixa, rola com uma altura mínima).
-  Widget _conteudoCodigo(bool desktop, List<Documento> versoes) {
-    const alturaMinimaCodigo = 520.0;
-    final padding = desktop
-        ? const EdgeInsets.fromLTRB(25, 48, 36, 24)
-        : const EdgeInsets.fromLTRB(16, 16, 16, 12);
-    final topo = [
-      _Cabecalho(
-        projeto: p,
-        desktop: desktop,
-        aoEditar: _editarProjeto,
-        aoExcluir: _excluirProjeto,
-      ),
-      SizedBox(height: desktop ? 36 : 20),
-      _abas(),
-      const SizedBox(height: 18),
-    ];
-    final aba = AbaCodigoProjeto(
-      versoes: versoes,
-      selecionado: _codigoAberto(versoes),
-      nomeProjeto: p.nomeProjeto,
-      aoSelecionar: (d) => setState(() => _codigoId = d.id),
-      aoGerar: _gerarCodigo,
-      aoTelaCheia: _abrirDocumento,
-      aoExcluir: _excluirDocumento,
-      projetoWeb: projetoEhWeb(p.tipo),
-    );
-    return LayoutBuilder(builder: (context, restricoes) {
-      // Cabeçalho + abas ocupam ~200; abaixo disso o código ficaria apertado.
-      if (restricoes.maxHeight - 200 >= alturaMinimaCodigo) {
-        return Padding(
-          padding: padding,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [...topo, Expanded(child: aba)],
-          ),
-        );
-      }
-      return SingleChildScrollView(
-        padding: padding,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [...topo, SizedBox(height: alturaMinimaCodigo, child: aba)],
-        ),
-      );
-    });
-  }
-
-  /// A versão escolhida (se ainda existir) ou a mais recente.
-  Documento? _codigoAberto(List<Documento> versoes) {
-    for (final d in versoes) {
-      if (d.id == _codigoId) return d;
-    }
-    return versoes.isEmpty ? null : versoes.first;
-  }
 
   // ---------------------------------------------------------------- Resumo
 
@@ -1146,60 +1088,6 @@ class _VisualizarProjetoScreenState extends State<VisualizarProjetoScreen> {
     return lista;
   }
 
-  // ---------------------------------------------------------------- Código
-
-  /// Sem código gerado ainda (com código, [_conteudoCodigo] abre o
-  /// visualizador direto).
-  Widget _abaCodigo() {
-    final codigos = _codigos;
-    return CartaoRelatorio(
-      titulo: 'Código do projeto',
-      subtitulo: codigos.isEmpty
-          ? 'A IA gera o código a partir da stack, dos requisitos e dos documentos.'
-          : codigos.length == 1
-              ? '1 versão gerada'
-              : '${codigos.length} versões geradas',
-      acao: BotaoSecundarioIdv(
-          rotulo: codigos.isEmpty ? 'Gerar Código com IA' : 'Gerar nova versão',
-          icone: FontAwesomeIcons.code,
-          aoTocar: _gerarCodigo),
-      child: codigos.isEmpty
-          ? const _CodigoVazio()
-          : TabelaRelatorio(
-              colunas: const ['Versão', 'Gerado em', 'GitHub', ''],
-              pesos: const [4, 2, 2, 2],
-              vazio: '',
-              linhas: [
-                for (var i = 0; i < codigos.length; i++)
-                  [
-                    CelulaRelatorio(codigos[i].nomeDoArquivo,
-                        abaixo: i == 0 ? 'Mais recente' : null, forte: true),
-                    CelulaRelatorio(codigos[i].dataCriacao == null
-                        ? '—'
-                        : dataCurta.format(codigos[i].dataCriacao!)),
-                    arquivoUrlAbrivel(codigos[i].arquivoUrl)
-                        ? const _Etiqueta.aprovacao('Publicado', aprovado: true)
-                        : const _Etiqueta.aprovacao('Só no projeto', aprovado: false),
-                    _AcoesLinha([
-                      (FontAwesomeIcons.code, 'Abrir no estúdio',
-                          () => _abrirDocumento(codigos[i]), false),
-                      if (arquivoUrlAbrivel(codigos[i].arquivoUrl))
-                        (
-                          FontAwesomeIcons.github,
-                          'Abrir repositório no GitHub',
-                          () => _abrirLinkExterno(codigos[i].arquivoUrl,
-                              'Não foi possível abrir o repositório.'),
-                          false
-                        ),
-                      (FontAwesomeIcons.trashCan, 'Excluir versão',
-                          () => _excluirDocumento(codigos[i]), true),
-                    ]),
-                  ],
-              ],
-            ),
-    );
-  }
-
   // ---------------------------------------------------------- Treinamentos
 
   Widget _abaTreinamentos() {
@@ -1287,12 +1175,18 @@ class _Cabecalho extends StatelessWidget {
   const _Cabecalho({
     required this.projeto,
     required this.desktop,
+    required this.temCodigo,
+    required this.aoCodigo,
     required this.aoEditar,
     required this.aoExcluir,
   });
 
   final Projeto projeto;
   final bool desktop;
+
+  /// Já tem código gerado: o botão vira "Entrar no estúdio".
+  final bool temCodigo;
+  final VoidCallback aoCodigo;
   final VoidCallback aoEditar;
   final VoidCallback aoExcluir;
 
@@ -1359,6 +1253,20 @@ class _Cabecalho extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
+              if (desktop) ...[
+                BotaoPrincipalIdv(
+                  key: const Key('btn-codigo-projeto'),
+                  rotulo: temCodigo ? 'Entrar no estúdio' : 'Gerar código',
+                  aoTocar: aoCodigo,
+                ),
+                const SizedBox(width: 10),
+              ] else
+                IconButton(
+                  key: const Key('btn-codigo-projeto'),
+                  tooltip: temCodigo ? 'Entrar no estúdio' : 'Gerar código',
+                  onPressed: aoCodigo,
+                  icon: FaIcon(FontAwesomeIcons.code, size: 18, color: StyleProjetos.laranja),
+                ),
               if (desktop)
                 BotaoSecundarioIdv(
                   rotulo: 'Editar projeto',
@@ -1774,56 +1682,3 @@ class _AvisoCasosDeUso extends StatelessWidget {
   }
 }
 
-/// Aba Código sem nenhuma versão gerada.
-class _CodigoVazio extends StatelessWidget {
-  const _CodigoVazio();
-
-  @override
-  Widget build(BuildContext context) {
-    Widget passo(IconData icone, String titulo, String texto) => Padding(
-          padding: const EdgeInsets.only(bottom: 14),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Container(
-                width: 34,
-                height: 34,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: StyleProjetos.azulFundo,
-                  shape: BoxShape.circle,
-                ),
-                child: FaIcon(icone, size: 14, color: Colors.white),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(titulo, style: fonteIdv(peso: FontWeight.w600)),
-                    const SizedBox(height: 2),
-                    Text(texto,
-                        style: fonteIdv(
-                            tamanho: 13, cor: CoresIdv.textoSecundario)),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        );
-    return Padding(
-      padding: const EdgeInsets.only(top: 6),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          passo(FontAwesomeIcons.listCheck, 'Confira os requisitos',
-              'Quanto mais completos, mais fiel fica o código.'),
-          passo(FontAwesomeIcons.wandMagicSparkles, 'Gere com a IA',
-              'Escolha os documentos de base e onde salvar. Leva de 5 a 15 minutos.'),
-          passo(FontAwesomeIcons.comments, 'Ajuste no estúdio',
-              'Veja a prévia, navegue pelos arquivos e peça mudanças para a IA.'),
-        ],
-      ),
-    );
-  }
-}

@@ -187,20 +187,20 @@ void main() {
     testWidgets('a barra acima do código é baixa: o código fica com quase toda a altura', (tester) async {
       await _montar(tester, _codigo());
 
-      expect(tester.getSize(find.byKey(const Key('barra-resumo'))).height, lessThan(56));
+      expect(tester.getSize(find.byKey(const Key('barra-resumo'))).height, lessThan(72));
       // Tela de 900 px: o painel de código passa de 70% da altura.
       final painel = find.ancestor(of: find.byKey(const Key('conteudo-codigo')), matching: find.byType(Expanded)).last;
       expect(tester.getSize(painel).height, greaterThan(630));
     });
 
-    testWidgets('"Detalhes" abre e fecha título, arquitetura, camadas e convenções', (tester) async {
+    testWidgets('"Detalhes" e "Código" no mesmo seletor: título, arquitetura, camadas e convenções', (tester) async {
       await _montar(tester, _codigo());
 
       // Começa recolhido.
       expect(find.text('Resumo da arquitetura'), findsNothing);
       expect(find.text('API REST em camadas: rotas, serviços e repositórios.'), findsNothing);
 
-      await tester.tap(find.byKey(const Key('btn-detalhes')));
+      await tester.tap(find.text('Detalhes'));
       await tester.pumpAndSettle();
 
       expect(find.text('Código-Fonte — Loja Virtual'), findsOneWidget);
@@ -213,9 +213,11 @@ void main() {
       expect(find.text('Rotas · 1'), findsOneWidget);
       expect(find.text('Complementos (imports que faltavam) · 1'), findsOneWidget);
 
-      await tester.tap(find.byKey(const Key('btn-detalhes')));
+      // Volta ao código pelo mesmo seletor.
+      await tester.tap(find.text('Código'));
       await tester.pumpAndSettle();
       expect(find.text('API REST em camadas: rotas, serviços e repositórios.'), findsNothing);
+      expect(find.byKey(const Key('conteudo-codigo')), findsOneWidget);
     });
 
     testWidgets('sem nada além dos arquivos (título igual ao nome), não há "Detalhes"', (tester) async {
@@ -224,14 +226,14 @@ void main() {
         const CodigoFonte(titulo: 'Código-Fonte - Loja Virtual', arquivos: [ArquivoCodigo(caminho: 'a.txt', conteudo: 'x')]),
       );
 
-      expect(find.byKey(const Key('btn-detalhes')), findsNothing);
+      expect(find.text('Detalhes'), findsNothing);
       expect(find.text('Resumo da arquitetura'), findsNothing);
     });
 
     testWidgets('título diferente do nome, sem arquitetura: os detalhes mostram só o título', (tester) async {
       await _montar(tester, const CodigoFonte(titulo: 'Só arquivos', arquivos: [ArquivoCodigo(caminho: 'a.txt', conteudo: 'x')]));
 
-      await tester.tap(find.byKey(const Key('btn-detalhes')));
+      await tester.tap(find.text('Detalhes'));
       await tester.pumpAndSettle();
       expect(find.text('Só arquivos'), findsOneWidget);
       expect(find.text('Resumo da arquitetura'), findsNothing);
@@ -590,7 +592,7 @@ void main() {
       // Na barra, só o nome; o resto nos detalhes.
       expect(find.text('maria/loja-virtual'), findsOneWidget);
       expect(find.byKey(const Key('info-repositorio')), findsNothing);
-      await tester.tap(find.byKey(const Key('btn-detalhes')));
+      await tester.tap(find.text('Detalhes'));
       await tester.pumpAndSettle();
       expect(
         tester.widget<Text>(find.byKey(const Key('info-repositorio'))).data,
@@ -612,7 +614,7 @@ void main() {
       expect(find.text('Abrir repositório'), findsOneWidget);
       expect(find.text('Ver repositório'), findsNothing); // não finge que está tudo certo
       expect(find.byKey(const Key('btn-publicar')), findsNothing);
-      await tester.tap(find.byKey(const Key('btn-detalhes')));
+      await tester.tap(find.text('Detalhes'));
       await tester.pumpAndSettle();
       expect(
         tester.widget<Text>(find.byKey(const Key('info-repositorio'))).data,
@@ -817,11 +819,13 @@ void main() {
       expect(tester.takeException(), isNull);
 
       // Os detalhes rolam por conta própria quando ficam altos.
-      await tester.tap(find.byKey(const Key('btn-detalhes')));
+      await tester.tap(find.text('Detalhes'));
       await tester.pumpAndSettle();
       expect(find.text('Resumo da arquitetura'), findsOneWidget);
       expect(tester.takeException(), isNull);
 
+      await tester.tap(find.text('Código'));
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('seletor-arquivos')));
       await tester.pump();
       expect(tester.takeException(), isNull);

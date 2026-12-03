@@ -26,11 +26,12 @@ class AbaCodigoProjeto extends StatelessWidget {
     required this.nomeProjeto,
     required this.aoSelecionar,
     required this.aoGerar,
-    required this.aoTelaCheia,
+    this.aoTelaCheia,
     required this.aoExcluir,
     this.aoPublicar,
     this.carregarConteudo,
     this.projetoWeb = false,
+    this.tipoProjeto,
   });
 
   /// Documentos "Código-Fonte" do projeto, do mais recente para o mais antigo.
@@ -41,13 +42,16 @@ class AbaCodigoProjeto extends StatelessWidget {
   final String nomeProjeto;
   final ValueChanged<Documento> aoSelecionar;
   final VoidCallback aoGerar;
-  final ValueChanged<Documento> aoTelaCheia;
+  final ValueChanged<Documento>? aoTelaCheia;
   final ValueChanged<Documento> aoExcluir;
   final VoidCallback? aoPublicar;
   final CarregarConteudoCodigo? carregarConteudo;
 
   /// O projeto é do tipo Web: a publicação oferece o GitHub Pages.
   final bool projetoWeb;
+
+  /// Tipo do projeto: escolhe as abas do estúdio (prévia web, rotas...).
+  final String? tipoProjeto;
 
   @override
   Widget build(BuildContext context) {
@@ -61,26 +65,28 @@ class AbaCodigoProjeto extends StatelessWidget {
       carregarConteudo: carregarConteudo ?? DocumentoService().getConteudoDocumento,
       aoPublicar: aoPublicar,
       projetoWeb: projetoWeb,
+      tipoProjeto: tipoProjeto,
       acoes: [
-        if (versoes.length > 1)
-          _SeletorVersao(versoes: versoes, atual: documento, aoSelecionar: aoSelecionar),
-        BotaoSecundarioIdv(
-          rotulo: 'Gerar nova versão',
+        if (versoes.length > 1) _SeletorVersao(versoes: versoes, atual: documento, aoSelecionar: aoSelecionar),
+        BotaoIconeIdv(
+          key: const Key('btn-gerar-versao'),
+          dica: 'Gerar nova versão',
           icone: FontAwesomeIcons.code,
           aoTocar: aoGerar,
         ),
-        _BotaoIcone(
-          dica: 'Abrir no estúdio',
-          icone: FontAwesomeIcons.expand,
-          aoTocar: () => aoTelaCheia(documento),
-        ),
-        _BotaoIcone(
-          dica: 'Excluir versão',
-          icone: FontAwesomeIcons.trashCan,
-          cor: const Color(0xFFD62A1E),
-          aoTocar: () => aoExcluir(documento),
-        ),
+        if (aoTelaCheia != null)
+          BotaoIconeIdv(
+            dica: 'Tela cheia',
+            icone: FontAwesomeIcons.expand,
+            aoTocar: () => aoTelaCheia!(documento),
+          ),
       ],
+      acaoExcluir: BotaoIconeIdv(
+        dica: 'Excluir versão',
+        icone: FontAwesomeIcons.trashCan,
+        cor: const Color(0xFFD62A1E),
+        aoTocar: () => aoExcluir(documento),
+      ),
     );
   }
 }
@@ -92,16 +98,20 @@ class _CodigoDoDocumento extends StatefulWidget {
     required this.nomeProjeto,
     required this.carregarConteudo,
     required this.acoes,
+    this.acaoExcluir,
     this.aoPublicar,
     this.projetoWeb = false,
+    this.tipoProjeto,
   });
 
   final Documento documento;
   final String nomeProjeto;
   final CarregarConteudoCodigo carregarConteudo;
   final List<Widget> acoes;
+  final Widget? acaoExcluir;
   final VoidCallback? aoPublicar;
   final bool projetoWeb;
+  final String? tipoProjeto;
 
   @override
   State<_CodigoDoDocumento> createState() => _CodigoDoDocumentoState();
@@ -170,8 +180,10 @@ class _CodigoDoDocumentoState extends State<_CodigoDoDocumento> {
       nomeProjeto: widget.nomeProjeto,
       embutido: true,
       acoesExtras: widget.acoes,
+      acaoExcluir: widget.acaoExcluir,
       aoPublicar: widget.aoPublicar == null ? null : (_) => widget.aoPublicar!(),
       projetoWeb: widget.projetoWeb,
+      tipoProjeto: widget.tipoProjeto,
     );
   }
 }
@@ -235,24 +247,6 @@ class _SeletorVersao extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-class _BotaoIcone extends StatelessWidget {
-  const _BotaoIcone({required this.dica, required this.icone, required this.aoTocar, this.cor});
-
-  final String dica;
-  final IconData icone;
-  final VoidCallback aoTocar;
-  final Color? cor;
-
-  @override
-  Widget build(BuildContext context) {
-    return IconButton(
-      tooltip: dica,
-      onPressed: aoTocar,
-      icon: FaIcon(icone, size: 17, color: cor ?? StyleProjetos.azulEscuro),
     );
   }
 }
