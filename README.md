@@ -107,6 +107,17 @@ Plataformas: **Web** (Chrome/Edge), **Android** e **Windows**.
 | Treinamentos | Treinamentos do projeto e controle de presença. |
 | Testes | Testes do projeto e sua situação. |
 | Relatórios | Indicadores e gráficos dos projetos. |
+| Estúdio de código | Prévia web, código e detalhes de cada versão; assistente de IA que propõe mudanças (aceitar ou recusar no chat, com prévia antes de aceitar); edição manual dos arquivos; versões; publicação no GitHub. |
+
+### Estúdio de código: o que fica salvo e onde
+
+| O quê | Onde fica | Observação |
+| --- | --- | --- |
+| Conversa do assistente de IA | Só no navegador | Some ao recarregar a página ou sair do estúdio. Passa para a versão nova quando uma mudança é salva. |
+| Proposta aberta e mudanças ainda não salvas | Memória do back-end (sessão) | Expira em 2 horas, no máximo 5 sessões por usuário, e some se o back-end reiniciar. |
+| Versões do código | Banco (`documentos`, tipo Código-Fonte) | Cada mudança aceita ou edição manual vira uma versão nova na hora. O seletor de versões (ícone de relógio) troca entre elas. |
+| Regras de negócio alteradas pela IA | Banco (`requisitos` e `requisitos_projeto`) | Aparecem na aba **Requisitos** do projeto. Se o requisito é usado por outro projeto, nasce um requisito novo, ligado só a este. |
+| Código no GitHub | Repositório do usuário | Só vai quando a pessoa toca em **Publicar novamente**: a versão atual sobe num commit novo, no mesmo repositório. |
 
 ---
 

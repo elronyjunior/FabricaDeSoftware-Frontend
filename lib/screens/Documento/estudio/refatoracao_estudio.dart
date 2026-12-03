@@ -358,6 +358,32 @@ class ControleRefatoracao extends ChangeNotifier {
     _mensagemDaProposta = null;
   }
 
+  // ------------------------------------------------------------ Edição manual
+
+  /// Edição feita à mão na aba Código: vira uma mudança aceita da sessão
+  /// (abre a sessão se for a primeira coisa feita). Devolve o erro, se houver.
+  Future<String?> editarArquivo(String caminho, String conteudo) async {
+    if (pensando || ocupado || emRevisao || _encerrada) {
+      return 'Espere a IA terminar (ou responda à proposta) antes de editar.';
+    }
+    ocupado = true;
+    _avisarMudou();
+    try {
+      final sessao = await _abrirSessao();
+      _estado = await _api.edicaoManual(sessao.id, caminho: caminho, conteudo: conteudo);
+      conteudos[caminho] = conteudo;
+      removidos.remove(caminho);
+      versaoCopia++;
+      _responder('Edição manual salva. Estou criando uma versão nova do código.', arquivos: [caminho]);
+      return null;
+    } catch (erro) {
+      return mensagemDeErro(erro);
+    } finally {
+      ocupado = false;
+      _avisarMudou();
+    }
+  }
+
   // ------------------------------------------------------------ Salvar / sair
 
   Future<ResultadoRefatoracao> concluir({required bool publicar}) async {
