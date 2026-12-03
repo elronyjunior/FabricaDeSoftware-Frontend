@@ -114,10 +114,10 @@ Plataformas: **Web** (Chrome/Edge), **Android** e **Windows**.
 | O quê | Onde fica | Observação |
 | --- | --- | --- |
 | Conversa do assistente de IA | Só no navegador | Some ao recarregar a página ou sair do estúdio. Passa para a versão nova quando uma mudança é salva. |
-| Proposta aberta e mudanças ainda não salvas | Memória do back-end (sessão) | Expira em 2 horas, no máximo 5 sessões por usuário, e some se o back-end reiniciar. |
-| Versões do código | Banco (`documentos`, tipo Código-Fonte) | Cada mudança aceita ou edição manual vira uma versão nova na hora. O seletor de versões (ícone de relógio) troca entre elas. |
+| Proposta aberta e mudanças ainda não enviadas | Memória do back-end (sessão) | Expira após 2 horas sem uso, no máximo 5 sessões por usuário, e some se o back-end reiniciar. |
+| Versões do código | Banco (`documentos`, tipo Código-Fonte) | As mudanças aceitas e edições manuais viram uma versão nova ao tocar em **Publicar novamente** ou **Salvar versão**. O seletor de versões (ícone de relógio) troca entre elas. |
 | Regras de negócio alteradas pela IA | Banco (`requisitos` e `requisitos_projeto`) | Aparecem na aba **Requisitos** do projeto. Se o requisito é usado por outro projeto, nasce um requisito novo, ligado só a este. |
-| Código no GitHub | Repositório do usuário | Só vai quando a pessoa toca em **Publicar novamente**: a versão atual sobe num commit novo, no mesmo repositório. |
+| Código no GitHub | Repositório do usuário | **Publicar novamente** envia um commit `vX.Y.Z` por mudança aceita, em ordem, no mesmo repositório. Se a sessão for expirar (1h50 sem uso) com mudança não enviada, o app publica sozinho para não perder; sem repositório, salva a versão. |
 
 ---
 

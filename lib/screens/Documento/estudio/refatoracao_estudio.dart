@@ -14,6 +14,8 @@
 // A sessão no servidor só é aberta no primeiro pedido e é descartada ao sair
 // do estúdio ou trocar de versão sem salvar.
 
+import 'dart:async';
+
 import 'package:fabrica_software_app/Widgets/Modal_de_criacao/components/Chat_IA_Panel.dart';
 import 'package:fabrica_software_app/Widgets/Modal_de_criacao/components/idv_formulario.dart';
 import 'package:fabrica_software_app/Widgets/Modal_de_criacao/components/painel_idv.dart';
@@ -70,6 +72,21 @@ class ControleRefatoracao extends ChangeNotifier {
   final Map<String, String> conteudos = {};
   final Set<String> removidos = {};
   int versaoCopia = 0;
+
+  /// A sessão expira no servidor após 2 h sem uso. Pouco antes disso, com
+  /// mudança aceita e não enviada, isto é chamado (quem usa publica ou salva
+  /// sozinho, para não perder nada).
+  VoidCallback? aoPrazoAcabando;
+  static const prazoSemUso = Duration(minutes: 110);
+  Timer? _prazo;
+
+  void _renovarPrazo() {
+    _prazo?.cancel();
+    if (mudancas.isEmpty || _encerrada) return;
+    _prazo = Timer(prazoSemUso, () {
+      if (!_encerrada && mudancas.isNotEmpty) aoPrazoAcabando?.call();
+    });
+  }
 
   SessaoRefatoracao? get sessao => _sessao;
   List<MudancaAceita> get mudancas => _estado?.mudancas ?? const [];
@@ -287,8 +304,9 @@ class ControleRefatoracao extends ChangeNotifier {
       _estado = await _api.aplicarProposta(sessao.id, aberta.id, selecao);
       await _atualizarCopia(sessao, aceitos);
       _fecharProposta(arquivosAceitos: [for (final a in aceitos) a.caminho]);
-      _responder('Pronto, apliquei e estou salvando uma versão nova do código. '
-          'Para mandar ao GitHub, use "Publicar novamente": vai num commit novo.');
+      _responder('Pronto, apliquei. ' 'Toque em "Publicar novamente" para enviar ao GitHub (um commit por mudança) '
+          'ou em "Salvar versão" para salvar sem enviar.');
+      _renovarPrazo();
       return null;
     } catch (erro) {
       // Desatualizada: o arquivo mudou depois da proposta; não dá mais.
@@ -374,7 +392,9 @@ class ControleRefatoracao extends ChangeNotifier {
       conteudos[caminho] = conteudo;
       removidos.remove(caminho);
       versaoCopia++;
-      _responder('Edição manual salva. Estou criando uma versão nova do código.', arquivos: [caminho]);
+      _responder('Edição manual registrada. ' 'Toque em "Publicar novamente" para enviar ao GitHub (um commit por mudança) '
+          'ou em "Salvar versão" para salvar sem enviar.', arquivos: [caminho]);
+      _renovarPrazo();
       return null;
     } catch (erro) {
       return mensagemDeErro(erro);
@@ -394,6 +414,7 @@ class ControleRefatoracao extends ChangeNotifier {
     try {
       final resultado = await _api.concluir(sessao.id, publicar: publicar);
       _encerrada = true;
+      _prazo?.cancel();
       return resultado;
     } finally {
       ocupado = false;
@@ -406,6 +427,7 @@ class ControleRefatoracao extends ChangeNotifier {
   void descartar() {
     if (_encerrada) return;
     _encerrada = true;
+    _prazo?.cancel();
     _cancelamento.cancelar();
     final sessao = _sessao;
     if (sessao != null) _api.descartar(sessao.id).catchError((_) {});

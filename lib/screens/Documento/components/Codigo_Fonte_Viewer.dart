@@ -215,7 +215,8 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
     if (!widget.embutido || widget.documentoId <= 0) return;
     _refatoracao = ControleRefatoracao(documentoId: widget.documentoId, api: widget.refatoracaoApi)
       ..mensagens.addAll(_conversasDasVersoesNovas.remove(widget.documentoId) ?? const [])
-      ..addListener(_aoMudarRefatoracao);
+      ..addListener(_aoMudarRefatoracao)
+      ..aoPrazoAcabando = _aoPrazoAcabando;
     _propostaNaTela = '';
     _copiaNaTela = 0;
     _codigoCache = null;
@@ -312,6 +313,17 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
   }
 
   Future<void> _publicar() async {
+    // Mudanças aceitas e ainda não enviadas: sobem um commit por mudança.
+    // Sem repositório publicado na versão base, o "Salvar versão" resolve.
+    final controle = _refatoracao;
+    if (controle != null && controle.mudancas.isNotEmpty) {
+      if (controle.sessao?.podePublicar == true) {
+        await _publicarMudancas();
+      } else {
+        await _salvarRefatoracao();
+      }
+      return;
+    }
     // Mesmo caminho dos outros diálogos do app (CamadaModal do layout).
     final repositorio = await mostrarDialogo<RepositorioGithub>(
       context: context,
@@ -538,11 +550,54 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
     if (controle == null) return;
     final erro = await controle.aplicar(tudo: tudo);
     if (!mounted) return;
-    if (erro != null) {
-      avisar(context, erro, tipo: TipoAviso.info);
+    if (erro != null) avisar(context, erro, tipo: TipoAviso.info);
+  }
+
+  /// A sessão vai expirar com mudança não enviada: publica sozinho (um
+  /// commit por mudança) ou, sem GitHub, salva a versão.
+  void _aoPrazoAcabando() {
+    final controle = _refatoracao;
+    if (controle == null || controle.pensando || controle.ocupado) return;
+    if (controle.sessao?.podePublicar == true) {
+      _publicarMudancas(automatico: true);
+    } else {
+      _salvarAutomatico();
+    }
+  }
+
+  /// "Publicar novamente" com mudanças aceitas: cria a versão nova e envia
+  /// um commit vX.Y.Z por mudança, em ordem, no mesmo repositório.
+  Future<void> _publicarMudancas({bool automatico = false}) async {
+    final controle = _refatoracao;
+    if (controle == null || controle.mudancas.isEmpty || controle.ocupado) return;
+    if (controle.pensando || controle.emRevisao) {
+      if (!automatico) {
+        avisar(context, 'Responda à proposta (ou espere a IA terminar) antes de publicar.', tipo: TipoAviso.info);
+      }
       return;
     }
-    await _salvarAutomatico();
+    try {
+      final resultado = await controle.concluir(publicar: true);
+      _conversasDasVersoesNovas[resultado.documentoId] = [
+        ...controle.mensagens,
+        ChatMensagem(
+          texto: automatico
+              ? 'A sessão ia expirar: publiquei sozinho as mudanças, um commit por mudança.'
+              : 'Publicado: um commit por mudança.',
+          deUsuario: false,
+        ),
+      ];
+      if (!mounted) return;
+      if (!automatico) {
+        await showDialog<void>(
+          context: context,
+          builder: (_) => DialogoResultadoRefatoracao(resultado: resultado, publicou: true),
+        );
+      }
+      widget.aoNovaVersao?.call(resultado.documentoId);
+    } catch (erro) {
+      if (mounted) avisar(context, mensagemDeErro(erro));
+    }
   }
 
   /// Mudança aceita é salva na hora como versão nova do código (sem ir ao
@@ -1503,7 +1558,6 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
       avisar(context, erro, tipo: TipoAviso.info);
       return false;
     }
-    await _salvarAutomatico();
     return true;
   }
 }
