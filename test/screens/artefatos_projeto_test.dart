@@ -246,11 +246,11 @@ void main() {
       final backend = _Backend();
 
       await _comTela(tester, backend, () async {
-        expect(find.textContaining('2 versões'), findsOneWidget);
+        expect(find.byKey(const Key('seletor-versao-codigo')), findsOneWidget);
 
         await tester.tap(find.byKey(const Key('seletor-versao-codigo')));
         await _assentar(tester);
-        expect(find.textContaining('(mais recente)'), findsOneWidget);
+        expect(find.textContaining('· atual'), findsOneWidget);
 
         await tester.tap(find.textContaining('Versão de 01/11/2026').last);
         await _assentar(tester);

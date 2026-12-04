@@ -14,6 +14,8 @@
 // A sessão no servidor só é aberta no primeiro pedido e é descartada ao sair
 // do estúdio ou trocar de versão sem salvar.
 
+import 'dart:async';
+
 import 'package:fabrica_software_app/Widgets/Modal_de_criacao/components/Chat_IA_Panel.dart';
 import 'package:fabrica_software_app/Widgets/Modal_de_criacao/components/idv_formulario.dart';
 import 'package:fabrica_software_app/Widgets/Modal_de_criacao/components/painel_idv.dart';
@@ -71,6 +73,21 @@ class ControleRefatoracao extends ChangeNotifier {
   final Set<String> removidos = {};
   int versaoCopia = 0;
 
+  /// A sessão expira no servidor após 2 h sem uso. Pouco antes disso, com
+  /// mudança aceita e não enviada, isto é chamado (quem usa publica ou salva
+  /// sozinho, para não perder nada).
+  VoidCallback? aoPrazoAcabando;
+  static const prazoSemUso = Duration(minutes: 110);
+  Timer? _prazo;
+
+  void _renovarPrazo() {
+    _prazo?.cancel();
+    if (mudancas.isEmpty || _encerrada) return;
+    _prazo = Timer(prazoSemUso, () {
+      if (!_encerrada && mudancas.isNotEmpty) aoPrazoAcabando?.call();
+    });
+  }
+
   SessaoRefatoracao? get sessao => _sessao;
   List<MudancaAceita> get mudancas => _estado?.mudancas ?? const [];
 
@@ -102,8 +119,8 @@ class ControleRefatoracao extends ChangeNotifier {
     mensagens.add(ChatMensagem(texto: pedidoTexto, deUsuario: true));
     if (emRevisao) {
       _responder(proposta != null
-          ? 'Antes de pedir outra mudança, aceite ou recuse as que estão ao lado.'
-          : 'Antes de pedir outra mudança, responda ao aviso de regra de negócio ao lado.');
+          ? 'Antes de pedir outra mudança, aceite ou recuse a proposta acima.'
+          : 'Antes de pedir outra mudança, responda ao aviso de regra de negócio acima.');
       _avisarMudou();
       return;
     }
@@ -162,7 +179,7 @@ class ControleRefatoracao extends ChangeNotifier {
             for (final a in nova.arquivos) a.caminho: a.alterar ? {for (final t in a.trechos) t.indice} : {0},
           });
         _responder(
-          comExtras('${entendimento ?? nova.titulo}\n\nRevise ao lado e aceite o que quiser.'),
+          comExtras('${entendimento ?? nova.titulo}\n\nVeja o código ao lado (ou a prévia web) e aceite ou recuse aqui.'),
           arquivos: [for (final a in nova.arquivos) a.caminho],
         );
         _mensagemDaProposta = mensagens.length - 1;
@@ -174,8 +191,8 @@ class ControleRefatoracao extends ChangeNotifier {
         _responder([
           if (entendimento != null) entendimento,
           n == 1
-              ? 'Este pedido muda uma regra de negócio do projeto. Veja ao lado e confirme antes de eu mexer no código.'
-              : 'Este pedido muda $n regras de negócio do projeto. Veja ao lado e confirme antes de eu mexer no código.',
+              ? 'Este pedido muda uma regra de negócio do projeto. Veja ao lado e confirme aqui antes de eu mexer no código.'
+              : 'Este pedido muda $n regras de negócio do projeto. Veja ao lado e confirme aqui antes de eu mexer no código.',
         ].join('\n\n'));
       case StatusPedido.recusado:
         _responder(pedido.erro ?? 'Não consegui atender a este pedido.');
@@ -287,7 +304,9 @@ class ControleRefatoracao extends ChangeNotifier {
       _estado = await _api.aplicarProposta(sessao.id, aberta.id, selecao);
       await _atualizarCopia(sessao, aceitos);
       _fecharProposta(arquivosAceitos: [for (final a in aceitos) a.caminho]);
-      _responder('Pronto, apliquei. Quando terminar, toque em "Salvar versão" para criar a versão nova do código.');
+      _responder('Pronto, apliquei. ' 'Toque em "Publicar novamente" para enviar ao GitHub (um commit por mudança) '
+          'ou em "Salvar versão" para salvar sem enviar.');
+      _renovarPrazo();
       return null;
     } catch (erro) {
       // Desatualizada: o arquivo mudou depois da proposta; não dá mais.
@@ -357,6 +376,34 @@ class ControleRefatoracao extends ChangeNotifier {
     _mensagemDaProposta = null;
   }
 
+  // ------------------------------------------------------------ Edição manual
+
+  /// Edição feita à mão na aba Código: vira uma mudança aceita da sessão
+  /// (abre a sessão se for a primeira coisa feita). Devolve o erro, se houver.
+  Future<String?> editarArquivo(String caminho, String conteudo) async {
+    if (pensando || ocupado || emRevisao || _encerrada) {
+      return 'Espere a IA terminar (ou responda à proposta) antes de editar.';
+    }
+    ocupado = true;
+    _avisarMudou();
+    try {
+      final sessao = await _abrirSessao();
+      _estado = await _api.edicaoManual(sessao.id, caminho: caminho, conteudo: conteudo);
+      conteudos[caminho] = conteudo;
+      removidos.remove(caminho);
+      versaoCopia++;
+      _responder('Edição manual registrada. ' 'Toque em "Publicar novamente" para enviar ao GitHub (um commit por mudança) '
+          'ou em "Salvar versão" para salvar sem enviar.', arquivos: [caminho]);
+      _renovarPrazo();
+      return null;
+    } catch (erro) {
+      return mensagemDeErro(erro);
+    } finally {
+      ocupado = false;
+      _avisarMudou();
+    }
+  }
+
   // ------------------------------------------------------------ Salvar / sair
 
   Future<ResultadoRefatoracao> concluir({required bool publicar}) async {
@@ -367,6 +414,7 @@ class ControleRefatoracao extends ChangeNotifier {
     try {
       final resultado = await _api.concluir(sessao.id, publicar: publicar);
       _encerrada = true;
+      _prazo?.cancel();
       return resultado;
     } finally {
       ocupado = false;
@@ -379,6 +427,7 @@ class ControleRefatoracao extends ChangeNotifier {
   void descartar() {
     if (_encerrada) return;
     _encerrada = true;
+    _prazo?.cancel();
     _cancelamento.cancelar();
     final sessao = _sessao;
     if (sessao != null) _api.descartar(sessao.id).catchError((_) {});
@@ -420,6 +469,137 @@ CodigoFonte codigoComCopiaDeTrabalho(CodigoFonte base, ControleRefatoracao? cont
     arquivos: arquivos,
     repositorio: base.repositorio,
     geradoEm: base.geradoEm,
+  );
+}
+
+/// O código como ficaria aceitando o que está marcado na proposta aberta
+/// (para a prévia web antes de aceitar). Sem proposta, é o [base].
+CodigoFonte codigoComProposta(CodigoFonte base, ControleRefatoracao? controle) {
+  final proposta = controle?.proposta;
+  if (controle == null || proposta == null) return base;
+  final porCaminho = {for (final a in base.arquivos) a.caminho: a};
+  final arquivos = [...base.arquivos];
+  for (final a in proposta.arquivos) {
+    final marcadosArquivo = controle.marcados[a.caminho] ?? const <int>{};
+    if (marcadosArquivo.isEmpty) continue;
+    final atual = porCaminho[a.caminho];
+    if (a.remover) {
+      arquivos.removeWhere((x) => x.caminho == a.caminho);
+    } else if (a.criar) {
+      arquivos.removeWhere((x) => x.caminho == a.caminho);
+      arquivos.add(ArquivoCodigo(caminho: a.caminho, linguagem: a.linguagem, conteudo: a.conteudoNovo ?? ''));
+    } else if (atual != null) {
+      final novo = aplicarTrechos(atual.conteudo, [
+        for (final t in a.trechos)
+          if (marcadosArquivo.contains(t.indice)) t,
+      ]);
+      final i = arquivos.indexWhere((x) => x.caminho == a.caminho);
+      arquivos[i] = ArquivoCodigo(
+        caminho: atual.caminho,
+        linguagem: atual.linguagem,
+        descricao: atual.descricao,
+        conteudo: novo,
+      );
+    }
+  }
+  return CodigoFonte(
+    titulo: base.titulo,
+    stack: base.stack,
+    resumoArquitetura: base.resumoArquitetura,
+    convencoes: base.convencoes,
+    camadas: base.camadas,
+    arquivos: arquivos,
+    repositorio: base.repositorio,
+    geradoEm: base.geradoEm,
+  );
+}
+
+/// Aplica os trechos do diff no texto: procura o bloco antigo (contexto +
+/// linhas removidas) perto da linha indicada e troca pelo novo. Trecho que
+/// não casa fica de fora (a prévia é só uma aproximação até aceitar).
+String aplicarTrechos(String conteudo, List<TrechoDiff> trechos) {
+  final linhas = conteudo.split('\n');
+  final ordenados = [...trechos]..sort((a, b) => b.linhaAntiga.compareTo(a.linhaAntiga));
+  for (final t in ordenados) {
+    final antigo = [...t.contextoAntes, ...t.removidas, ...t.contextoDepois];
+    final novo = [...t.contextoAntes, ...t.adicionadas, ...t.contextoDepois];
+    final inicio = _acharBloco(linhas, antigo, t.linhaAntiga - 1 - t.contextoAntes.length);
+    if (inicio < 0) continue;
+    linhas.replaceRange(inicio, inicio + antigo.length, novo);
+  }
+  return linhas.join('\n');
+}
+
+int _acharBloco(List<String> linhas, List<String> bloco, int perto) {
+  if (bloco.isEmpty) return perto.clamp(0, linhas.length);
+  bool casa(int i) {
+    if (i < 0 || i + bloco.length > linhas.length) return false;
+    for (var j = 0; j < bloco.length; j++) {
+      if (linhas[i + j] != bloco[j]) return false;
+    }
+    return true;
+  }
+
+  for (var d = 0; d <= linhas.length; d++) {
+    if (casa(perto - d)) return perto - d;
+    if (casa(perto + d)) return perto + d;
+  }
+  return -1;
+}
+
+/// Botões da proposta ou do aviso de regra, no fim da conversa do assistente.
+/// Null quando não há nada esperando resposta.
+Widget? acoesRefatoracaoNoChat(
+  ControleRefatoracao? controle, {
+  required Future<void> Function({required bool tudo}) aoAplicar,
+}) {
+  if (controle == null) return null;
+  if (controle.conflito != null) {
+    return Wrap(
+      key: const Key('chat-acoes-regra'),
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        BotaoSecundarioIdv(
+          key: const Key('chat-cancelar-regra'),
+          rotulo: 'Cancelar',
+          aoTocar: controle.ocupado ? null : controle.cancelarConflito,
+        ),
+        BotaoPrincipalIdv(
+          key: const Key('chat-confirmar-regra'),
+          rotulo: 'Alterar regra e continuar',
+          carregando: controle.ocupado,
+          aoTocar: controle.confirmarRegras,
+        ),
+      ],
+    );
+  }
+  final proposta = controle.proposta;
+  if (proposta == null) return null;
+  final parcial = proposta.arquivos.any((a) => controle.estadoCaixaArquivo(a) != true);
+  return Wrap(
+    key: const Key('chat-acoes-proposta'),
+    spacing: 8,
+    runSpacing: 8,
+    children: [
+      BotaoSecundarioIdv(
+        key: const Key('recusar-proposta'),
+        rotulo: 'Recusar',
+        aoTocar: controle.ocupado ? null : controle.recusar,
+      ),
+      if (parcial)
+        BotaoSecundarioIdv(
+          key: const Key('aceitar-selecionados'),
+          rotulo: 'Aceitar marcados',
+          aoTocar: controle.ocupado || controle.totalMarcados == 0 ? null : () => aoAplicar(tudo: false),
+        ),
+      BotaoPrincipalIdv(
+        key: const Key('aceitar-tudo'),
+        rotulo: parcial ? 'Aceitar tudo' : 'Aceitar',
+        carregando: controle.ocupado,
+        aoTocar: () => aoAplicar(tudo: true),
+      ),
+    ],
   );
 }
 
@@ -490,7 +670,7 @@ class PainelRevisaoRefatoracao extends StatelessWidget {
                   children: [
                     Text(proposta.titulo, style: fonteIdv(tamanho: 15, peso: FontWeight.w700)),
                     Text(
-                      '$n ${n == 1 ? 'arquivo muda' : 'arquivos mudam'} · marque o que quer aceitar',
+                      '$n ${n == 1 ? 'arquivo muda' : 'arquivos mudam'} · aceite ou recuse no assistente',
                       style: fonteIdv(tamanho: 12.5, cor: CoresIdv.textoSecundario),
                     ),
                   ],
@@ -504,12 +684,6 @@ class PainelRevisaoRefatoracao extends StatelessWidget {
           child: ListView(
             padding: const EdgeInsets.all(14),
             children: [
-              if (proposta.descricao.isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(4, 0, 4, 12),
-                  child: Text(proposta.descricao,
-                      style: fonteIdv(tamanho: 13, cor: CoresIdv.textoSecundario, altura: 1.45)),
-                ),
               for (final aviso in proposta.avisos) FaixaAviso(texto: aviso, cor: StyleProjetos.laranja),
               for (final a in proposta.arquivos)
                 _CartaoArquivoProposta(
@@ -520,33 +694,6 @@ class PainelRevisaoRefatoracao extends StatelessWidget {
                   aoAlternarArquivo: controle.ocupado ? null : () => controle.alternarArquivo(a),
                   aoAlternarTrecho: controle.ocupado ? null : (i) => controle.alternarTrecho(a, i),
                 ),
-            ],
-          ),
-        ),
-        Divider(height: 1, color: CoresIdv.tinta(0x1F)),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-          child: Wrap(
-            alignment: WrapAlignment.end,
-            spacing: 10,
-            runSpacing: 8,
-            children: [
-              BotaoSecundarioIdv(
-                key: const Key('recusar-proposta'),
-                rotulo: 'Recusar',
-                aoTocar: controle.ocupado ? null : controle.recusar,
-              ),
-              BotaoSecundarioIdv(
-                key: const Key('aceitar-selecionados'),
-                rotulo: 'Aceitar selecionados (${controle.totalMarcados})',
-                aoTocar: controle.ocupado || controle.totalMarcados == 0 ? null : () => aoAplicar(tudo: false),
-              ),
-              BotaoPrincipalIdv(
-                key: const Key('aceitar-tudo'),
-                rotulo: 'Aceitar tudo',
-                carregando: controle.ocupado,
-                aoTocar: () => aoAplicar(tudo: true),
-              ),
             ],
           ),
         ),

@@ -1,0 +1,192 @@
+/* Fábrica de Software · lote "ações e layout"
+   botao-icone · membro-equipe · chat-ia · grade-cards · layout-pagina · card-tecnologia
+   Só variáveis de token (build/tokens.css). px de layout são medidas do código Flutter. */
+
+.tool-btn,.member-chip,.person-drag,.team-row,.chat,.cgrid,.tcard,.page-demo{font-family:var(--font-sans)}
+
+/* Botão de ícone ------------------------------------------------------- */
+/* _BotaoFerramenta: área 30x30 (size.toolbar), ícone 22px, sem fundo; ativo = laranja */
+.tool-btn{display:inline-grid;place-items:center;width:var(--size-toolbar);height:var(--size-toolbar);padding:0;border:0;
+  border-radius:50%;background:transparent;color:var(--color-icon-default);cursor:pointer;
+  transition:background var(--duration-hover) var(--ease-standard)}
+.tool-btn .mi,.tool-btn .mi-r,.tool-btn .mi-o{font-size:22px}
+.tool-btn:hover{background:var(--color-bg-selected)}
+.tool-btn:focus-visible{outline:2px solid var(--color-border-focus);outline-offset:2px}
+.tool-btn.is-active{color:var(--color-icon-accent)}
+/* Ação de linha da tabela (_Acao): ícone 20px, área ~30x28 */
+.icon-btn--row{width:30px;height:28px;border-radius:var(--radius-sm)}
+.icon-btn--row .mi,.icon-btn--row .mi-r,.icon-btn--row .mi-o{font-size:20px}
+.icon-btn--danger{color:var(--color-text-danger)}
+/* Ação do card (_Acao do card): ícone 16-17px, esmaecido; no hover cresce e ganha cor */
+.card-act{display:inline-grid;place-items:center;padding:6px;border:0;background:transparent;cursor:pointer;
+  color:var(--color-icon-default);opacity:.7;transition:transform var(--duration-hover) var(--ease-out-cubic),opacity var(--duration-hover) var(--ease-standard)}
+.card-act .mi,.card-act .mi-r,.card-act .mi-o{font-size:17px}
+.card-act:hover{opacity:1;transform:translateY(-2px) scale(1.2)}
+.card-act:focus-visible{outline:2px solid var(--color-border-focus);outline-offset:1px;opacity:1}
+.card-act--danger{color:var(--color-text-danger)}
+.card-act--muted{color:var(--color-icon-muted)}
+.card-act--accent{color:var(--color-icon-accent);opacity:1}
+/* Ícone A-Z (_IconeAZ): letras empilhadas + seta para baixo */
+.az-ico{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;color:currentColor}
+.az-ico__letters{display:flex;flex-direction:column;align-items:center;font-size:10px;font-weight:var(--font-weight-bold);line-height:1;gap:1px}
+.az-ico .mi{font-size:14px}
+
+/* Membro de equipe (Gestão de Equipes) ------------------------------------ */
+/* _ChipMembro: pílula com avatar 26, nome 13 medium e X */
+.member-chip{display:inline-flex;align-items:center;gap:8px;padding:4px 4px 4px 4px;border-radius:var(--radius-pill);
+  background:var(--color-bg-field);border:1px solid var(--color-border-input);font-size:var(--text-md);
+  font-weight:var(--font-weight-medium);color:var(--color-text-default)}
+.member-chip__x{display:grid;place-items:center;width:23px;height:23px;margin-left:-6px;padding:0;border:0;border-radius:50%;
+  background:transparent;color:var(--color-icon-muted);cursor:pointer}
+.member-chip__x .mi-r{font-size:15px}
+.member-chip__x:hover{background:var(--color-bg-selected)}
+.member-chip__x:focus-visible{outline:2px solid var(--color-border-focus)}
+/* _Pessoa: linha de 54px que se arrasta */
+.person-drag{display:flex;align-items:center;gap:10px;height:54px;padding:0 8px;border-radius:var(--radius-control);
+  color:var(--color-text-default);cursor:grab;box-sizing:border-box}
+.person-drag__txt{flex:1;min-width:0;display:flex;flex-direction:column}
+.person-drag__name{font-size:var(--text-base);font-weight:var(--font-weight-medium);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.person-drag__sub{font-size:var(--text-sm);color:var(--color-text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.person-drag__grip{color:var(--color-icon-muted);opacity:.6}
+.person-drag.is-ghost{opacity:.35}
+.person-drag.is-dragging{width:260px;background:var(--color-bg-surface);box-shadow:var(--shadow-overlay);cursor:grabbing}
+/* _ProjetoEquipe: linha do projeto, alvo de soltar */
+.team-list{background:var(--color-bg-surface);border:1px solid var(--color-border-subtle);border-radius:var(--radius-panel);
+  box-shadow:var(--shadow-panel);overflow:hidden}
+.team-row{border-left:3px solid transparent;border-bottom:1px solid var(--color-border-subtle);
+  transition:background var(--duration-fast) var(--ease-standard),border-color var(--duration-fast) var(--ease-standard)}
+.team-row:last-child{border-bottom:0}
+.team-row__head{display:flex;align-items:center;gap:6px;padding:14px 12px 14px 18px;cursor:pointer}
+.team-row__head:hover{background:var(--color-bg-subtle)}
+.team-row__txt{flex:1;min-width:0}
+.team-row__title{font-size:var(--text-xl);font-weight:var(--font-weight-semibold);color:var(--color-text-default)}
+.team-row__sub{font-size:var(--text-md);color:var(--color-text-muted);margin-top:2px}
+.team-row__body{display:flex;flex-wrap:wrap;gap:8px;padding:0 18px 16px}
+.team-row__empty{font-size:var(--text-md);color:var(--color-text-muted)}
+.team-row.is-over{background:var(--color-bg-primary-subtle);border-left-color:var(--color-border-focus)}
+.team-row.is-over .team-row__sub{color:var(--color-text-accent);font-weight:var(--font-weight-semibold)}
+.team-row.is-open .team-row__chev{transform:rotate(180deg)}
+.team-row__chev{color:var(--color-icon-default);transition:transform var(--duration-base) var(--ease-standard)}
+.people-panel{background:var(--color-bg-surface);border:1px solid var(--color-border-subtle);border-radius:var(--radius-panel);
+  box-shadow:var(--shadow-panel);padding:18px 16px 8px;width:320px;box-sizing:border-box;display:flex;flex-direction:column;gap:2px;
+  font-family:var(--font-sans);color:var(--color-text-default)}
+.people-panel__title{font-size:var(--text-xl);font-weight:var(--font-weight-semibold)}
+.people-panel__hint{font-size:var(--text-sm);color:var(--color-text-muted);margin-bottom:12px}
+.people-panel .search{min-width:0;max-width:none;margin-bottom:8px}
+
+/* Assistente de IA (ChatIAPanel) ----------------------------------------- */
+.chat{display:flex;flex-direction:column;width:100%;max-width:420px;height:520px;background:var(--color-bg-panel);
+  border:1px solid var(--color-border-input);border-radius:var(--radius-card);overflow:hidden;color:var(--color-text-default)}
+.chat--child{border:0;border-radius:var(--radius-sheet);box-shadow:var(--shadow-overlay)}
+.chat__head{display:flex;align-items:center;gap:12px;padding:18px 20px 16px;border-bottom:1px solid var(--color-border-input)}
+.chat--child .chat__head{padding-right:12px}
+.chat__head-txt{flex:1;min-width:0}
+.chat__title{font-size:17px;font-weight:var(--font-weight-bold)}
+.chat__sub{font-size:var(--text-md);color:var(--color-text-muted);margin-top:2px}
+.ai-ico{display:grid;place-items:center;flex:none;width:40px;height:40px;border-radius:12px;background:var(--color-bg-brand);
+  color:var(--color-bg-primary-end)}
+.ai-ico .mi-r{font-size:16px}
+.ai-ico--sm{width:28px;height:28px;border-radius:8px}.ai-ico--sm .mi-r{font-size:12px}
+.ai-ico--lg{width:56px;height:56px;border-radius:17px}.ai-ico--lg .mi-r{font-size:22px}
+.chat__body{flex:1;overflow:auto;background:var(--color-bg-field);padding:18px 16px;display:flex;flex-direction:column;gap:12px}
+.chat__empty{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:14px 8px}
+.chat__empty-title{font-size:var(--text-2xl);font-weight:var(--font-weight-bold);margin-top:8px}
+.chat__empty-text{font-size:var(--text-base);color:var(--color-text-muted);line-height:1.5}
+.chat__sugs{display:flex;flex-direction:column;gap:8px;width:100%;margin-top:16px}
+.chat__sug{display:flex;align-items:center;gap:8px;width:100%;padding:12px 14px;border-radius:var(--radius-control);
+  border:1px solid var(--color-border-input);background:var(--color-bg-panel);font:inherit;font-size:var(--text-base);
+  font-weight:var(--font-weight-medium);color:var(--color-text-default);text-align:left;cursor:pointer}
+.chat__sug span:first-child{flex:1}
+.chat__sug .mi-r{font-size:18px;color:var(--color-icon-muted)}
+.chat__sug:hover{background:var(--color-bg-subtle)}
+.chat__sug:focus-visible{outline:2px solid var(--color-border-focus)}
+.msg{display:flex;align-items:flex-end;gap:8px}
+.msg--user{justify-content:flex-end;padding-left:48px}
+.msg--ai{padding-right:48px}
+.bubble{padding:11px 14px;font-size:var(--text-base);line-height:1.5;border-radius:16px}
+.msg--user .bubble{background:var(--color-bg-brand);color:var(--color-text-on-brand);border-bottom-right-radius:4px}
+.msg--ai .bubble{background:var(--color-bg-panel);border:1px solid var(--color-border-input);border-bottom-left-radius:4px}
+.typing{display:inline-flex;gap:5px;padding:3px 2px}
+.typing i{width:7px;height:7px;border-radius:50%;background:var(--color-text-muted);opacity:.3;animation:ds-typing 1.1s linear infinite}
+.typing i:nth-child(2){animation-delay:.366s}.typing i:nth-child(3){animation-delay:.733s}
+@keyframes ds-typing{0%{opacity:1}33%{opacity:.3}100%{opacity:.3}}
+.chat__foot{display:flex;align-items:flex-end;gap:10px;padding:12px 14px 14px;border-top:1px solid var(--color-border-input)}
+.chat__input{flex:1;min-width:0;padding:14px 16px;border-radius:var(--radius-button);border:1px solid var(--color-border-input);
+  background:var(--color-bg-field);font:inherit;font-size:var(--text-base);color:var(--color-text-default);outline:0;resize:none}
+.chat__input::placeholder{color:var(--color-text-muted)}
+.chat__input:focus{border-color:var(--color-bg-brand)}
+.chat__input:disabled{cursor:default}
+.chat__send{display:grid;place-items:center;flex:none;width:48px;height:48px;border:0;border-radius:var(--radius-button);
+  background:var(--color-bg-brand);color:var(--color-text-on-brand);cursor:pointer}
+.chat__send .mi-r{font-size:22px}
+.chat__send:disabled{opacity:.35;cursor:default}
+.chat__send:focus-visible{outline:2px solid var(--color-border-focus);outline-offset:2px}
+.chat__send .spinner{border-color:transparent;border-top-color:var(--color-text-on-brand);border-right-color:var(--color-text-on-brand)}
+
+/* Grade de cards (PaginaGestao modo grade / _GradeCards) -------------------- */
+.cgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:24px;padding:22px;box-sizing:border-box}
+.cgrid--projects{grid-template-columns:repeat(3,1fr);column-gap:16px;row-gap:15px}
+.cgrid--4{grid-template-columns:repeat(4,1fr)}
+.cgrid .tcard{width:auto}
+@media (max-width:900px){.cgrid--projects,.cgrid--4{grid-template-columns:repeat(2,1fr)}}
+@media (max-width:560px){.cgrid--projects,.cgrid--4{grid-template-columns:1fr}}
+
+/* Card de tecnologia / projeto (mesma estrutura: 214px, raio 14) ----------- */
+.tcard{position:relative;display:flex;flex-direction:column;height:214px;width:280px;box-sizing:border-box;padding:25px 25px 18px 22px;
+  border-radius:var(--radius-card);background:var(--color-bg-surface);box-shadow:var(--shadow-card);color:var(--color-text-default);
+  cursor:pointer;transition:transform var(--duration-medium) var(--ease-out-cubic)}
+.tcard:hover{transform:scale(1.06);z-index:1}
+.tcard:active{transform:scale(1.02)}
+.tcard:focus-visible{outline:2px solid var(--color-border-focus);outline-offset:3px}
+.tcard__head{display:flex;align-items:flex-start;gap:11px}
+.tcard__icon{display:grid;place-items:center;flex:none;width:44px;height:44px;border-radius:50%;background:var(--color-bg-brand);
+  color:var(--color-text-on-brand)}
+.tcard__icon .mi,.tcard__icon .mi-r,.tcard__icon .mi-o{font-size:24px}
+.tcard__titles{flex:1;min-width:0;padding-top:2px}
+.tcard__title{font-size:var(--text-xl);font-weight:var(--font-weight-semibold);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tcard__sub{font-size:var(--text-base);color:var(--color-text-muted);margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tcard__desc{margin-top:19px;font-size:var(--text-md);line-height:1.3;color:var(--color-text-muted);
+  display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tcard__foot{display:flex;align-items:center;gap:8px;height:30px;margin-top:auto}
+.tcard__meta{margin-left:auto;font-size:var(--text-md);color:var(--color-text-muted);text-transform:uppercase;white-space:nowrap;
+  overflow:hidden;text-overflow:ellipsis;max-width:60%}
+.tcard__acts{margin-left:auto;display:none;gap:8px}
+.tcard:hover .tcard__meta,.tcard.is-hover .tcard__meta,.tcard:focus-within .tcard__meta{display:none}
+.tcard:hover .tcard__acts,.tcard.is-hover .tcard__acts,.tcard:focus-within .tcard__acts{display:flex}
+.tcard.is-hover{transform:scale(1.06)}
+.avatars{display:flex;align-items:center}
+.avatars .avatar{width:26px;height:26px;font-size:9.5px;font-weight:var(--font-weight-bold);border:2px solid var(--color-bg-subtle);box-sizing:border-box}
+.avatars .avatar+.avatar{margin-left:-9px}
+.avatars small{margin-left:6px;font-size:var(--text-md);color:var(--color-text-muted)}
+
+/* Layout da página (LayoutPrincipal) -------------------------------------- */
+.page-demo{position:relative;height:340px;overflow:hidden;padding:0;display:block}
+.page-demo__rail{position:absolute;left:14px;top:12px;bottom:12px;width:44px;border-radius:22px;background:var(--color-bg-glass);
+  border:1px solid var(--color-border-subtle);box-shadow:var(--shadow-card);display:flex;flex-direction:column;align-items:center;
+  gap:6px;padding:12px 0;box-sizing:border-box;backdrop-filter:blur(14px)}
+.page-demo__rail i{display:grid;place-items:center;width:30px;height:30px;border-radius:10px;color:var(--color-icon-default);font-style:normal}
+.page-demo__rail i .mi{font-size:16px}
+.page-demo__rail i.is-current{background:var(--color-bg-brand);color:var(--color-text-on-brand)}
+.page-demo__rail .grow{flex:1}
+.page-demo__content{position:absolute;left:72px;right:0;top:0;bottom:0;padding:26px 20px 0 14px;display:flex;flex-direction:column;gap:12px;
+  outline:1px dashed var(--color-border-strong);outline-offset:-6px}
+.page-demo__title{font-size:var(--text-3xl);font-weight:var(--font-weight-bold);color:var(--color-text-default);letter-spacing:-.3px}
+.page-demo__bar{display:flex;align-items:center;gap:10px;font-size:var(--text-sm);color:var(--color-text-default)}
+.page-demo__bar .grow{flex:1}
+.page-demo__cards{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.page-demo__cards span{height:72px;border-radius:var(--radius-md);background:var(--color-bg-surface);box-shadow:var(--shadow-card)}
+.page-demo__label{position:absolute;font-size:var(--text-2xs);font-weight:var(--font-weight-semibold);color:var(--color-text-muted);
+  background:var(--color-bg-panel);padding:2px 6px;border-radius:var(--radius-xs);letter-spacing:.02em}
+.page-demo__scrim{position:absolute;inset:0;background:var(--color-bg-scrim);display:flex;justify-content:flex-end;padding:10px}
+.page-demo__sheet{width:46%;background:var(--color-bg-panel);border-radius:var(--radius-2xl);box-shadow:var(--shadow-overlay)}
+.page-demo__toast{position:absolute;top:10px;right:10px;padding:8px 12px;border-radius:var(--radius-md);background:var(--color-bg-success);
+  color:var(--color-text-on-primary);font-size:var(--text-sm);box-shadow:var(--shadow-overlay)}
+.page-demo--mobile{width:300px;height:420px}
+.page-demo--mobile .page-demo__content{left:0;padding:14px 14px 0;outline:0}
+.page-demo__mtop{display:flex;align-items:center;gap:8px}
+
+@media (prefers-reduced-motion:reduce){
+  .tcard,.card-act,.team-row,.team-row__chev{transition:none}
+  .tcard:hover,.tcard.is-hover{transform:none}
+  .typing i{animation-duration:3.3s}
+}

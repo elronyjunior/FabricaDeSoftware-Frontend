@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Fábrica de Software · Design System</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+<style>
+/* Gerado por build_tokens.py a partir de tokens.json: não edite à mão. */
+:root {
+  color-scheme: light;
+  --color-white: #FFFFFF;
+  --color-black: #000000;
+  --color-navy-950: #0F1030;
+  --color-navy-900: #14142B;
+  --color-navy-850: #1C1F3A;
+  --color-navy-800: #2B2B36;
+  --color-navy-700: #3D4BA0;
+  --color-navy-600: #4A4E6E;
+  --color-navy-300: #A9B4F0;
+  --color-navy-200: #A9C3F5;
+  --color-slate-600: #5F6274;
+  --color-slate-500: #6E7183;
+  --color-slate-200: #E1E4EE;
+  --color-slate-150: #ECEEF5;
+  --color-slate-125: #EEF0F6;
+  --color-slate-100: #F3F4FA;
+  --color-slate-75: #F4F5FA;
+  --color-slate-50: #F5F6FA;
+  --color-orange-600: #C24A00;
+  --color-orange-500: #FF5F00;
+  --color-orange-400: #FF8A1F;
+  --color-orange-200: #FFB27A;
+  --color-orange-50: #FFF4EC;
+  --color-red-700: #B42318;
+  --color-red-650: #C73A3A;
+  --color-red-600: #D64545;
+  --color-red-500: #D62A1E;
+  --color-red-200: #F4A09A;
+  --color-red-50: #FDECEA;
+  --color-green-700: #1E6B41;
+  --color-green-650: #2A7F4F;
+  --color-green-600: #2E8B57;
+  --color-green-500: #2EBD5F;
+  --color-green-200: #A6EBB8;
+  --color-green-50: #E7F6EC;
+  --color-yellow-500: #FFE600;
+  --color-yellow-100: #FFF7A1;
+  --color-pink-500: #C9456F;
+  --color-teal-300: #7FC6D6;
+  --color-sage-300: #7DC08A;
+  --color-gold-300: #E3C46B;
+  --color-alpha-navy8: #0F103014;
+  --color-alpha-navy12: #0F10301F;
+  --color-alpha-navy14: #0F103024;
+  --color-alpha-navy20: #0F103033;
+  --color-alpha-navy35: #0F103059;
+  --color-alpha-navy55: #0F10308C;
+  --color-alpha-orange10: #FF5F001A;
+  --color-alpha-black54: #0000008A;
+  --color-alpha-white8: #FFFFFF14;
+  --color-alpha-white14: #FFFFFF24;
+  --color-alpha-white24: #FFFFFF3D;
+  --color-alpha-white60: #FFFFFF99;
+  --color-night-950: #0A0B1F;
+  --color-night-900: #121332;
+  --color-night-850: #191A40;
+  --color-night-800: #22234D;
+  --color-night-300: #A3A6C2;
+  --color-night-100: #ECEEF8;
+  --font-inter: Inter, system-ui, sans-serif;
+  --text-2xs: 10px;
+  --text-xs: 11px;
+  --text-sm: 12px;
+  --text-md: 13px;
+  --text-base: 14px;
+  --text-lg: 15px;
+  --text-xl: 16px;
+  --text-2xl: 18px;
+  --text-3xl: 22px;
+  --text-4xl: 24px;
+  --text-5xl: 34px;
+  --font-weight-regular: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+  --leading-none: 1;
+  --leading-tight: 1.2;
+  --leading-snug: 1.3;
+  --leading-normal: 1.5;
+  --tracking-tight: -0.01em;
+  --tracking-normal: 0em;
+  --tracking-wide: 0.04em;
+  --spacing-0: 0px;
+  --spacing-1: 4px;
+  --spacing-2: 8px;
+  --spacing-3: 12px;
+  --spacing-4: 16px;
+  --spacing-5: 20px;
+  --spacing-6: 24px;
+  --spacing-7: 28px;
+  --spacing-8: 32px;
+  --spacing-10: 40px;
+  --spacing-12: 48px;
+  --spacing-16: 64px;
+  --radius-xs: 4px;
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-xl: 14px;
+  --radius-2xl: 18px;
+  --radius-3xl: 28px;
+  --radius-4xl: 35px;
+  --radius-full: 999px;
+  --shadow-sm: 0px 3px 12px 0px #1C1F3A08;
+  --shadow-md: 0px 4px 14px 0px #1C1F3A14;
+  --shadow-lg: 0px 12px 32px 0px #1C1F3A24;
+  --duration-fast: 150ms;
+  --duration-base: 180ms;
+  --duration-medium: 220ms;
+  --duration-slow: 280ms;
+  --ease-out: cubic-bezier(0, 0, 0.58, 1);
+  --ease-out-cubic: cubic-bezier(0.33, 1, 0.68, 1);
+  --color-bg-canvas: var(--color-slate-100);
+  --color-bg-canvas-start: var(--color-slate-200);
+  --color-bg-surface: var(--color-slate-50);
+  --color-bg-panel: var(--color-white);
+  --color-bg-field: var(--color-slate-75);
+  --color-bg-subtle: var(--color-slate-150);
+  --color-bg-track: var(--color-slate-125);
+  --color-bg-glass: var(--color-alpha-white60);
+  --color-bg-selected: var(--color-alpha-navy8);
+  --color-bg-brand: var(--color-navy-950);
+  --color-bg-primary: var(--color-orange-500);
+  --color-bg-primary-end: var(--color-orange-400);
+  --color-bg-primary-subtle: var(--color-alpha-orange10);
+  --color-bg-danger: var(--color-red-650);
+  --color-bg-danger-subtle: var(--color-red-50);
+  --color-bg-success: var(--color-green-650);
+  --color-bg-success-subtle: var(--color-green-50);
+  --color-bg-warning-subtle: var(--color-yellow-100);
+  --color-bg-info: var(--color-navy-950);
+  --color-bg-scrim: var(--color-alpha-black54);
+  --color-text-default: var(--color-navy-900);
+  --color-text-brand: var(--color-navy-950);
+  --color-text-muted: var(--color-slate-600);
+  --color-text-on-primary: var(--color-white);
+  --color-text-on-light: var(--color-navy-950);
+  --color-text-on-brand: var(--color-white);
+  --color-text-accent: var(--color-orange-600);
+  --color-text-danger: var(--color-red-700);
+  --color-text-success: var(--color-green-700);
+  --color-border-subtle: var(--color-alpha-navy8);
+  --color-border-default: var(--color-alpha-navy12);
+  --color-border-input: var(--color-alpha-navy14);
+  --color-border-strong: var(--color-alpha-navy20);
+  --color-border-control: var(--color-alpha-navy55);
+  --color-border-focus: var(--color-orange-500);
+  --color-border-danger: var(--color-red-600);
+  --color-icon-default: var(--color-navy-950);
+  --color-icon-muted: var(--color-slate-600);
+  --color-icon-accent: var(--color-orange-500);
+  --color-status-done-from: var(--color-navy-200);
+  --color-status-done-to: var(--color-navy-950);
+  --color-status-progress-from: var(--color-green-200);
+  --color-status-progress-to: var(--color-green-500);
+  --color-status-paused-from: var(--color-yellow-100);
+  --color-status-paused-to: var(--color-yellow-500);
+  --color-status-late-from: var(--color-red-500);
+  --color-status-late-to: var(--color-red-200);
+  --color-chart-1: var(--color-navy-950);
+  --color-chart-2: var(--color-orange-500);
+  --color-chart-3: var(--color-navy-300);
+  --color-chart-4: var(--color-sage-300);
+  --color-chart-5: var(--color-orange-200);
+  --color-chart-6: var(--color-teal-300);
+  --color-chart-7: var(--color-gold-300);
+  --color-chart-8: var(--color-pink-500);
+  --font-sans: var(--font-inter);
+  --radius-chip: var(--radius-xs);
+  --radius-tab: var(--radius-md);
+  --radius-control: var(--radius-lg);
+  --radius-button: var(--radius-xl);
+  --radius-card: var(--radius-xl);
+  --radius-panel: var(--radius-2xl);
+  --radius-sheet: var(--radius-3xl);
+  --radius-rail: var(--radius-4xl);
+  --radius-pill: var(--radius-full);
+  --shadow-panel: var(--shadow-sm);
+  --shadow-card: var(--shadow-md);
+  --shadow-overlay: var(--shadow-lg);
+  --duration-hover: var(--duration-fast);
+  --duration-toggle: var(--duration-base);
+  --duration-enter: var(--duration-medium);
+  --duration-expand: var(--duration-slow);
+  --ease-standard: var(--ease-out);
+  --ease-enter: var(--ease-out-cubic);
+  --spacing-panel-inset: var(--spacing-7);
+  --spacing-page-gutter: var(--spacing-8);
+  --spacing-field-gap: var(--spacing-4);
+  --spacing-section-gap: var(--spacing-6);
+  --size-button: 46px;
+  --size-toolbar: 30px;
+  --size-rail-width: 70px;
+  --size-panel-width: 600px;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --color-bg-canvas: var(--color-night-950);
+  --color-bg-canvas-start: var(--color-night-950);
+  --color-bg-surface: var(--color-night-900);
+  --color-bg-panel: var(--color-night-900);
+  --color-bg-field: var(--color-night-850);
+  --color-bg-subtle: var(--color-night-850);
+  --color-bg-track: var(--color-night-850);
+  --color-bg-glass: var(--color-alpha-white8);
+  --color-bg-selected: var(--color-alpha-white14);
+  --color-bg-brand: var(--color-night-100);
+  --color-bg-danger-subtle: #3A1418;
+  --color-bg-success-subtle: #10301F;
+  --color-bg-warning-subtle: #3A3510;
+  --color-bg-info: var(--color-night-800);
+  --color-text-default: var(--color-night-100);
+  --color-text-brand: var(--color-night-100);
+  --color-text-muted: var(--color-night-300);
+  --color-text-on-brand: var(--color-navy-950);
+  --color-text-accent: var(--color-orange-400);
+  --color-text-danger: var(--color-red-200);
+  --color-text-success: var(--color-green-200);
+  --color-border-subtle: var(--color-alpha-white8);
+  --color-border-default: var(--color-alpha-white14);
+  --color-border-input: var(--color-alpha-white14);
+  --color-border-strong: var(--color-alpha-white24);
+  --color-border-control: var(--color-night-300);
+  --color-icon-default: var(--color-night-100);
+  --color-icon-muted: var(--color-night-300);
+  --color-chart-1: var(--color-navy-300);
+}
+
+.sg{--sg-bg:var(--color-bg-canvas,#fff);--sg-fg:var(--color-text-default,#111);--sg-muted:var(--color-text-muted,#666);
+--sg-line:var(--color-border-default,#ddd);--sg-surface:var(--color-bg-surface,#fafafa)}
+*{box-sizing:border-box}body{margin:0;background:var(--sg-bg);color:var(--sg-fg);
+font-family:var(--font-sans,system-ui,sans-serif)}
+header{position:sticky;top:0;z-index:5;background:var(--sg-bg);border-bottom:1px solid var(--sg-line);padding:12px 16px;
+display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+header h1{font-size:1.1rem;margin:0}nav{display:flex;flex-wrap:wrap;gap:10px}nav a{color:var(--sg-muted);font-size:.85rem}
+.toggles button{font:inherit;padding:4px 10px;border:1px solid var(--sg-line);background:var(--sg-surface);color:var(--sg-fg);
+border-radius:6px;cursor:pointer;margin-left:4px}
+main{max-width:1200px;margin:0 auto;padding:16px}section{padding:24px 0;border-bottom:1px solid var(--sg-line)}
+h2{font-size:1.3rem}h4{margin:18px 0 8px;color:var(--sg-muted);font-weight:600;text-transform:uppercase;font-size:.75rem;letter-spacing:.06em}
+code{font-family:var(--font-mono,ui-monospace,monospace);font-size:.75rem;color:var(--sg-muted)}
+.row{display:flex;flex-wrap:wrap;gap:10px}.sw{display:flex;flex-direction:column;gap:3px;width:84px}
+.scale .row{display:grid;grid-template-columns:repeat(auto-fill,minmax(68px,1fr))}.scale .sw{width:auto}
+.sw b{font-size:.8rem;overflow-wrap:anywhere;line-height:1.2}.chip{height:56px;border-radius:8px;border:1px solid var(--sg-line)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px}
+.sem{display:flex;gap:10px;align-items:center;padding:8px;border:1px solid var(--sg-line);border-radius:10px;background:var(--sg-surface)}
+.sem .chip{width:48px;height:48px;flex:none}.sem div{display:flex;flex-direction:column;min-width:0}
+.sem small{color:var(--sg-muted);font-size:.7rem;overflow-wrap:anywhere}
+.type{padding:10px 0;border-bottom:1px dashed var(--sg-line);overflow-wrap:anywhere}
+.pill{padding:4px 10px;border:1px solid var(--sg-line);border-radius:999px}
+.sp{display:grid;grid-template-columns:minmax(120px,240px) 1fr;gap:12px;align-items:center;margin:4px 0}
+.bar{height:14px;background:var(--color-bg-primary,var(--color-brand-500,#4f46e5));border-radius:3px;max-width:100%}
+.box{width:72px;height:72px;background:var(--sg-surface);border:1px solid var(--sg-line)}.sh{border:none}
+.mo{margin:8px 0}.track{height:28px;max-width:420px;border:1px solid var(--sg-line);border-radius:999px;padding:4px}
+.dot{width:20px;height:20px;border-radius:50%;background:var(--color-bg-primary,var(--color-brand-500,#4f46e5))}
+.mo:hover .dot{transform:translateX(min(380px,calc(100vw - 80px)))}
+table{border-collapse:collapse}td{padding:4px 12px 4px 0;border-bottom:1px solid var(--sg-line)}.hint{color:var(--sg-muted)}
+@media (prefers-reduced-motion:reduce){.dot{transition:none!important}}
+</style></head>
+<body class="sg"><header><h1>Fábrica de Software · Design System</h1><nav><a href="#s0">Cores · primitivas</a><a href="#s1">Cores · semânticas</a><a href="#s2">Tipografia</a><a href="#s3">Espaçamento</a><a href="#s4">Raio</a><a href="#s5">Sombra / elevação</a><a href="#s6">Movimento</a><a href="#s7">Outros</a></nav><div class="toggles"><button data-m="">padrão</button><button data-m="dark">dark</button></div></header><main><section id="s0"><h2>Cores · primitivas</h2><div class="scale"><h4>base</h4><div class="row"><div class="sw"><div class="chip" style="background:var(--color-white)"></div><b>white</b><code>#FFFFFF</code></div><div class="sw"><div class="chip" style="background:var(--color-black)"></div><b>black</b><code>#000000</code></div></div></div><div class="scale"><h4>navy</h4><div class="row"><div class="sw"><div class="chip" style="background:var(--color-navy-950)"></div><b>950</b><code>#0F1030</code></div><div class="sw"><div class="chip" style="background:var(--color-navy-900)"></div><b>900</b><code>#14142B</code></div><div class="sw"><div class="chip" style="background:var(--color-navy-850)"></div><b>850</b><code>#1C1F3A</code></div><div class="sw"><div class="chip" style="background:var(--color-navy-800)"></div><b>800</b><code>#2B2B36</code></div><div class="sw"><div class="chip" style="background:var(--color-navy-700)"></div><b>700</b><code>#3D4BA0</code></div><div class="sw"><div class="chip" style="background:var(--color-navy-600)"></div><b>600</b><code>#4A4E6E</code></div><div class="sw"><div class="chip" style="background:var(--color-navy-300)"></div><b>300</b><code>#A9B4F0</code></div><div class="sw"><div class="chip" style="background:var(--color-navy-200)"></div><b>200</b><code>#A9C3F5</code></div></div></div><div class="scale"><h4>slate</h4><div class="row"><div class="sw"><div class="chip" style="background:var(--color-slate-600)"></div><b>600</b><code>#5F6274</code></div><div class="sw"><div class="chip" style="background:var(--color-slate-500)"></div><b>500</b><code>#6E7183</code></div><div class="sw"><div class="chip" style="background:var(--color-slate-200)"></div><b>200</b><code>#E1E4EE</code></div><div class="sw"><div class="chip" style="background:var(--color-slate-150)"></div><b>150</b><code>#ECEEF5</code></div><div class="sw"><div class="chip" style="background:var(--color-slate-125)"></div><b>125</b><code>#EEF0F6</code></div><div class="sw"><div class="chip" style="background:var(--color-slate-100)"></div><b>100</b><code>#F3F4FA</code></div><div class="sw"><div class="chip" style="background:var(--color-slate-75)"></div><b>75</b><code>#F4F5FA</code></div><div class="sw"><div class="chip" style="background:var(--color-slate-50)"></div><b>50</b><code>#F5F6FA</code></div></div></div><div class="scale"><h4>orange</h4><div class="row"><div class="sw"><div class="chip" style="background:var(--color-orange-600)"></div><b>600</b><code>#C24A00</code></div><div class="sw"><div class="chip" style="background:var(--color-orange-500)"></div><b>500</b><code>#FF5F00</code></div><div class="sw"><div class="chip" style="background:var(--color-orange-400)"></div><b>400</b><code>#FF8A1F</code></div><div class="sw"><div class="chip" style="background:var(--color-orange-200)"></div><b>200</b><code>#FFB27A</code></div><div class="sw"><div class="chip" style="background:var(--color-orange-50)"></div><b>50</b><code>#FFF4EC</code></div></div></div><div class="scale"><h4>red</h4><div class="row"><div class="sw"><div class="chip" style="background:var(--color-red-700)"></div><b>700</b><code>#B42318</code></div><div class="sw"><div class="chip" style="background:var(--color-red-650)"></div><b>650</b><code>#C73A3A</code></div><div class="sw"><div class="chip" style="background:var(--color-red-600)"></div><b>600</b><code>#D64545</code></div><div class="sw"><div class="chip" style="background:var(--color-red-500)"></div><b>500</b><code>#D62A1E</code></div><div class="sw"><div class="chip" style="background:var(--color-red-200)"></div><b>200</b><code>#F4A09A</code></div><div class="sw"><div class="chip" style="background:var(--color-red-50)"></div><b>50</b><code>#FDECEA</code></div></div></div><div class="scale"><h4>green</h4><div class="row"><div class="sw"><div class="chip" style="background:var(--color-green-700)"></div><b>700</b><code>#1E6B41</code></div><div class="sw"><div class="chip" style="background:var(--color-green-650)"></div><b>650</b><code>#2A7F4F</code></div><div class="sw"><div class="chip" style="background:var(--color-green-600)"></div><b>600</b><code>#2E8B57</code></div><div class="sw"><div class="chip" style="background:var(--color-green-500)"></div><b>500</b><code>#2EBD5F</code></div><div class="sw"><div class="chip" style="background:var(--color-green-200)"></div><b>200</b><code>#A6EBB8</code></div><div class="sw"><div class="chip" style="background:var(--color-green-50)"></div><b>50</b><code>#E7F6EC</code></div></div></div><div class="scale"><h4>yellow</h4><div class="row"><div class="sw"><div class="chip" style="background:var(--color-yellow-500)"></div><b>500</b><code>#FFE600</code></div><div class="sw"><div class="chip" style="background:var(--color-yellow-100)"></div><b>100</b><code>#FFF7A1</code></div></div></div><div class="scale"><h4>pink</h4><div class="row"><div class="sw"><div class="chip" style="background:var(--color-pink-500)"></div><b>500</b><code>#C9456F</code></div></div></div><div class="scale"><h4>teal</h4><div class="row"><div class="sw"><div class="chip" style="background:var(--color-teal-300)"></div><b>300</b><code>#7FC6D6</code></div></div></div><div class="scale"><h4>sage</h4><div class="row"><div class="sw"><div class="chip" style="background:var(--color-sage-300)"></div><b>300</b><code>#7DC08A</code></div></div></div><div class="scale"><h4>gold</h4><div class="row"><div class="sw"><div class="chip" style="background:var(--color-gold-300)"></div><b>300</b><code>#E3C46B</code></div></div></div><div class="scale"><h4>alpha</h4><div class="row"><div class="sw"><div class="chip" style="background:var(--color-alpha-navy8)"></div><b>navy8</b><code>#0F103014</code></div><div class="sw"><div class="chip" style="background:var(--color-alpha-navy12)"></div><b>navy12</b><code>#0F10301F</code></div><div class="sw"><div class="chip" style="background:var(--color-alpha-navy14)"></div><b>navy14</b><code>#0F103024</code></div><div class="sw"><div class="chip" style="background:var(--color-alpha-navy20)"></div><b>navy20</b><code>#0F103033</code></div><div class="sw"><div class="chip" style="background:var(--color-alpha-navy35)"></div><b>navy35</b><code>#0F103059</code></div><div class="sw"><div class="chip" style="background:var(--color-alpha-navy55)"></div><b>navy55</b><code>#0F10308C</code></div><div class="sw"><div class="chip" style="background:var(--color-alpha-orange10)"></div><b>orange10</b><code>#FF5F001A</code></div><div class="sw"><div class="chip" style="background:var(--color-alpha-black54)"></div><b>black54</b><code>#0000008A</code></div><div class="sw"><div class="chip" style="background:var(--color-alpha-white8)"></div><b>white8</b><code>#FFFFFF14</code></div><div class="sw"><div class="chip" style="background:var(--color-alpha-white14)"></div><b>white14</b><code>#FFFFFF24</code></div><div class="sw"><div class="chip" style="background:var(--color-alpha-white24)"></div><b>white24</b><code>#FFFFFF3D</code></div><div class="sw"><div class="chip" style="background:var(--color-alpha-white60)"></div><b>white60</b><code>#FFFFFF99</code></div></div></div><div class="scale"><h4>night</h4><div class="row"><div class="sw"><div class="chip" style="background:var(--color-night-950)"></div><b>950</b><code>#0A0B1F</code></div><div class="sw"><div class="chip" style="background:var(--color-night-900)"></div><b>900</b><code>#121332</code></div><div class="sw"><div class="chip" style="background:var(--color-night-850)"></div><b>850</b><code>#191A40</code></div><div class="sw"><div class="chip" style="background:var(--color-night-800)"></div><b>800</b><code>#22234D</code></div><div class="sw"><div class="chip" style="background:var(--color-night-300)"></div><b>300</b><code>#A3A6C2</code></div><div class="sw"><div class="chip" style="background:var(--color-night-100)"></div><b>100</b><code>#ECEEF8</code></div></div></div></section><section id="s1"><h2>Cores · semânticas</h2><h4>bg</h4><div class="grid"><div class="sem"><div class="chip" style="background:var(--color-bg-canvas)"></div><div><b>bg.canvas</b><code>--color-bg-canvas</code><small>{primitive.color.slate.100}</small></div></div><div class="sem"><div class="chip" style="background:var(--color-bg-canvas-start)"></div><div><b>bg.canvasStart</b><code>--color-bg-canvas-start</code><small>{primitive.color.slate.200}</small></div></div><div class="sem"><div class="chip" style="background:var(--color-bg-surface)"></div><div><b>bg.surface</b><code>--color-bg-surface</code><small>{primitive.color.slate.50}</small></div></div><div class="sem"><div class="chip" style="background:var(--color-bg-panel)"></div><div><b>bg.panel</b><code>--color-bg-panel</code><small>{primitive.color.white}</small></div></div><div class="sem"><div class="chip" style="background:var(--color-bg-field)"></div><div><b>bg.field</b><code>--color-bg-field</code><small>{primitive.color.slate.75}</small></div></div><div class="sem"><div class="chip" style="background:var(--color-bg-subtle)"></div><div><b>bg.subtle</b><code>--color-bg-subtle</code><small>{primitive.color.slate.150}</small></div></div><div class="sem"><div class="chip" style="background:var(--color-bg-track)"></div><div><b>bg.track</b><code>--color-bg-track</code><small>{primitive.color.slate.125}</small></div></div><div class="sem"><div class="chip" style="background:var(--color-bg-glass)"></div><div><b>bg.glass</b><code>--color-bg-glass</code><small>{primitive.color.alpha.white60}</small></div></div><div class="sem"><div class="chip" style="background:var(--color-bg-selected)"></div><div><b>bg.selected</b><code>--color-bg-selected</code><small>{primitive.color.alpha.navy8}</small></div></div><div class="sem"><div class="chip" style="background:var(--color-bg-brand)"></div><div><b>bg.brand</b><code>--color-bg-brand</code><small>{primitive.color.navy.950}</small></div></div><div class="sem"><div class="chip" style="background:var(--color-bg-primary)"></div><div><b>bg.primary</b><code>--color-bg-primary</code><small>{primitive.color.orange.500}</small></div></div><div class="sem"><div class="chip" style="background:var(--color-bg-primary-end)"></div><div><b>bg.primaryEnd</b><code>--color-bg-primary-end</code><small>{primitive.color.orange.400}</small></div></div><div class="sem"><div class="chip" style="background:var(--color-bg-primary-subtle)"></div><div><b>bg.primarySubtle</b><code>--color-bg-primary-subtle</code><small>{primitive.color.alpha.orange10}</small></div></div><div class="sem"><div class="chip" style="background:var(--color-bg-danger)"></div><div><b>bg.danger</b><code>--color-bg-danger</code><small>{primitive.color.red.650}</small></div></div><div class="sem"><div class="chip" style="background:var(--color-bg-danger-subtle)"></div><div><b>bg.dangerSubtle</b><code>--color-bg-danger-subtle</code><small>{primitive.color.red.50}</small></div></div><div class="sem"><div class="chip" style="background:var(--color-bg-success)"></div><div><b>bg.success</b><code>--color-bg-success</code><small>{primitive.color.green.650}</small></div></div><div class="sem"><div class="chip" style="background:var(--color-bg-success-subtle)"></div><div><b>bg.successSubtle</b><code>--color-bg-success-subtle</code><small>{primitive.color.green.50}</small></div></div><div class="sem"><div class="chip" style="background:var(--color-bg-warning-subtle)"></div><div><b>bg.warningSubtle</b><code>--color-bg-warning-subtle</code><small>{primitive.color.yellow.100}</small></div></div><div class="sem"><div class="chip" style="background:var(--color-bg-info)"></div><div><b>bg.info</b><code>--color-bg-info</code><small>{primitive.color.navy.950}</small></div></div><div class="sem"><div class="chip" style="background:var(--color-bg-scrim)"></div><div><b>bg.scrim</b><code>--color-bg-scrim</code><small>{primitive.color.alpha.black54}</small></div></div></div><h4>text</h4><div class="grid"><div class="sem"><div class="chip" style="background:var(--color-text-default)"></div><div><b>text.default</b><code>--color-text-default</code><small>{primitive.color.navy.900}</small></div></div><div class="sem"><div class="chip" style="background:var(--color-text-brand)"></div><div><b>text.brand</b><code>--color-text-brand</code><small>{primitive.color.navy.950}</small></div></div><div class="sem"><div class="chip" style="background:var(--color-text-muted)"></div><div><b>text.muted</b><code>--color-text-muted</code><small>{primitive.color.slate.600}</small></div></div><div class="sem"><div class="chip" style="background:var(--color-text-on-primary)"></div><div><b>text.onPrimary</b><code>--color-text-on-primary</code><small>{primitive.color.white}</small></div></div><div class="sem"><div class="chip" style="background:var(--color-text-on-light)"></div><div><b>text.onLight</b><code>--color-text-on-light</code><small>{primitive.color.navy.950}</small></div></div><div class="sem"><div class="chip" style="background:var(--color-text-on-brand)"></div><div><b>text.onBrand</b><code>--color-text-on-brand</code><small>{primitive.color.white}</small></div></div><div class="sem"><div class="chip" style="background:var(--color-text-accent)"></div><div><b>text.accent</b><code>--color-text-accent</code><small>{primitive.color.orange.600}</small></div></div><div class="sem"><div class="chip" style="background:var(--color-text-danger)"></div><div><b>text.danger</b><code>--color-text-danger</code><small>{primitive.color.red.700}</small></div></div><div class="sem"><div class="chip" style="background:var(--color-text-success)"></div><div><b>text.success</b><code>--color-text-success</code><small>{primitive.color.green.700}</small></div></div></div><h4>border</h4><div class="grid"><div class="sem"><div class="chip" style="background:var(--color-border-subtle)"></div><div><b>border.subtle</b><code>--color-border-subtle</code><small>{primitive.color.alpha.navy8}</small></div></div><div class="sem"><div class="chip" style="background:var(--color-border-default)"></div><div><b>border.default</b><code>--color-border-default</code><small>{primitive.color.alpha.navy12}</small></div></div><div class="sem"><div class="chip" style="background:var(--color-border-input)"></div><div><b>border.input</b><code>--color-border-input</code><small>{primitive.color.alpha.navy14}</small></div></div><div class="sem"><div class="chip" style="background:var(--color-border-strong)"></div><div><b>border.strong</b><code>--color-border-strong</code><small>{primitive.color.alpha.navy20}</small></div></div><div class="sem"><div class="chip" style="background:var(--color-border-control)"></div><div><b>border.control</b><code>--color-border-control</code><small>{primitive.color.alpha.navy55}</small></div></div><div class="sem"><div class="chip" style="background:var(--color-border-focus)"></div><div><b>border.focus</b><code>--color-border-focus</code><small>{primitive.color.orange.500}</small></div></div><div class="sem"><div class="chip" style="background:var(--color-border-danger)"></div><div><b>border.danger</b><code>--color-border-danger</code><small>{primitive.color.red.600}</small></div></div></div><h4>icon</h4><div class="grid"><div class="sem"><div class="chip" style="background:var(--color-icon-default)"></div><div><b>icon.default</b><code>--color-icon-default</code><small>{primitive.color.navy.950}</small></div></div><div class="sem"><div class="chip" style="background:var(--color-icon-muted)"></div><div><b>icon.muted</b><code>--color-icon-muted</code><small>{primitive.color.slate.600}</small></div></div><div class="sem"><div class="chip" style="background:var(--color-icon-accent)"></div><div><b>icon.accent</b><code>--color-icon-accent</code><small>{primitive.color.orange.500}</small></div></div></div><h4>status</h4><div class="grid"><div class="sem"><div class="chip" style="background:var(--color-status-done-from)"></div><div><b>status.doneFrom</b><code>--color-status-done-from</code><small>{primitive.color.navy.200}</small></div></div><div class="sem"><div class="chip" style="background:var(--color-status-done-to)"></div><div><b>status.doneTo</b><code>--color-status-done-to</code><small>{primitive.color.navy.950}</small></div></div><div class="sem"><div class="chip" style="background:var(--color-status-progress-from)"></div><div><b>status.progressFrom</b><code>--color-status-progress-from</code><small>{primitive.color.green.200}</small></div></div><div class="sem"><div class="chip" style="background:var(--color-status-progress-to)"></div><div><b>status.progressTo</b><code>--color-status-progress-to</code><small>{primitive.color.green.500}</small></div></div><div class="sem"><div class="chip" style="background:var(--color-status-paused-from)"></div><div><b>status.pausedFrom</b><code>--color-status-paused-from</code><small>{primitive.color.yellow.100}</small></div></div><div class="sem"><div class="chip" style="background:var(--color-status-paused-to)"></div><div><b>status.pausedTo</b><code>--color-status-paused-to</code><small>{primitive.color.yellow.500}</small></div></div><div class="sem"><div class="chip" style="background:var(--color-status-late-from)"></div><div><b>status.lateFrom</b><code>--color-status-late-from</code><small>{primitive.color.red.500}</small></div></div><div class="sem"><div class="chip" style="background:var(--color-status-late-to)"></div><div><b>status.lateTo</b><code>--color-status-late-to</code><small>{primitive.color.red.200}</small></div></div></div><h4>chart</h4><div class="grid"><div class="sem"><div class="chip" style="background:var(--color-chart-1)"></div><div><b>chart.1</b><code>--color-chart-1</code><small>{primitive.color.navy.950}</small></div></div><div class="sem"><div class="chip" style="background:var(--color-chart-2)"></div><div><b>chart.2</b><code>--color-chart-2</code><small>{primitive.color.orange.500}</small></div></div><div class="sem"><div class="chip" style="background:var(--color-chart-3)"></div><div><b>chart.3</b><code>--color-chart-3</code><small>{primitive.color.navy.300}</small></div></div><div class="sem"><div class="chip" style="background:var(--color-chart-4)"></div><div><b>chart.4</b><code>--color-chart-4</code><small>{primitive.color.sage.300}</small></div></div><div class="sem"><div class="chip" style="background:var(--color-chart-5)"></div><div><b>chart.5</b><code>--color-chart-5</code><small>{primitive.color.orange.200}</small></div></div><div class="sem"><div class="chip" style="background:var(--color-chart-6)"></div><div><b>chart.6</b><code>--color-chart-6</code><small>{primitive.color.teal.300}</small></div></div><div class="sem"><div class="chip" style="background:var(--color-chart-7)"></div><div><b>chart.7</b><code>--color-chart-7</code><small>{primitive.color.gold.300}</small></div></div><div class="sem"><div class="chip" style="background:var(--color-chart-8)"></div><div><b>chart.8</b><code>--color-chart-8</code><small>{primitive.color.pink.500}</small></div></div></div></section><section id="s2"><h2>Tipografia</h2><div class="type" style="font-family:var(--font-inter)"><code>--font-inter · Inter, system-ui, sans-serif</code><p style="font-size:2rem;margin:.2em 0">Aa Bb Cc · Ação rápida, cor & ênfase 0123456789</p></div><div class="type" style="font-family:var(--font-sans)"><code>--font-sans · Inter, system-ui, sans-serif</code><p style="font-size:2rem;margin:.2em 0">Aa Bb Cc · Ação rápida, cor & ênfase 0123456789</p></div><div class="type"><code>--text-2xs · 10px</code><p style="font-size:var(--text-2xs);margin:.1em 0;line-height:1.2">Interfaces claras ajudam pessoas a decidir</p></div><div class="type"><code>--text-xs · 11px</code><p style="font-size:var(--text-xs);margin:.1em 0;line-height:1.2">Interfaces claras ajudam pessoas a decidir</p></div><div class="type"><code>--text-sm · 12px</code><p style="font-size:var(--text-sm);margin:.1em 0;line-height:1.2">Interfaces claras ajudam pessoas a decidir</p></div><div class="type"><code>--text-md · 13px</code><p style="font-size:var(--text-md);margin:.1em 0;line-height:1.2">Interfaces claras ajudam pessoas a decidir</p></div><div class="type"><code>--text-base · 14px</code><p style="font-size:var(--text-base);margin:.1em 0;line-height:1.2">Interfaces claras ajudam pessoas a decidir</p></div><div class="type"><code>--text-lg · 15px</code><p style="font-size:var(--text-lg);margin:.1em 0;line-height:1.2">Interfaces claras ajudam pessoas a decidir</p></div><div class="type"><code>--text-xl · 16px</code><p style="font-size:var(--text-xl);margin:.1em 0;line-height:1.2">Interfaces claras ajudam pessoas a decidir</p></div><div class="type"><code>--text-2xl · 18px</code><p style="font-size:var(--text-2xl);margin:.1em 0;line-height:1.2">Interfaces claras ajudam pessoas a decidir</p></div><div class="type"><code>--text-3xl · 22px</code><p style="font-size:var(--text-3xl);margin:.1em 0;line-height:1.2">Interfaces claras ajudam pessoas a decidir</p></div><div class="type"><code>--text-4xl · 24px</code><p style="font-size:var(--text-4xl);margin:.1em 0;line-height:1.2">Interfaces claras ajudam pessoas a decidir</p></div><div class="type"><code>--text-5xl · 34px</code><p style="font-size:var(--text-5xl);margin:.1em 0;line-height:1.2">Interfaces claras ajudam pessoas a decidir</p></div><div class="row"><span class="pill" style="font-weight:var(--font-weight-regular)">regular 400</span><span class="pill" style="font-weight:var(--font-weight-medium)">medium 500</span><span class="pill" style="font-weight:var(--font-weight-semibold)">semibold 600</span><span class="pill" style="font-weight:var(--font-weight-bold)">bold 700</span></div></section><section id="s3"><h2>Espaçamento</h2><div class="sp"><code>--spacing-0 · 0px</code><div class="bar" style="width:var(--spacing-0)"></div></div><div class="sp"><code>--spacing-1 · 4px</code><div class="bar" style="width:var(--spacing-1)"></div></div><div class="sp"><code>--spacing-2 · 8px</code><div class="bar" style="width:var(--spacing-2)"></div></div><div class="sp"><code>--spacing-3 · 12px</code><div class="bar" style="width:var(--spacing-3)"></div></div><div class="sp"><code>--spacing-4 · 16px</code><div class="bar" style="width:var(--spacing-4)"></div></div><div class="sp"><code>--spacing-5 · 20px</code><div class="bar" style="width:var(--spacing-5)"></div></div><div class="sp"><code>--spacing-6 · 24px</code><div class="bar" style="width:var(--spacing-6)"></div></div><div class="sp"><code>--spacing-7 · 28px</code><div class="bar" style="width:var(--spacing-7)"></div></div><div class="sp"><code>--spacing-8 · 32px</code><div class="bar" style="width:var(--spacing-8)"></div></div><div class="sp"><code>--spacing-10 · 40px</code><div class="bar" style="width:var(--spacing-10)"></div></div><div class="sp"><code>--spacing-12 · 48px</code><div class="bar" style="width:var(--spacing-12)"></div></div><div class="sp"><code>--spacing-16 · 64px</code><div class="bar" style="width:var(--spacing-16)"></div></div><div class="sp"><code>--spacing-panel-inset · 28px</code><div class="bar" style="width:var(--spacing-panel-inset)"></div></div><div class="sp"><code>--spacing-page-gutter · 32px</code><div class="bar" style="width:var(--spacing-page-gutter)"></div></div><div class="sp"><code>--spacing-field-gap · 16px</code><div class="bar" style="width:var(--spacing-field-gap)"></div></div><div class="sp"><code>--spacing-section-gap · 24px</code><div class="bar" style="width:var(--spacing-section-gap)"></div></div></section><section id="s4"><h2>Raio</h2><div class="row"><div class="sw"><div class="box" style="border-radius:var(--radius-xs)"></div><b>xs</b><code>4px</code></div><div class="sw"><div class="box" style="border-radius:var(--radius-sm)"></div><b>sm</b><code>8px</code></div><div class="sw"><div class="box" style="border-radius:var(--radius-md)"></div><b>md</b><code>10px</code></div><div class="sw"><div class="box" style="border-radius:var(--radius-lg)"></div><b>lg</b><code>12px</code></div><div class="sw"><div class="box" style="border-radius:var(--radius-xl)"></div><b>xl</b><code>14px</code></div><div class="sw"><div class="box" style="border-radius:var(--radius-2xl)"></div><b>2xl</b><code>18px</code></div><div class="sw"><div class="box" style="border-radius:var(--radius-3xl)"></div><b>3xl</b><code>28px</code></div><div class="sw"><div class="box" style="border-radius:var(--radius-4xl)"></div><b>4xl</b><code>35px</code></div><div class="sw"><div class="box" style="border-radius:var(--radius-full)"></div><b>full</b><code>999px</code></div><div class="sw"><div class="box" style="border-radius:var(--radius-chip)"></div><b>chip</b><code>4px</code></div><div class="sw"><div class="box" style="border-radius:var(--radius-tab)"></div><b>tab</b><code>10px</code></div><div class="sw"><div class="box" style="border-radius:var(--radius-control)"></div><b>control</b><code>12px</code></div><div class="sw"><div class="box" style="border-radius:var(--radius-button)"></div><b>button</b><code>14px</code></div><div class="sw"><div class="box" style="border-radius:var(--radius-card)"></div><b>card</b><code>14px</code></div><div class="sw"><div class="box" style="border-radius:var(--radius-panel)"></div><b>panel</b><code>18px</code></div><div class="sw"><div class="box" style="border-radius:var(--radius-sheet)"></div><b>sheet</b><code>28px</code></div><div class="sw"><div class="box" style="border-radius:var(--radius-rail)"></div><b>rail</b><code>35px</code></div><div class="sw"><div class="box" style="border-radius:var(--radius-pill)"></div><b>pill</b><code>999px</code></div></div></section><section id="s5"><h2>Sombra / elevação</h2><div class="row"><div class="sw"><div class="box sh" style="box-shadow:var(--shadow-sm)"></div><b>sm</b></div><div class="sw"><div class="box sh" style="box-shadow:var(--shadow-md)"></div><b>md</b></div><div class="sw"><div class="box sh" style="box-shadow:var(--shadow-lg)"></div><b>lg</b></div><div class="sw"><div class="box sh" style="box-shadow:var(--shadow-panel)"></div><b>panel</b></div><div class="sw"><div class="box sh" style="box-shadow:var(--shadow-card)"></div><b>card</b></div><div class="sw"><div class="box sh" style="box-shadow:var(--shadow-overlay)"></div><b>overlay</b></div></div></section><section id="s6"><h2>Movimento</h2><p class='hint'>Passe o mouse para ver.</p><div class="mo"><code>--duration-fast · 150ms</code><div class="track"><div class="dot" style="transition-property:transform;transition-duration:var(--duration-fast);transition-timing-function:ease"></div></div></div><div class="mo"><code>--duration-base · 180ms</code><div class="track"><div class="dot" style="transition-property:transform;transition-duration:var(--duration-base);transition-timing-function:ease"></div></div></div><div class="mo"><code>--duration-medium · 220ms</code><div class="track"><div class="dot" style="transition-property:transform;transition-duration:var(--duration-medium);transition-timing-function:ease"></div></div></div><div class="mo"><code>--duration-slow · 280ms</code><div class="track"><div class="dot" style="transition-property:transform;transition-duration:var(--duration-slow);transition-timing-function:ease"></div></div></div><div class="mo"><code>--duration-hover · 150ms</code><div class="track"><div class="dot" style="transition-property:transform;transition-duration:var(--duration-hover);transition-timing-function:ease"></div></div></div><div class="mo"><code>--duration-toggle · 180ms</code><div class="track"><div class="dot" style="transition-property:transform;transition-duration:var(--duration-toggle);transition-timing-function:ease"></div></div></div><div class="mo"><code>--duration-enter · 220ms</code><div class="track"><div class="dot" style="transition-property:transform;transition-duration:var(--duration-enter);transition-timing-function:ease"></div></div></div><div class="mo"><code>--duration-expand · 280ms</code><div class="track"><div class="dot" style="transition-property:transform;transition-duration:var(--duration-expand);transition-timing-function:ease"></div></div></div><div class="mo"><code>--ease-out · cubic-bezier(0, 0, 0.58, 1)</code><div class="track"><div class="dot" style="transition-property:transform;transition-timing-function:var(--ease-out);transition-duration:600ms"></div></div></div><div class="mo"><code>--ease-out-cubic · cubic-bezier(0.33, 1, 0.68, 1)</code><div class="track"><div class="dot" style="transition-property:transform;transition-timing-function:var(--ease-out-cubic);transition-duration:600ms"></div></div></div><div class="mo"><code>--ease-standard · cubic-bezier(0, 0, 0.58, 1)</code><div class="track"><div class="dot" style="transition-property:transform;transition-timing-function:var(--ease-standard);transition-duration:600ms"></div></div></div><div class="mo"><code>--ease-enter · cubic-bezier(0.33, 1, 0.68, 1)</code><div class="track"><div class="dot" style="transition-property:transform;transition-timing-function:var(--ease-enter);transition-duration:600ms"></div></div></div></section><section id="s7"><h2>Outros</h2><table><tr><td><code>--size-button</code></td><td>46px</td></tr><tr><td><code>--size-toolbar</code></td><td>30px</td></tr><tr><td><code>--size-rail-width</code></td><td>70px</td></tr><tr><td><code>--size-panel-width</code></td><td>600px</td></tr><tr><td><code>--leading-none</code></td><td>1</td></tr><tr><td><code>--leading-tight</code></td><td>1.2</td></tr><tr><td><code>--leading-snug</code></td><td>1.3</td></tr><tr><td><code>--leading-normal</code></td><td>1.5</td></tr><tr><td><code>--tracking-tight</code></td><td>-0.01em</td></tr><tr><td><code>--tracking-normal</code></td><td>0em</td></tr><tr><td><code>--tracking-wide</code></td><td>0.04em</td></tr></table></section></main>
+<script>
+const KIND="attribute",MODES=["dark"],SELECTORS={"dark": "[data-theme=\"dark\"]"},root=document.documentElement;
+document.querySelectorAll('.toggles button').forEach(b=>b.addEventListener('click',()=>{
+  const m=b.dataset.m;
+  if(KIND==='attribute'){root.dataset.theme=m||'default';return;}
+  MODES.forEach(x=>{const s=SELECTORS[x];if(s.startsWith('.'))root.classList.remove(s.slice(1));});
+  if(m&&SELECTORS[m].startsWith('.'))root.classList.add(SELECTORS[m].slice(1));
+}));
+</script></body></html>

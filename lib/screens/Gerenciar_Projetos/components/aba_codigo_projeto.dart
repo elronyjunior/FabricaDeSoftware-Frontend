@@ -211,48 +211,45 @@ class _SeletorVersao extends StatelessWidget {
   Widget build(BuildContext context) {
     return PopupMenuButton<Documento>(
       key: const Key('seletor-versao-codigo'),
-      tooltip: 'Trocar de versão',
+      tooltip: 'Versões · ${rotulo(atual)}',
       onSelected: aoSelecionar,
+      color: Colors.white,
+      surfaceTintColor: Colors.white,
+      elevation: 6,
+      position: PopupMenuPosition.under,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+        side: BorderSide(color: StyleProjetos.tinta(0x1F)),
+      ),
       itemBuilder: (_) => [
         for (var i = 0; i < versoes.length; i++)
           PopupMenuItem<Documento>(
             value: versoes[i],
+            height: 38,
             child: Row(
               children: [
                 Icon(
                   versoes[i].id == atual.id ? Icons.radio_button_checked : Icons.radio_button_unchecked,
-                  size: 16,
+                  size: 14,
                   color: StyleProjetos.laranja,
                 ),
-                const SizedBox(width: 10),
+                const SizedBox(width: 8),
                 Flexible(
                   child: Text(
-                    rotulo(versoes[i]) + (i == 0 ? ' (mais recente)' : ''),
-                    style: fonteIdv(tamanho: 13.5),
+                    rotulo(versoes[i]) + (i == 0 ? ' · atual' : ''),
+                    style: fonteIdv(tamanho: 12.5, peso: versoes[i].id == atual.id ? FontWeight.w600 : FontWeight.w400),
                   ),
                 ),
               ],
             ),
           ),
       ],
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: StyleProjetos.tinta(0x33)),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(FontAwesomeIcons.clockRotateLeft, size: 13, color: StyleProjetos.azulEscuro),
-            const SizedBox(width: 8),
-            Text(
-              '${rotulo(atual)} · ${versoes.length} versões',
-              style: fonteIdv(tamanho: 13, peso: FontWeight.w500),
-            ),
-            const SizedBox(width: 4),
-            Icon(Icons.expand_more, size: 18, color: StyleProjetos.azulEscuro),
-          ],
+      // Só o ícone, igual aos outros botões da barra; o menu abre ao tocar.
+      child: IgnorePointer(
+        child: BotaoIconeIdv(
+          dica: '',
+          icone: FontAwesomeIcons.clockRotateLeft,
+          aoTocar: () {},
         ),
       ),
     );
