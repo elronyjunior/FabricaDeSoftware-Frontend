@@ -8,6 +8,8 @@ Aplicativo **Flutter** (web, Android e Windows) da plataforma **Fábrica de Soft
 
 > A API (Node.js + PostgreSQL) que este app consome está em **[FabricaDeSoftware-Backend](https://github.com/elronyjunior/FabricaDeSoftware-Backend)**. Para o app funcionar localmente, a API precisa estar rodando.
 
+> **Publicado na AWS (PI de Computação em Nuvem):** https://i2sklcuomj.execute-api.us-east-1.amazonaws.com (disponível durante as sessões do AWS Academy). Arquitetura, segurança, monitoramento, backup, custos e as diferenças entre o laboratório e produção estão em **[docs/aws/README.md](docs/aws/README.md)**, e o passo a passo da implantação no **[tutorial em PDF](docs/aws/Tutorial_Implantacao_AWS_Fabrica_de_Software.pdf)**.
+
 ---
 
 ## Sumário
@@ -314,6 +316,7 @@ flutter build windows         # executável em build/windows/x64/runner/Release
 | [`frontend-test.yml`](.github/workflows/frontend-test.yml) | push e PR em `main`/`develop`, manual | Instala o Flutter 3.35.7, roda `flutter analyze` e `flutter test --coverage`; publica o resumo da cobertura na página da execução e o `lcov.info` como artefato. |
 | [`build.yml`](.github/workflows/build.yml) | push e PR em `main`/`develop`, manual | Compila para **web** e **Android (APK)** em paralelo e deixa o site e o APK para download na página da execução. |
 | [`release.yml`](.github/workflows/release.yml) | ao criar uma tag `v*` (ex.: `v1.4.0`), manual | Roda os testes, compila web e APK e cria um **Release** no GitHub com o APK e o site em `.zip` anexados, com notas geradas automaticamente. |
+| [`deploy-web.yml`](.github/workflows/deploy-web.yml) | push na `main`, manual | Roda os testes, compila o site com `--dart-define=API_URL=/api` e publica na branch `deploy-web`, de onde a EC2 da AWS se atualiza sozinha a cada 10 minutos ([detalhes](docs/aws/README.md#4-cicd)). |
 | [`dependabot.yml`](.github/dependabot.yml) | semanal | Abre PRs atualizando os pacotes do `pubspec.yaml` e as versões das Actions. |
 
 Para publicar uma versão:
