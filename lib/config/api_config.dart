@@ -1,6 +1,11 @@
 /// Configuração única da API (antes havia uma cópia em services/).
 class ApiConfig {
-  static const String baseUrl = 'http://localhost:3000/api';
+  /// Endereço da API. No dia a dia é o backend local; no build publicado
+  /// (ex.: AWS) passe outro com --dart-define=API_URL=/api.
+  static const String baseUrl = String.fromEnvironment(
+    'API_URL',
+    defaultValue: 'http://localhost:3000/api',
+  );
 
   static Map<String, String> getAuthHeaders(String? token) {
     final headers = {

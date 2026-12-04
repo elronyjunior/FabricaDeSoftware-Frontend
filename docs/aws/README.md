@@ -127,6 +127,7 @@ O conteúdo de cada arquivo (sem os segredos) está no tutorial.
 | Frontend | `frontend-test.yml` | push e PR em `main`/`develop` | `flutter analyze` e `flutter test --coverage` |
 | Frontend | `build.yml` | push e PR em `main`/`develop` | `flutter build web --release` e `flutter build apk --release` |
 | Frontend | `release.yml` | tag `v*` | Testes e publicação da release |
+| Frontend | `deploy-web.yml` | push em `main` | Testes, `flutter build web --dart-define=API_URL=/api` e publicação do site na branch `deploy-web` |
 | Backend | `backend-test.yml` | push e PR em `main`/`develop` | `npm ci`, schema num Postgres de teste e testes Jest com cobertura |
 | Backend | `docker.yml` | push e PR em `main`/`develop` | Monta a imagem Docker e testa se a API sobe |
 | Backend | `qualidade.yml` | push e PR em `main`/`develop` | `npm run check` |
@@ -136,11 +137,30 @@ Fluxo: **commit → GitHub Actions (análise, testes, build) → merge na `main`
 
 ### Entrega contínua (CD)
 
-**Situação atual:** o deploy é manual (`git pull` + `docker compose up -d --build` no backend; build local + `scp` no frontend).
+**Situação atual: deploy automático por *pull*.** A própria EC2 verifica o GitHub a cada 10 minutos (cron) com o script [`atualizar.sh`](atualizar.sh):
+
+```mermaid
+flowchart LR
+  A[Merge na main] --> B[GitHub Actions]
+  B -->|frontend: deploy-web.yml| C[Branch deploy-web<br/>site compilado]
+  C --> D
+  A -->|backend: código novo| D[EC2: atualizar.sh<br/>cron a cada 10 min]
+  D --> E{Responde?}
+  E -->|sim| F[Nova versão no ar]
+  E -->|não| G[Rollback automático]
+```
+
+| Parte | O que o script faz |
+| --- | --- |
+| Backend | `git fetch`; se a `main` andou: **backup do banco no S3**, `git merge --ff-only`, `docker compose up -d --build backend` e teste de `/api/usuarios` (espera 401). Se falhar, volta ao commit anterior e não tenta aquela versão de novo. |
+| Site | Baixa a branch `deploy-web` (gerada pelo `deploy-web.yml`), confere se tem `index.html` e `main.dart.js`, guarda o site atual em `build/web.anterior` e troca os arquivos. Se o site não abrir, volta ao anterior. |
+| Banco | Se o commit novo mexe na pasta `db/` do backend, **não atualiza**: registra no log para alguém aplicar a migração manualmente. |
+
+O log fica em `~/atualizar.log`, e o arquivo `/VERSAO` do site mostra de qual commit o build publicado veio. Não há credencial da AWS no GitHub nem porta aberta para o GitHub: quem busca as novidades é a EC2. Quando os repositórios forem privados, basta a deploy key (somente leitura) que a EC2 já usa no `git clone`.
 
 **Limitação do Academy:** as credenciais do Learner Lab são temporárias (expiram a cada sessão) e não é possível criar usuários IAM nem roles para OIDC do GitHub. Por isso, um workflow não consegue se autenticar na conta de forma permanente.
 
-**Como seria em produção:** um job `deploy` disparado após o CI na `main`, autenticado na AWS por **OIDC** (role com permissão mínima), que (1) publica a imagem do backend no **Amazon ECR**, (2) envia o `build/web` do Flutter, e (3) executa a atualização na EC2 via **SSM Run Command** (`docker compose pull && docker compose up -d`), sem abrir a porta 22.
+**Como seria em produção:** em vez da EC2 consultar o GitHub, um job `deploy` disparado após o CI na `main`, autenticado na AWS por **OIDC** (role com permissão mínima), que (1) publica a imagem do backend no **Amazon ECR**, (2) envia o `build/web` do Flutter, e (3) executa a atualização na EC2 via **SSM Run Command** (`docker compose pull && docker compose up -d`), sem abrir a porta 22.
 
 ---
 
@@ -307,8 +327,8 @@ A configuração fica fora do código e muda por ambiente:
 
 | Componente | O que fazer se uma nova versão quebrar |
 | --- | --- |
-| Backend | Voltar o código para a tag anterior (`git checkout vX.Y.Z`) e reconstruir: `docker compose up -d --build backend`. |
-| Frontend | Antes de cada envio, manter o build anterior na EC2 (`build/web-anterior`). Em caso de problema, trocar as pastas de volta. Também é possível gerar de novo o build a partir da tag anterior. |
+| Backend | **Automático:** se a API não responder após a atualização, o `atualizar.sh` volta ao commit anterior e reconstrói. Manual: `git checkout vX.Y.Z` e `docker compose up -d --build backend`. |
+| Frontend | **Automático:** o `atualizar.sh` guarda o site atual em `frontend/build/web.anterior` antes de trocar e volta se o site não abrir. Manual: `rsync -a --delete frontend/build/web.anterior/ frontend/build/web/`. |
 | Banco | Restaurar o último backup anterior ao problema (seção 7). |
 | API Gateway | A configuração não muda entre versões da aplicação. Uma alteração de integração errada pode ser desfeita com `update-integration`. |
 
