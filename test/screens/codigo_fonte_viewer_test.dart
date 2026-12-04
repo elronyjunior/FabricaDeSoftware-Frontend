@@ -604,12 +604,12 @@ void main() {
       expect(abrir.abertas, [Uri.parse('https://github.com/maria/loja-virtual')]);
     });
 
-    testWidgets('repositório criado SEM commit: aviso + "Publicar novamente" + abrir o repo, sem "Ver repositório"', (tester) async {
+    testWidgets('repositório criado SEM commit: "Publicar novamente" + abrir o repo, sem "Ver repositório"', (tester) async {
       final abrir = _AbrirUrlFalso();
       await _montar(tester, _codigo(repositorio: repositorioIncompletoDeTeste()), abrirUrl: abrir);
 
-      expect(find.byKey(const Key('aviso-publicacao-incompleta')), findsOneWidget);
-      expect(find.textContaining('Repositório criado, mas o envio dos arquivos não foi concluído'), findsOneWidget);
+      // A faixa de "envio não concluído" saiu do estúdio; o botão já diz o que fazer.
+      expect(find.byKey(const Key('aviso-publicacao-incompleta')), findsNothing);
       expect(find.text('Publicar novamente'), findsOneWidget);
       expect(find.text('Abrir repositório'), findsOneWidget);
       expect(find.text('Ver repositório'), findsNothing); // não finge que está tudo certo
@@ -757,7 +757,6 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
 
       // O repositório existe no GitHub, mas sem o nosso commit.
-      expect(find.byKey(const Key('aviso-publicacao-incompleta')), findsOneWidget);
       expect(find.text('Publicar novamente'), findsOneWidget);
       expect(find.text('Abrir repositório'), findsOneWidget);
       expect(find.text('Ver repositório'), findsNothing);

@@ -189,6 +189,11 @@ Future<void> tratarSessaoExpirada() async {
 /// menu não consegue desfocar; por isso ela se esconde enquanto isto é true.
 final ValueNotifier<bool> menuLateralAberto = ValueNotifier<bool>(false);
 
+/// Quantos diálogos do app estão abertos. O iframe da prévia web fica por
+/// cima do desenho do Flutter e roubaria os cliques do diálogo: com algum
+/// aberto, a prévia some.
+final ValueNotifier<int> dialogosAbertos = ValueNotifier<int>(0);
+
 /// O menu lateral já ligado às rotas do app.
 class MenuLateral extends StatelessWidget {
   const MenuLateral({super.key, this.sempreAberta = false, this.aoNavegar});
@@ -312,11 +317,25 @@ Future<T?> mostrarDialogo<T>({
   required WidgetBuilder builder,
   bool barrierDismissible = true,
   bool useRootNavigator = true,
+}) async {
+  dialogosAbertos.value++;
+  try {
+    return await _abrirDialogo<T>(context: context, builder: builder, barrierDismissible: barrierDismissible);
+  } finally {
+    dialogosAbertos.value--;
+  }
+}
+
+Future<T?> _abrirDialogo<T>({
+  required BuildContext context,
+  required WidgetBuilder builder,
+  required bool barrierDismissible,
 }) {
   final camada = CamadaModal.navegador.currentState;
   final dentroDaCamada = camada != null &&
       Navigator.maybeOf(context, rootNavigator: true) == camada;
-  if (dentroDaCamada) {
+  // Sem a camada na árvore (ex.: tela montada sozinha), o diálogo comum.
+  if (dentroDaCamada || camada == null) {
     return showDialog<T>(
       context: context,
       builder: builder,

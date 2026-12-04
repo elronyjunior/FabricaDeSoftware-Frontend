@@ -185,6 +185,22 @@ Future<void> _esperar(WidgetTester tester) async {
   }
 }
 
+/// Os botões e registros ficam na conversa (que rola): traz o item à tela.
+Future<void> _verNoChat(WidgetTester tester, Finder alvo) async {
+  await tester.scrollUntilVisible(
+    alvo,
+    120,
+    scrollable: find.descendant(of: find.byKey(const Key('assistente-ia')), matching: find.byType(Scrollable)).first,
+  );
+  await tester.pump();
+}
+
+/// Toca num botão da proposta (no fim da conversa).
+Future<void> _tocarNoChat(WidgetTester tester, String chave) async {
+  await _verNoChat(tester, find.byKey(Key(chave)));
+  await tester.tap(find.byKey(Key(chave)));
+}
+
 Future<void> _pedir(WidgetTester tester, String texto) async {
   final campo = find.descendant(of: find.byKey(const Key('assistente-ia')), matching: find.byType(TextField));
   await tester.enterText(campo, texto);
@@ -222,7 +238,7 @@ void main() {
     await _montar(tester, api);
     await _pedir(tester, 'Valide o e-mail');
 
-    await tester.tap(find.byKey(const Key('aceitar-tudo')));
+    await _tocarNoChat(tester, 'aceitar-tudo');
     await _esperar(tester);
 
     expect(api.selecoes, ['tudo']);
@@ -231,6 +247,7 @@ void main() {
     expect(find.text('Salvar versão (1)'), findsOneWidget);
 
     // Tocar no registro abre o arquivo, já com o conteúdo novo.
+    await _verNoChat(tester, find.byKey(const Key('chat-registro-alteracao-lib/main.dart')));
     await tester.tap(find.byKey(const Key('chat-registro-alteracao-lib/main.dart')));
     await tester.pump(const Duration(milliseconds: 300));
     expect(find.textContaining('print("nova")', findRichText: true), findsWidgets);
@@ -246,7 +263,7 @@ void main() {
     await tester.pump();
     await tester.tap(find.byKey(const Key('marcar-arquivo-lib/novo.dart')));
     await tester.pump();
-    await tester.tap(find.byKey(const Key('aceitar-selecionados')));
+    await _tocarNoChat(tester, 'aceitar-selecionados');
     await _esperar(tester);
 
     expect(api.selecoes, [
@@ -261,7 +278,7 @@ void main() {
     await _montar(tester, api);
     await _pedir(tester, 'Valide o e-mail');
 
-    await tester.tap(find.byKey(const Key('recusar-proposta')));
+    await _tocarNoChat(tester, 'recusar-proposta');
     await _esperar(tester);
 
     expect(api.chamadas, contains('recusar'));
@@ -302,6 +319,7 @@ void main() {
 
     expect(api.chamadas, contains('confirmar-regras'));
     expect(find.byKey(const Key('cartao-conflito')), findsNothing);
+    await _verNoChat(tester, find.byKey(const Key('aceitar-tudo')));
     expect(find.byKey(const Key('aceitar-tudo')), findsOneWidget);
   });
 
@@ -331,7 +349,7 @@ void main() {
     await _pedir(tester, 'Outra coisa');
 
     expect(api.pedidos, ['Valide o e-mail']);
-    expect(find.text('Antes de pedir outra mudança, aceite ou recuse as que estão ao lado.'), findsOneWidget);
+    expect(find.text('Antes de pedir outra mudança, aceite ou recuse a proposta acima.'), findsOneWidget);
   });
 
   testWidgets('salvar versão: confirma os commits, envia ao GitHub e avisa o estúdio da versão nova',
@@ -340,7 +358,7 @@ void main() {
     final novas = <int>[];
     await _montar(tester, api, novasVersoes: novas);
     await _pedir(tester, 'Valide o e-mail');
-    await tester.tap(find.byKey(const Key('aceitar-tudo')));
+    await _tocarNoChat(tester, 'aceitar-tudo');
     await _esperar(tester);
 
     await tester.tap(find.byKey(const Key('btn-salvar-refatoracao')));

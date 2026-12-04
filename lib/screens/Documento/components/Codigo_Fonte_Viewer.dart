@@ -124,6 +124,12 @@ class CodigoFonteViewer extends StatefulWidget {
   State<CodigoFonteViewer> createState() => _CodigoFonteViewerState();
 }
 
+/// Conversa do assistente esperando a versão nova abrir (id do documento).
+final Map<int, List<ChatMensagem>> _conversasDasVersoesNovas = {};
+
+/// Aba do estúdio aberta quando a versão nova foi criada (id do documento).
+final Map<int, _AbaEstudio> _abaDasVersoesNovas = {};
+
 class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
   // A árvore é construída UMA vez (e quando as pastas abrem/fecham só a lista
   // achatada é recalculada): o conteúdo dos arquivos pode ter dezenas de KB e
@@ -162,7 +168,23 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
   PreviaMontada? _previaCache;
   List<EndpointEncontrado>? _endpointsCache;
 
-  PreviaMontada get _previa => _previaCache ??= montarPrevia(_codigo.arquivos);
+  /// Com proposta aberta, a prévia já mostra o que está marcado nela (ver
+  /// como fica antes de aceitar).
+  PreviaMontada get _previa => _previaCache ??= montarPrevia(codigoComProposta(_codigo, _refatoracao).arquivos);
+
+  /// Proposta aberta e o que está marcado; muda -> a prévia é montada de novo.
+  String _propostaNaTela = '';
+
+  String get _assinaturaProposta {
+    final controle = _refatoracao;
+    final proposta = controle?.proposta;
+    if (controle == null || proposta == null) return '';
+    return [
+      proposta.id,
+      for (final a in proposta.arquivos) '${a.caminho}:${(controle.marcados[a.caminho] ?? const {}).join(',')}',
+    ].join('|');
+  }
+
   List<EndpointEncontrado> get _endpoints => _endpointsCache ??= extrairEndpoints(_codigo.arquivos);
 
   @override
@@ -195,7 +217,10 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
   void _criarRefatoracao() {
     if (!widget.embutido || widget.documentoId <= 0) return;
     _refatoracao = ControleRefatoracao(documentoId: widget.documentoId, api: widget.refatoracaoApi)
-      ..addListener(_aoMudarRefatoracao);
+      ..mensagens.addAll(_conversasDasVersoesNovas.remove(widget.documentoId) ?? const [])
+      ..addListener(_aoMudarRefatoracao)
+      ..aoPrazoAcabando = _aoPrazoAcabando;
+    _propostaNaTela = '';
     _copiaNaTela = 0;
     _codigoCache = null;
   }
@@ -218,6 +243,15 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
       _chavesRevisao.putIfAbsent(a.caminho, GlobalKey.new);
     }
     setState(() {
+      final assinatura = _assinaturaProposta;
+      if (assinatura != _propostaNaTela) {
+        // Proposta nova: mostra o código com a mudança; a prévia web já
+        // monta com o que está marcado.
+        if (_propostaNaTela.isEmpty && assinatura.isNotEmpty) _aba = _AbaEstudio.codigo;
+        _propostaNaTela = assinatura;
+        _previaCache = null;
+        _recarregar++;
+      }
       if (controle.versaoCopia == _copiaNaTela) return;
       _copiaNaTela = controle.versaoCopia;
       _codigoCache = null;
@@ -240,7 +274,10 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
     _previaCache = null;
     _endpointsCache = null;
     _visualizacao = visualizacaoDoTipo(widget.tipoProjeto);
-    _aba = _abasEstudio.first;
+    // Versão nova saída do estúdio (salvar, publicar, editar à mão): fica na
+    // mesma aba em que a pessoa estava.
+    final abaAnterior = _abaDasVersoesNovas.remove(widget.documentoId);
+    _aba = abaAnterior != null && _abasEstudio.contains(abaAnterior) ? abaAnterior : _abasEstudio.first;
     _dispositivo = _visualizacao == VisualizacaoProjeto.mobile ? _Dispositivo.celular : _Dispositivo.computador;
   }
 
@@ -282,6 +319,17 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
   }
 
   Future<void> _publicar() async {
+    // Mudanças aceitas e ainda não enviadas: sobem um commit por mudança.
+    // Sem repositório publicado na versão base, o "Salvar versão" resolve.
+    final controle = _refatoracao;
+    if (controle != null && controle.mudancas.isNotEmpty) {
+      if (controle.sessao?.podePublicar == true) {
+        await _publicarMudancas();
+      } else {
+        await _salvarRefatoracao();
+      }
+      return;
+    }
     // Mesmo caminho dos outros diálogos do app (CamadaModal do layout).
     final repositorio = await mostrarDialogo<RepositorioGithub>(
       context: context,
@@ -356,9 +404,8 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
   /// esquerda e as ações (versão, gerar, excluir, publicação) à direita;
   /// em tela estreita as ações descem para a linha de baixo.
   Widget _buildBarraFerramentas() {
-    final site = _repositorio?.publicado == true && arquivoUrlAbrivel(_repositorio!.pagesUrl)
-        ? _repositorio!.pagesUrl
-        : null;
+    final site =
+        _repositorio?.publicado == true && arquivoUrlAbrivel(_repositorio!.pagesUrl) ? _repositorio!.pagesUrl : null;
     final acoes = [
       ...widget.acoesExtras,
       if (site != null)
@@ -436,14 +483,15 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
   /// Assistente de IA do estúdio: pedidos de mudança no código (a
   /// refatoração). Aberto pelo botão da barra; sem escolha, abre sozinho em
   /// tela larga.
-  bool get _assistenteVisivel =>
-      widget.embutido && (_assistenteAberto ?? MediaQuery.sizeOf(context).width >= 1200);
+  bool get _assistenteVisivel => widget.embutido && (_assistenteAberto ?? MediaQuery.sizeOf(context).width >= 1200);
 
   Widget _comAssistente(Widget conteudo) {
     // Aviso de regra ou proposta esperando resposta: a revisão fica no lugar
     // do código (ou da prévia).
     final controle = _refatoracao;
-    final principal = controle != null && controle.emRevisao
+    // Na prévia web, a proposta aparece aplicada (sem o painel por cima).
+    final naPrevia = _aba == _AbaEstudio.previa && controle?.proposta != null;
+    final principal = controle != null && controle.emRevisao && !naPrevia
         ? PainelRevisaoRefatoracao(controle: controle, aoAplicar: _aceitarProposta, chaves: _chavesRevisao)
         : conteudo;
     if (!_assistenteVisivel) return principal;
@@ -480,6 +528,7 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
           ? const ['Mude as cores do site', 'Adicione uma seção de contato']
           : const ['Revise os imports e as versões das dependências', 'Adicione testes para a lógica principal'],
       aoTocarArquivo: _irParaArquivo,
+      rodapeConversa: acoesRefatoracaoNoChat(controle, aoAplicar: _aceitarProposta),
     );
   }
 
@@ -506,7 +555,79 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
     final controle = _refatoracao;
     if (controle == null) return;
     final erro = await controle.aplicar(tudo: tudo);
-    if (erro != null && mounted) avisar(context, erro, tipo: TipoAviso.info);
+    if (!mounted) return;
+    if (erro != null) avisar(context, erro, tipo: TipoAviso.info);
+  }
+
+  /// A sessão vai expirar com mudança não enviada: publica sozinho (um
+  /// commit por mudança) ou, sem GitHub, salva a versão.
+  void _aoPrazoAcabando() {
+    final controle = _refatoracao;
+    if (controle == null || controle.pensando || controle.ocupado) return;
+    if (controle.sessao?.podePublicar == true) {
+      _publicarMudancas(automatico: true);
+    } else {
+      _salvarAutomatico();
+    }
+  }
+
+  /// "Publicar novamente" com mudanças aceitas: cria a versão nova e envia
+  /// um commit vX.Y.Z por mudança, em ordem, no mesmo repositório.
+  Future<void> _publicarMudancas({bool automatico = false}) async {
+    final controle = _refatoracao;
+    if (controle == null || controle.mudancas.isEmpty || controle.ocupado) return;
+    if (controle.pensando || controle.emRevisao) {
+      if (!automatico) {
+        avisar(context, 'Responda à proposta (ou espere a IA terminar) antes de publicar.', tipo: TipoAviso.info);
+      }
+      return;
+    }
+    try {
+      final resultado = await controle.concluir(publicar: true);
+      _conversasDasVersoesNovas[resultado.documentoId] = [
+        ...controle.mensagens,
+        ChatMensagem(
+          texto: automatico
+              ? 'A sessão ia expirar: publiquei sozinho as mudanças, um commit por mudança.'
+              : 'Publicado: um commit por mudança.',
+          deUsuario: false,
+        ),
+      ];
+      if (!mounted) return;
+      if (!automatico) {
+        await mostrarDialogo<void>(
+          context: context,
+          builder: (_) => DialogoResultadoRefatoracao(resultado: resultado, publicou: true),
+        );
+      }
+      _abaDasVersoesNovas[resultado.documentoId] = _aba;
+      widget.aoNovaVersao?.call(resultado.documentoId);
+    } catch (erro) {
+      if (mounted) avisar(context, mensagemDeErro(erro));
+    }
+  }
+
+  /// Mudança aceita é salva na hora como versão nova do código (sem ir ao
+  /// GitHub). O "Publicar novamente" envia depois, num commit novo. A
+  /// conversa continua na versão nova.
+  Future<void> _salvarAutomatico() async {
+    final controle = _refatoracao;
+    if (controle == null || controle.mudancas.isEmpty || controle.ocupado) return;
+    try {
+      final resultado = await controle.concluir(publicar: false);
+      _conversasDasVersoesNovas[resultado.documentoId] = [
+        ...controle.mensagens,
+        ChatMensagem(texto: 'Versão nova salva.', deUsuario: false),
+      ];
+      if (!mounted) return;
+      avisar(context, 'Mudança salva numa versão nova. Use "Publicar novamente" para enviar ao GitHub.',
+          tipo: TipoAviso.sucesso);
+      _abaDasVersoesNovas[resultado.documentoId] = _aba;
+      widget.aoNovaVersao?.call(resultado.documentoId);
+    } catch (erro) {
+      // Sem salvar, o botão "Salvar versão" continua na barra.
+      if (mounted) avisar(context, mensagemDeErro(erro));
+    }
   }
 
   /// "Salvar versão": confirma os commits, salva a versão nova e o estúdio
@@ -520,7 +641,7 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
           tipo: TipoAviso.info);
       return;
     }
-    final publicar = await showDialog<bool>(
+    final publicar = await mostrarDialogo<bool>(
       context: context,
       builder: (_) => DialogoSalvarRefatoracao(
         mudancas: controle.mudancas,
@@ -534,10 +655,11 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
     try {
       final resultado = await controle.concluir(publicar: publicar);
       if (!mounted) return;
-      await showDialog<void>(
+      await mostrarDialogo<void>(
         context: context,
         builder: (_) => DialogoResultadoRefatoracao(resultado: resultado, publicou: publicar),
       );
+      _abaDasVersoesNovas[resultado.documentoId] = _aba;
       widget.aoNovaVersao?.call(resultado.documentoId);
     } catch (erro) {
       if (mounted) avisar(context, mensagemDeErro(erro));
@@ -550,7 +672,7 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
     final controle = _refatoracao;
     if (controle == null) return;
     final n = controle.mudancas.length;
-    final sair = await showDialog<bool>(
+    final sair = await mostrarDialogo<bool>(
       context: context,
       builder: (ctx) => ConfirmacaoIdv(
         titulo: 'Descartar as mudanças?',
@@ -613,7 +735,6 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
       builder: (context, restricoes) {
         // Pela largura da tela, como o editor de documentos.
         final largo = MediaQuery.sizeOf(context).width >= larguraMinimaLayoutLargo;
-        final repositorio = _repositorio;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -627,13 +748,7 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (widget.embutido) ...[
-                      if (repositorio != null && !repositorio.publicado) ...[
-                        _buildAvisoPublicacaoIncompleta(),
-                        const SizedBox(height: 10),
-                      ],
-                    ] else
-                      _buildBarraResumo(comAcoes: !acoesNoCabecalho),
+                    if (widget.embutido) ...[] else _buildBarraResumo(comAcoes: !acoesNoCabecalho),
                   ],
                 ),
               ),
@@ -978,8 +1093,6 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
   /// à vista: os botões de publicação (em tela estreita) e o aviso de envio
   /// incompleto.
   Widget _buildBarraResumo({required bool comAcoes}) {
-    final repositorio = _repositorio;
-
     return Container(
       key: const Key('barra-resumo'),
       decoration: StyleProjetos.painel(raio: 14),
@@ -1002,11 +1115,6 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
             Padding(
               padding: const EdgeInsets.fromLTRB(0, 4, 10, 6),
               child: _buildAcoesPublicacao(),
-            ),
-          if (repositorio != null && !repositorio.publicado)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(0, 4, 10, 6),
-              child: _buildAvisoPublicacaoIncompleta(),
             ),
         ],
       ),
@@ -1195,36 +1303,6 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
           aoTocar: _publicar,
         ),
       ],
-    );
-  }
-
-  /// Aviso do estado "repositório criado, mas o envio não foi concluído".
-  Widget _buildAvisoPublicacaoIncompleta() {
-    return Container(
-      key: const Key('aviso-publicacao-incompleta'),
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-      decoration: BoxDecoration(
-        color: _corAtencao.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Padding(
-            padding: EdgeInsets.only(top: 1),
-            child: Icon(FontAwesomeIcons.triangleExclamation, size: 15, color: _corAtencao),
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              'Repositório criado, mas o envio dos arquivos não foi concluído. Os arquivos ainda podem não '
-              'estar no GitHub: use “Publicar novamente” para concluir (o mesmo repositório é reaproveitado).',
-              style: fonteIdv(tamanho: 13, altura: 1.4),
-            ),
-          ),
-        ],
-      ),
     );
   }
 
@@ -1469,7 +1547,27 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
       );
     }
     // A key recria o painel (e zera a rolagem) a cada arquivo selecionado.
-    return PainelCodigoArquivo(key: ValueKey('${arquivo.caminho}#$_copiaNaTela'), arquivo: arquivo);
+    final controle = _refatoracao;
+    return PainelCodigoArquivo(
+      key: ValueKey('${arquivo.caminho}#$_copiaNaTela'),
+      arquivo: arquivo,
+      aoSalvarEdicao: controle == null || arquivo.truncado || arquivo.conteudo.length > limiteCaracteresExibicao
+          ? null
+          : (conteudo) => _salvarEdicaoManual(arquivo.caminho, conteudo),
+    );
+  }
+
+  /// "Salvar" da edição manual: registra na sessão e salva a versão nova.
+  Future<bool> _salvarEdicaoManual(String caminho, String conteudo) async {
+    final controle = _refatoracao;
+    if (controle == null) return false;
+    final erro = await controle.editarArquivo(caminho, conteudo);
+    if (!mounted) return false;
+    if (erro != null) {
+      avisar(context, erro, tipo: TipoAviso.info);
+      return false;
+    }
+    return true;
   }
 }
 
@@ -1479,7 +1577,11 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
 class PainelCodigoArquivo extends StatefulWidget {
   final ArquivoCodigo arquivo;
 
-  const PainelCodigoArquivo({super.key, required this.arquivo});
+  /// Com valor, aparece "Editar": o arquivo vira um campo de texto e
+  /// "Salvar" chama isto (true = salvou e a edição fecha).
+  final Future<bool> Function(String conteudo)? aoSalvarEdicao;
+
+  const PainelCodigoArquivo({super.key, required this.arquivo, this.aoSalvarEdicao});
 
   @override
   State<PainelCodigoArquivo> createState() => _PainelCodigoArquivoState();
@@ -1492,6 +1594,26 @@ class _PainelCodigoArquivoState extends State<PainelCodigoArquivo> {
   late final bool _cortado;
   late final List<TextSpan>? _trechos;
   late final String _numerosLinha;
+  TextEditingController? _edicao;
+  bool _salvando = false;
+
+  void _editar() => setState(() => _edicao = TextEditingController(text: widget.arquivo.conteudo));
+
+  void _cancelarEdicao() {
+    _edicao?.dispose();
+    setState(() => _edicao = null);
+  }
+
+  Future<void> _salvarEdicao() async {
+    final edicao = _edicao;
+    final salvar = widget.aoSalvarEdicao;
+    if (edicao == null || salvar == null || _salvando) return;
+    setState(() => _salvando = true);
+    final ok = await salvar(edicao.text);
+    if (!mounted) return;
+    setState(() => _salvando = false);
+    if (ok) _cancelarEdicao();
+  }
 
   @override
   void initState() {
@@ -1515,6 +1637,7 @@ class _PainelCodigoArquivoState extends State<PainelCodigoArquivo> {
   void dispose() {
     _rolagemVertical.dispose();
     _rolagemHorizontal.dispose();
+    _edicao?.dispose();
     super.dispose();
   }
 
@@ -1572,7 +1695,22 @@ class _PainelCodigoArquivoState extends State<PainelCodigoArquivo> {
               texto: 'Arquivo muito grande: exibindo só os primeiros $limiteCaracteresExibicao caracteres. '
                   '“Copiar” copia o conteúdo completo.',
             ),
-          Expanded(child: _buildCodigo(arquivo)),
+          Expanded(
+            child: _edicao == null
+                ? _buildCodigo(arquivo)
+                : TextField(
+                    key: const Key('campo-edicao-manual'),
+                    controller: _edicao,
+                    maxLines: null,
+                    expands: true,
+                    textAlignVertical: TextAlignVertical.top,
+                    style: estiloCodigoFonte(cor: CoresIdv.texto).copyWith(fontSize: 13, height: 1.5),
+                    decoration: const InputDecoration(
+                      border: InputBorder.none,
+                      contentPadding: EdgeInsets.all(16),
+                    ),
+                  ),
+          ),
         ],
       ),
     );
@@ -1643,17 +1781,49 @@ class _PainelCodigoArquivoState extends State<PainelCodigoArquivo> {
             ),
           ],
           const SizedBox(width: 6),
-          TextButton.icon(
-            key: const Key('btn-copiar'),
-            onPressed: arquivo.conteudo.isEmpty ? null : _copiar,
-            icon: const Icon(FontAwesomeIcons.copy, size: 13),
-            label: const Text('Copiar'),
-            style: TextButton.styleFrom(
-              foregroundColor: StyleProjetos.laranja,
-              textStyle: fonteIdv(tamanho: 13, peso: FontWeight.w600),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          if (_edicao != null) ...[
+            TextButton(
+              key: const Key('btn-cancelar-edicao'),
+              onPressed: _salvando ? null : _cancelarEdicao,
+              style: TextButton.styleFrom(
+                foregroundColor: CoresIdv.textoSecundario,
+                textStyle: fonteIdv(tamanho: 13, peso: FontWeight.w600),
+              ),
+              child: const Text('Cancelar'),
             ),
-          ),
+            TextButton.icon(
+              key: const Key('btn-salvar-edicao'),
+              onPressed: _salvando ? null : _salvarEdicao,
+              icon: const Icon(FontAwesomeIcons.floppyDisk, size: 13),
+              label: Text(_salvando ? 'Salvando…' : 'Salvar'),
+              style: TextButton.styleFrom(
+                foregroundColor: StyleProjetos.laranja,
+                textStyle: fonteIdv(tamanho: 13, peso: FontWeight.w600),
+              ),
+            ),
+          ] else if (widget.aoSalvarEdicao != null)
+            TextButton.icon(
+              key: const Key('btn-editar-arquivo'),
+              onPressed: _editar,
+              icon: const Icon(FontAwesomeIcons.penToSquare, size: 13),
+              label: const Text('Editar'),
+              style: TextButton.styleFrom(
+                foregroundColor: StyleProjetos.laranja,
+                textStyle: fonteIdv(tamanho: 13, peso: FontWeight.w600),
+              ),
+            ),
+          if (_edicao == null)
+            TextButton.icon(
+              key: const Key('btn-copiar'),
+              onPressed: arquivo.conteudo.isEmpty ? null : _copiar,
+              icon: const Icon(FontAwesomeIcons.copy, size: 13),
+              label: const Text('Copiar'),
+              style: TextButton.styleFrom(
+                foregroundColor: StyleProjetos.laranja,
+                textStyle: fonteIdv(tamanho: 13, peso: FontWeight.w600),
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
+            ),
         ],
       ),
     );

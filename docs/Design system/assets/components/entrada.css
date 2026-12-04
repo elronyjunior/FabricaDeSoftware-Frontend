@@ -1,0 +1,147 @@
+/* Fábrica de Software · Componentes de entrada (lote: busca-selecao, opcoes, periodo,
+   checkbox, mapa-endereco, filtro). Só variáveis de token; px apenas de layout. */
+
+/* Caixa de seleção (_Marcador em idv_formulario.dart): 20px, raio 6, borda 1,5px ------ */
+.marcador{width:20px;height:20px;box-sizing:border-box;border-radius:6px;flex:none;display:grid;place-items:center;
+  border:1.5px solid var(--color-border-control);background:var(--color-bg-panel);color:var(--color-text-on-brand);
+  transition:background var(--duration-fast) var(--ease-standard),border-color var(--duration-fast) var(--ease-standard)}
+.marcador .mi-r{font-size:14px}
+.marcador.is-checked{background:var(--color-bg-brand);border-color:var(--color-bg-brand)}
+.marcador.is-disabled{opacity:.5}
+.check-line{display:inline-flex;align-items:center;gap:12px;font-family:var(--font-sans);font-size:var(--text-base);
+  color:var(--color-text-default);cursor:pointer}
+
+/* Busca com seleção (BuscaSelecaoIdv) ---------------------------------------------- */
+.bsel{display:flex;flex-direction:column;font-family:var(--font-sans);color:var(--color-text-default);width:100%}
+.bsel__field{display:flex;align-items:center;gap:10px;height:46px;box-sizing:border-box;padding:0 6px 0 12px;
+  border-radius:var(--radius-control);border:1px solid var(--color-border-input);background:var(--color-bg-field);
+  color:var(--color-icon-muted)}
+.bsel__field input{flex:1;min-width:0;width:100%;border:0;outline:0;background:transparent;font:inherit;font-size:var(--text-base);color:var(--color-text-default)}
+.bsel__field input::placeholder{color:var(--color-text-muted)}
+.bsel.is-open .bsel__field{border-color:var(--color-icon-default)}
+.bsel__list{margin-top:8px;max-height:300px;overflow:auto;padding:4px 0;border-radius:var(--radius-control);
+  border:1px solid var(--color-border-input);background:var(--color-bg-panel)}
+.bsel__group{padding:10px 14px 4px;font-size:var(--text-xs);font-weight:var(--font-weight-bold);color:var(--color-text-muted);
+  text-transform:uppercase}
+.bsel__row{display:flex;align-items:center;gap:12px;padding:9px 14px;font-size:var(--text-base);font-weight:var(--font-weight-medium);cursor:pointer}
+.bsel__row:hover{background:var(--color-bg-subtle)}
+.bsel__row.is-selected{background:var(--color-bg-selected)}
+.bsel__row .bsel__name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bsel__detail{font-size:var(--text-md);font-weight:var(--font-weight-regular);color:var(--color-text-muted)}
+.bsel__foot{padding:8px 14px;background:var(--color-bg-field);font-size:var(--text-sm);color:var(--color-text-muted)}
+.bsel__notice{margin-top:8px;padding:16px;text-align:center;border-radius:var(--radius-control);border:1px solid var(--color-border-input);
+  background:var(--color-bg-panel);font-size:var(--text-md);color:var(--color-text-muted)}
+.bsel__chosen{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.bsel__empty{margin-top:12px;font-size:var(--text-md);color:var(--color-text-muted)}
+.bsel__tag{display:inline-flex;align-items:center;gap:6px;max-width:100%;padding:5px 6px 5px 12px;box-sizing:border-box;
+  border-radius:var(--radius-md);background:var(--color-bg-selected);font-size:var(--text-md);font-weight:var(--font-weight-semibold)}
+.bsel__tag--avatar{padding-left:5px}
+.bsel__tag small{font-size:var(--text-sm);font-weight:var(--font-weight-regular);color:var(--color-text-muted)}
+.bsel__tag button{border:0;background:none;padding:3px;display:grid;border-radius:var(--radius-sm);color:var(--color-icon-muted);cursor:pointer}
+.bsel__tag button .mi-r{font-size:15px}
+.bsel__avatar{display:inline-grid;place-items:center;width:28px;height:28px;border-radius:50%;flex:none;background:var(--color-bg-brand);
+  color:var(--color-text-on-brand);font-size:var(--text-sm);font-weight:var(--font-weight-semibold)}
+.bsel__avatar--sm{width:24px;height:24px;font-size:var(--text-2xs)}
+
+/* Opções (OpcoesIdv): trilho no visual do campo, opção escolhida azul-escuro ---------- */
+.opcoes{display:flex;height:46px;box-sizing:border-box;padding:4px;border-radius:var(--radius-control);
+  border:1px solid var(--color-border-input);background:var(--color-bg-field);font-family:var(--font-sans);width:100%}
+.opcoes__opt{flex:1;min-width:0;padding:0 8px;border:0;border-radius:9px;background:transparent;font:inherit;font-size:var(--text-md);
+  font-weight:var(--font-weight-semibold);color:var(--color-text-muted);white-space:nowrap;overflow:hidden;cursor:pointer;
+  transition:background var(--duration-fast) var(--ease-standard),color var(--duration-fast) var(--ease-standard)}
+.opcoes__opt[aria-checked="true"]{background:var(--color-bg-brand);color:var(--color-text-on-brand)}
+.opcoes__opt:focus-visible{outline:2px solid var(--color-border-focus);outline-offset:1px}
+
+/* Período (PeriodoIdv) e calendário de um dia (CalendarioDiaIdv) ---------------------- */
+.periodo{display:flex;flex-direction:column;font-family:var(--font-sans);width:100%}
+.periodo__field{display:flex;align-items:center;gap:12px;height:50px;box-sizing:border-box;padding:0 16px;
+  border-radius:var(--radius-control);border:1px solid var(--color-border-input);background:var(--color-bg-field);
+  font-size:var(--text-base);color:var(--color-text-default);cursor:pointer}
+.periodo__field .periodo__txt{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.periodo__field.is-empty{color:var(--color-text-muted)}
+.periodo__field.is-empty .periodo__cal{color:var(--color-icon-muted)}
+.periodo__cal{color:var(--color-icon-default)}
+.periodo__field .periodo__chev{color:var(--color-icon-muted)}
+.periodo.is-open .periodo__field{border-color:var(--color-icon-default)}
+.cal{margin-top:10px;padding:12px 16px;border-radius:var(--radius-button);border:1px solid var(--color-border-input);
+  background:var(--color-bg-panel);font-family:var(--font-sans);color:var(--color-text-default)}
+.cal--dia{border-radius:var(--radius-panel);padding:8px 14px 10px;max-width:340px}
+.cal__head{display:flex;align-items:center}
+.cal__head .cal__title{flex:1;text-align:center;font-size:var(--text-base);font-weight:var(--font-weight-semibold)}
+.cal__months{display:flex;gap:24px}
+.cal__months>.cal__grid{flex:1}
+.cal__grid{display:grid;grid-template-columns:repeat(7,1fr);row-gap:2px;margin-top:8px}
+.cal__wd{text-align:center;font-size:var(--text-sm);font-weight:var(--font-weight-semibold);color:var(--color-text-muted);padding:6px 0}
+.cal__day{position:relative;display:grid;place-items:center;height:38px;cursor:pointer}
+.cal__day span{position:relative;z-index:1;display:grid;place-items:center;width:34px;height:34px;box-sizing:border-box;border-radius:50%;
+  font-size:var(--text-md);font-weight:var(--font-weight-medium)}
+.cal__day.is-today span{border:1.5px solid var(--color-border-focus)}
+.cal__day.is-edge span{background:var(--color-bg-brand);color:var(--color-text-on-brand);font-weight:var(--font-weight-bold);border:0}
+.cal__day.is-mid::before,.cal__day.is-start::before,.cal__day.is-end::before{content:"";position:absolute;top:4px;bottom:4px;
+  background:var(--color-bg-selected)}
+.cal__day.is-mid::before{left:0;right:0}
+.cal__day.is-start::before{left:50%;right:0}
+.cal__day.is-end::before{left:0;right:50%}
+.cal__foot{display:flex;align-items:center;gap:8px;margin-top:8px;font-size:var(--text-sm);color:var(--color-text-muted)}
+.cal__foot span{flex:1}
+.link-btn{border:0;background:none;padding:8px 10px;border-radius:var(--radius-sm);font:inherit;font-size:var(--text-md);
+  font-weight:var(--font-weight-semibold);color:var(--color-text-muted);cursor:pointer}
+.link-btn:hover{background:var(--color-bg-subtle)}
+.link-btn--accent{color:var(--color-text-accent)}
+
+/* Mapa de endereço (MapaEndereco): o mapa real é OpenStreetMap; aqui, um desenho ------ */
+.mapa{position:relative;height:280px;border-radius:var(--radius-control);border:1px solid var(--color-border-input);overflow:hidden;
+  background:
+    linear-gradient(90deg,transparent 46%,var(--color-bg-panel) 46%,var(--color-bg-panel) 50%,transparent 50%) 0 0/120px 100%,
+    linear-gradient(0deg,transparent 46%,var(--color-bg-panel) 46%,var(--color-bg-panel) 50%,transparent 50%) 0 0/100% 90px,
+    var(--color-bg-track)}
+.mapa__pin{position:absolute;left:50%;top:50%;transform:translate(-50%,-100%);color:var(--color-icon-accent);font-size:44px}
+.mapa__load{position:absolute;top:12px;right:12px;padding:8px;border-radius:var(--radius-md);background:var(--color-bg-panel);
+  box-shadow:var(--shadow-card);display:grid}
+.mapa__attr{position:absolute;right:0;bottom:0;padding:2px 6px;background:var(--color-bg-glass);font-family:var(--font-sans);
+  font-size:var(--text-2xs);color:var(--color-text-default)}
+.mapa-msg{margin-top:8px;font-family:var(--font-sans);font-size:var(--text-sm);color:var(--color-text-muted)}
+.mapa-msg.is-error{color:var(--color-text-danger)}
+.input-icon{position:relative;display:flex;align-items:center}
+.input-icon>.mi-r:first-child{position:absolute;left:14px;color:var(--color-icon-muted);pointer-events:none}
+.input-icon .input{padding-left:44px;padding-right:52px}
+.input-icon .icon-btn{position:absolute;right:6px}
+
+/* Filtro: pílula da barra de ferramentas (BotaoFiltro) -------------------------------- */
+.fpill{position:relative;display:inline-flex;align-items:center;gap:6px;height:var(--size-toolbar);box-sizing:border-box;padding:0 16px 0 12px;
+  border-radius:var(--radius-pill);border:1px solid var(--color-icon-default);background:transparent;font-family:var(--font-sans);
+  font-size:var(--text-lg);color:var(--color-text-default);cursor:pointer}
+.fpill:hover{background:var(--color-bg-selected)}
+.fpill:focus-visible{outline:2px solid var(--color-border-focus);outline-offset:2px}
+.fpill>.mi{color:var(--color-icon-accent);font-size:18px}
+.fpill__badge{position:absolute;top:-10px;right:-6px;display:grid;place-items:center;width:20px;height:20px;border-radius:50%;
+  background:var(--color-bg-primary);color:var(--color-text-on-primary);font-size:var(--text-sm)}
+
+/* Chips do filtro: azul-escuro (Relatório) e laranja (gestão/projetos) ----------------- */
+.fchip{display:inline-flex;align-items:center;gap:5px;padding:8px 14px;border-radius:var(--radius-pill);border:1px solid var(--color-border-input);
+  background:var(--color-bg-field);font-family:var(--font-sans);font-size:var(--text-md);font-weight:var(--font-weight-medium);
+  color:var(--color-text-default);cursor:pointer;transition:background var(--duration-fast) var(--ease-standard)}
+.fchip .mi-r{font-size:15px}
+.fchip[aria-pressed="true"]{background:var(--color-bg-brand);border-color:var(--color-bg-brand);color:var(--color-text-on-brand);
+  font-weight:var(--font-weight-semibold)}
+.fchip--laranja{padding:7px 14px;font-size:var(--text-base);font-weight:var(--font-weight-regular);background:var(--color-bg-glass);
+  border-color:var(--color-border-control);color:var(--color-text-muted)}
+.fchip--laranja[aria-pressed="true"]{background:var(--color-bg-primary-subtle);border-color:var(--color-border-focus);
+  color:var(--color-text-accent);font-weight:var(--font-weight-semibold)}
+
+/* Popover "Filtrar projetos" / "Filtrar clientes" (PopoverFiltros, _PainelFiltro) ----- */
+.fpop{width:100%;max-width:480px;box-sizing:border-box;border-radius:var(--radius-sheet);background:var(--color-bg-surface);
+  box-shadow:var(--shadow-overlay);font-family:var(--font-sans);color:var(--color-text-default);overflow:hidden;display:flex;flex-direction:column}
+.fpop__head{display:flex;align-items:center;padding:22px 20px 18px 32px;border-bottom:1px solid var(--color-border-default);
+  font-size:var(--text-3xl);font-weight:var(--font-weight-bold)}
+.fpop__head span{flex:1}
+.fpop__head .icon-btn{color:var(--color-icon-accent)}
+.fpop__body{padding:26px 32px 24px;display:flex;flex-direction:column;gap:14px}
+.fpop__line{display:flex;align-items:center;gap:12px;flex-wrap:wrap;font-size:var(--text-xl);font-weight:var(--font-weight-medium)}
+.fpop__foot{display:flex;align-items:center;justify-content:space-between;padding:16px 32px 18px 24px;border-top:1px solid var(--color-border-default)}
+.fpop__pill{display:flex;align-items:center;gap:10px;height:54px;box-sizing:border-box;padding:0 16px 0 20px;border-radius:var(--radius-pill);
+  border:1px solid var(--color-border-control);background:var(--color-bg-glass);font-size:var(--text-xl);cursor:pointer}
+.fpop__pill span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fpop__pill em{font-style:normal;color:var(--color-text-muted)}
+.fpop__pill .mi-r{color:var(--color-icon-default);font-size:22px}
+.btn--navy{background:var(--color-bg-brand);color:var(--color-text-on-brand);min-width:150px;height:50px;border-radius:var(--radius-control)}

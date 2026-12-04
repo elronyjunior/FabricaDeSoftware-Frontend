@@ -1,0 +1,135 @@
+/* Exibição de dados: painel, tabela, etiquetas, avatar, indicador (KPI), gráficos.
+   Complementa assets/components.css. Só variáveis de token (build/tokens.css). */
+
+.panel,.surface,.kpi,.chart-card,.legend,.hbar,.no-data,.row-actions{font-family:var(--font-sans)}
+
+/* Painel (StyleProjetos.painel) e superfície (StyleProjetos.superficie) ----- */
+.surface{background:var(--color-bg-surface);border-radius:var(--radius-card);box-shadow:var(--shadow-card);
+  padding:16px 18px;color:var(--color-text-default);box-sizing:border-box}
+.panel--pad{padding:18px 16px 8px}
+.panel__title{font-size:var(--text-xl);font-weight:var(--font-weight-semibold);color:var(--color-text-default);margin:0}
+.panel__sub{font-size:var(--text-sm);color:var(--color-text-muted);margin:2px 0 0}
+.panel-list{list-style:none;margin:0;padding:0}
+.panel-list li{display:flex;align-items:center;gap:12px;padding:12px 20px;font-size:var(--text-base);
+  color:var(--color-text-default);border-bottom:1px solid var(--color-border-subtle);
+  transition:background var(--duration-hover) var(--ease-standard)}
+.panel-list li:last-child{border-bottom:0}
+.panel-list li:hover{background:var(--color-bg-subtle)}
+.panel-list .grow{flex:1;min-width:0}
+.panel-list small{display:block;font-size:var(--text-md);color:var(--color-text-muted)}
+.stack-tight{display:flex;flex-direction:column;gap:10px}
+
+/* Tabela de gestão (PaginaGestao): cabeçalho sem caixa-alta, 20px de recuo -- */
+.table--gestao{table-layout:auto;min-width:760px}
+.panel:has(> .table--gestao){overflow-x:auto}
+.table--gestao td,.table--gestao th{white-space:nowrap}
+.table--gestao th{text-transform:none;letter-spacing:normal;color:var(--color-text-default);padding:12px 20px}
+.table--gestao td{padding:12px 20px;border-top:0;border-bottom:1px solid var(--color-border-subtle);font-size:var(--text-md)}
+.table--gestao tbody tr{background:var(--color-bg-surface)}
+.table--gestao tbody tr:hover{background:var(--color-bg-subtle)}
+.table--gestao .is-center{text-align:center}
+.table--gestao .is-muted{color:var(--color-text-muted)}
+.table--gestao .person{font-weight:var(--font-weight-medium)}
+.row-actions{display:inline-flex;align-items:center;gap:0}
+.row-actions button{display:inline-grid;place-items:center;padding:4px 5px;border:0;background:transparent;border-radius:50%;
+  color:var(--color-icon-default);cursor:pointer;transition:background var(--duration-hover) var(--ease-standard)}
+.row-actions button:hover{background:var(--color-bg-selected)}
+.row-actions button:focus-visible{outline:2px solid var(--color-border-focus);outline-offset:1px}
+.row-actions .is-danger{color:var(--color-text-danger)}
+.table-foot{display:flex;justify-content:center;padding:16px}
+
+/* Tabela do relatório (TabelaRelatorio): sem fundo no cabeçalho ------------- */
+.table--report th{background:transparent;text-transform:none;letter-spacing:normal;padding:0 4px 10px;
+  border-bottom:1px solid var(--color-border-default)}
+.table--report td{padding:12px 4px;border-top:0;border-bottom:1px solid var(--color-border-subtle);font-size:var(--text-md)}
+.table--report tbody tr:hover{background:transparent}
+.table--report td small{display:block;font-size:var(--text-xs);color:var(--color-text-muted)}
+.table--report .strong{font-weight:var(--font-weight-semibold)}
+
+/* Etiqueta de status: largura mínima do card --------------------------------- */
+.status{min-width:62px;justify-content:center;box-sizing:border-box}
+
+/* Etiqueta (EtiquetaGestao): 11px semibold, cor escolhida pelo texto ---------- */
+.tag--pill{height:22px;padding:0 12px;border-radius:var(--radius-pill);font-size:var(--text-xs);
+  font-weight:var(--font-weight-semibold);color:var(--color-text-brand);white-space:nowrap}
+.tag--c3{background:var(--color-chart-3)}
+.tag--c4{background:var(--color-chart-4)}
+.tag--c5{background:var(--color-chart-5)}
+.tag--c6{background:var(--color-chart-6)}
+.tag--c7{background:var(--color-chart-7)}
+.tag--c8{background:var(--color-chart-8);color:var(--color-text-on-primary)}
+.tag--navy{background:var(--color-bg-brand);color:var(--color-text-on-brand)}
+.tag--muted{background:var(--color-bg-selected)}
+
+/* Avatar: degradês do NomeComAvatar, anel do card, tamanhos ------------------- */
+.avatar--36{width:36px;height:36px;font-size:var(--text-md);font-weight:var(--font-weight-bold)}
+.avatar--40{width:40px;height:40px;font-size:var(--text-xl);font-weight:var(--font-weight-bold)}
+.avatar--g1,.avatar--g2,.avatar--g3,.avatar--g4,.avatar--g5{color:var(--color-text-on-primary)}
+.avatar--g1{background:linear-gradient(135deg,var(--color-bg-brand),var(--color-text-muted))}
+.avatar--g2{background:linear-gradient(135deg,var(--color-bg-success),var(--color-chart-4))}
+.avatar--g3{background:linear-gradient(135deg,var(--color-chart-8),color-mix(in srgb,var(--color-chart-8) 40%,var(--color-bg-panel)))}
+.avatar--g4{background:linear-gradient(135deg,var(--color-bg-primary),var(--color-bg-primary-end))}
+.avatar--g5{background:linear-gradient(135deg,color-mix(in srgb,var(--color-bg-brand) 55%,var(--color-chart-3)),var(--color-chart-3))}
+.avatar--alt{background:var(--color-text-muted);color:var(--color-text-on-primary)}
+.avatar--ring{border:2px solid var(--color-bg-track);box-sizing:border-box;font-size:var(--text-2xs);font-weight:var(--font-weight-bold)}
+.avatar--empty{background:var(--color-border-strong);color:var(--color-icon-muted)}
+.avatar-stack{display:inline-flex;align-items:center;gap:6px;font-size:var(--text-md);color:var(--color-text-muted)}
+.avatar-stack .avatar+.avatar{margin-left:-15px}
+.person--menu{font-size:var(--text-xl);font-weight:var(--font-weight-semibold)}
+.person--menu small{font-size:var(--text-md);font-weight:var(--font-weight-regular)}
+
+/* Indicador (IndicadorRelatorio) ---------------------------------------------- */
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px}
+.kpi{background:var(--color-bg-surface);border:1px solid var(--color-border-subtle);border-radius:var(--radius-panel);
+  box-shadow:var(--shadow-panel);padding:18px 20px;color:var(--color-text-default);display:flex;flex-direction:column;min-width:0}
+.kpi__head{display:flex;align-items:center;gap:10px}
+.kpi__icon{width:34px;height:34px;border-radius:50%;flex:none;display:grid;place-items:center;
+  background:var(--color-bg-brand);color:var(--color-text-on-brand)}
+.kpi__icon .mi,.kpi__icon .mi-r,.kpi__icon .mi-o{font-size:17px}
+.kpi__title{font-size:var(--text-base);font-weight:var(--font-weight-semibold);line-height:var(--leading-tight)}
+.kpi__value{margin-top:14px;font-size:28px;font-weight:var(--font-weight-bold);letter-spacing:-0.5px;line-height:var(--leading-tight);white-space:nowrap}
+.kpi__unit{font-size:var(--text-xl);font-weight:var(--font-weight-medium);color:var(--color-text-muted);letter-spacing:0}
+.kpi__detail{margin-top:4px;font-size:var(--text-sm);color:var(--color-text-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi--featured{border-color:transparent;color:var(--color-text-on-primary);
+  background:linear-gradient(135deg,var(--color-bg-brand),color-mix(in srgb,var(--color-bg-brand) 82%,var(--color-bg-panel)));
+  box-shadow:var(--shadow-card)}
+.kpi--featured .kpi__icon{background:linear-gradient(90deg,var(--color-bg-primary),var(--color-bg-primary-end));color:var(--color-text-on-primary)}
+.kpi--featured .kpi__unit,.kpi--featured .kpi__detail{color:color-mix(in srgb,var(--color-text-on-primary) 70%,transparent)}
+
+/* Gráficos (CartaoRelatorio + fl_chart) --------------------------------------- */
+.chart-card{background:var(--color-bg-surface);border:1px solid var(--color-border-subtle);border-radius:var(--radius-panel);
+  box-shadow:var(--shadow-panel);padding:20px 22px;color:var(--color-text-default);display:flex;flex-direction:column;gap:18px;
+  box-sizing:border-box;min-width:0}
+.chart-card__title{font-size:var(--text-xl);font-weight:var(--font-weight-semibold);margin:0}
+.chart-card__sub{font-size:var(--text-sm);color:var(--color-text-muted);margin:3px 0 0}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}
+.chart-svg{width:100%;height:auto;display:block;font-family:var(--font-sans)}
+.chart-svg .axis{font-size:var(--text-2xs);fill:var(--color-text-muted)}
+.chart-svg .axis--strong{fill:var(--color-text-default);font-weight:var(--font-weight-semibold)}
+.chart-svg .grid{stroke:var(--color-border-default);stroke-dasharray:4 4}
+.chart-svg .track{fill:var(--color-bg-track)}
+.chart-svg .bar{fill:var(--color-chart-3)}
+.chart-svg .bar--top{fill:var(--color-bg-primary)}
+.chart-svg .tip{fill:var(--color-bg-brand)}
+.chart-svg .tip-text{font-size:var(--text-xs);fill:var(--color-text-on-brand);font-weight:var(--font-weight-bold)}
+.chart-svg .center-value{font-size:var(--text-4xl);font-weight:var(--font-weight-bold);fill:var(--color-text-default)}
+.chart-svg .center-label{font-size:var(--text-xs);fill:var(--color-text-muted)}
+.donut-wrap{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:16px 28px}
+.legend{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:12px;font-size:var(--text-md);color:var(--color-text-default)}
+.legend li{display:flex;align-items:center;gap:8px}
+.legend i{width:10px;height:10px;border-radius:50%;flex:none}
+.legend b{margin-left:2px;font-weight:var(--font-weight-semibold);color:var(--color-text-muted);font-size:var(--text-sm)}
+.hbar{display:flex;flex-direction:column;gap:14px}
+.hbar__row{display:flex;flex-direction:column;gap:6px}
+.hbar__label{display:flex;justify-content:space-between;gap:8px;font-size:var(--text-md);font-weight:var(--font-weight-medium);color:var(--color-text-default)}
+.hbar__label b{font-weight:var(--font-weight-semibold)}
+.hbar__track{height:8px;border-radius:6px;background:var(--color-bg-track);overflow:hidden}
+.hbar__fill{height:100%;border-radius:6px;background:var(--color-bg-brand)}
+.hbar__row:first-child .hbar__fill{background:var(--color-bg-primary)}
+.no-data{display:flex;flex-direction:column;align-items:center;gap:8px;padding:28px 0;font-size:var(--text-md);color:var(--color-text-muted)}
+.progress{display:flex;align-items:center;gap:8px;font-size:var(--text-sm);color:var(--color-text-muted)}
+.progress .hbar__track{flex:1}
+
+@media (prefers-reduced-motion:reduce){
+  .panel-list li,.row-actions button{transition:none}
+}

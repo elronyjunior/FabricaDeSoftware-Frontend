@@ -21,11 +21,13 @@ class _QuadroHtmlState extends State<_QuadroHtml> {
   void initState() {
     super.initState();
     menuLateralAberto.addListener(_mostrarOuEsconder);
+    dialogosAbertos.addListener(_mostrarOuEsconder);
   }
 
   @override
   void dispose() {
     menuLateralAberto.removeListener(_mostrarOuEsconder);
+    dialogosAbertos.removeListener(_mostrarOuEsconder);
     super.dispose();
   }
 
@@ -33,7 +35,7 @@ class _QuadroHtmlState extends State<_QuadroHtml> {
   /// do desenho do Flutter): enquanto o menu está aberto a prévia some. Só
   /// pelo CSS, para o iframe não recarregar nem perder o que foi digitado.
   void _mostrarOuEsconder() {
-    _quadro?.style.visibility = menuLateralAberto.value ? 'hidden' : 'visible';
+    _quadro?.style.visibility = menuLateralAberto.value || dialogosAbertos.value > 0 ? 'hidden' : 'visible';
   }
 
   @override
