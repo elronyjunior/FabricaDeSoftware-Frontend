@@ -1092,3 +1092,47 @@ Painel **Conexões** com as integrações que o código usa (GitHub, API do What
 - **Aba Código do projeto:**
   - "Gerar Código com IA" só quando ainda não há código; depois, "Abrir no estúdio";
   - "Recomeçar o código do zero" como opção avançada, com aviso de custo.
+
+# Excluir usuário ligado a projetos (03/12/2026)
+
+**Sintoma:** um ADMINISTRADOR ou MASTER tenta excluir um usuário e recebe o erro do Postgres: `atualização ou exclusão em tabela "usuarios" viola restrição de chave estrangeira "projetos_responsavel_id_fkey" em "projetos"`. O `DELETE /api/usuarios/:id` não trata usuários que são responsáveis por projetos (nem quem criou projetos, `criado_por_id`, e outras tabelas que apontam para `usuarios`).
+
+**O que o front faz hoje:** mostra "Não foi possível excluir: este usuário ainda é responsável por projetos (ou os criou). Troque o responsável desses projetos e tente de novo."
+
+**Pedido (escolher um):**
+1. **Recomendado:** no `delete`, numa transação, passar os projetos do usuário para quem está excluindo (`responsavel_id = req.user.id` e `criado_por_id = req.user.id` onde era o usuário excluído) e depois apagar o usuário. Registrar no log.
+2. Ou trocar as chaves para `ON DELETE SET NULL` (precisa `responsavel_id` e `criado_por_id` aceitarem nulo):
+   ```sql
+   ALTER TABLE projetos DROP CONSTRAINT projetos_responsavel_id_fkey,
+     ADD CONSTRAINT projetos_responsavel_id_fkey FOREIGN KEY (responsavel_id) REFERENCES usuarios(id) ON DELETE SET NULL;
+   ```
+- Conferir as outras chaves estrangeiras para `usuarios` (documentos, requisitos, logs, treinamentos, `usuario_github`) e dar a mesma solução.
+- **Permissão:** só ADMINISTRADOR e MASTER podem excluir outro usuário (o front já esconde a tela de quem é USUARIO; o back deve conferir pelo token).
+- Se ainda assim não der, devolver **409** com `{ "message": "..." }` claro, e não 500 com o texto do Postgres.
+
+# Estúdio: "Salvar versão" sem enviar e enviar os commits depois (04/12/2026)
+
+**Sintoma:** no estúdio, a pessoa aceita mudanças e usa **Salvar versão** com "Enviar os commits ao GitHub" desmarcado. `concluirSessao` (`service/refatoracao/concluir.js`) grava a versão nova com `repositorio.commit_sha = null` e `publicado_em = null`. A partir daí:
+- a versão nova parece "não publicada": o `pode_publicar` da próxima sessão vem `false`, e só sobra "Salvar versão";
+- as mudanças salvas não ficam guardadas uma a uma: `origem.mudancas` tem só título e caminhos, sem o conteúdo. Então não dá para enviá-las depois como commits separados; hoje a única saída é "Publicar novamente", que manda o código inteiro num commit só.
+
+**A ideia do fluxo:** salvar várias vezes sem enviar e, quando quiser, enviar tudo de uma vez, **um commit por mudança**, em ordem.
+
+**Pedido:**
+1. **Salvar sem enviar mantém o repositório como publicado e guarda a fila.** Em `concluirSessao` com `publicar: false` e base com repositório, gravar na versão nova:
+   - `commit_sha` e `publicado_em` **da base** (é o que de fato está no GitHub);
+   - `commits_pendentes` = os pendentes da base + as mudanças desta sessão, em ordem. Cada item tem `{ titulo, descricao, arquivos: [{ caminho, acao, conteudo }] }`, no mesmo formato que `montarCommits` usa (remover = `acao: 'remover'`, sem conteúdo).
+   - Assim `repositorioPublicado(base)` continua true e `pode_publicar` vem true na próxima sessão.
+2. **Concluir com `publicar: true`** envia primeiro os `commits_pendentes` da base e depois as mudanças da sessão (um commit `vX.Y.Z` por item, a numeração continua). A versão nova fica com `commits_pendentes: []`. Se um commit falhar, os que não subiram continuam em `commits_pendentes`, e o erro volta em `github.erro`.
+3. **Rota nova, sem sessão:** `POST /api/refatoracao/documento/:documentoId/enviar-pendentes`.
+   - Envia os `commits_pendentes` daquela versão (mesmas regras de `enviarCommits`: conta conectada, dono do repositório, branch salvo).
+   - Atualiza o `repositorio` do documento (`commit_sha` do último, `publicado_em`, `commits_pendentes` com o que sobrou).
+   - Resposta no mesmo formato do concluir: `{ documento: { id }, github: { publicado, commits: [{ versao, sha, titulo }], erro, repositorio } }`.
+   - Só quem pode editar o projeto.
+4. O `GET /api/documentos/:id/conteudo` já devolve o `repositorio`: incluir `commits_pendentes` nele. O front mostra **"Enviar ao GitHub (n)"** com a quantidade.
+
+**O que o front já faz:**
+- lê `repositorio.commits_pendentes` (lista de objetos com `titulo`, ou de textos);
+- com pendentes e sem mudança aberta, mostra "Enviar ao GitHub (n)" → `enviar-pendentes`, e pela seta "Enviar tudo num commit só";
+- com mudanças na sessão, "Enviar ao GitHub (sessão + salvas)" → `concluir { publicar: true }`;
+- "Ver site" aparece sempre que existe `pages_url`, mesmo numa versão salva sem enviar (o site no ar é o mesmo).

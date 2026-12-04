@@ -57,7 +57,7 @@ class _RecursosState extends State<Recursos> {
         final n = provider.usosDe(r.id);
         return [
           NomeComAvatar(r.nome),
-          EtiquetaGestao(r.tipo),
+          EtiquetaGestao(r.tipo, fundo: corDoTipoRecurso(r.tipo)),
           EtiquetaGestao(
             r.disponivel ? 'Disponível' : 'Indisponível',
             fundo: r.disponivel
@@ -91,3 +91,16 @@ Future<void> _abrirModalRecurso(
   // A contagem de projetos muda quando um recurso é excluído.
   if (modo == RecursoModalMode.delete) provider.carregarRecursos();
 }
+
+/// Cor da pílula de cada tipo de recurso (um tipo, uma cor). Tipo digitado
+/// à mão, fora da lista, fica cinza.
+Color? corDoTipoRecurso(String tipo) => switch (tipo.trim()) {
+      'Equipamento' => const Color(0xFF7FC6D6),
+      'Software / licença' => const Color(0xFFA9B4F0),
+      'Assinatura / plano' => const Color(0xFFFFB27A),
+      'Infraestrutura' => const Color(0xFF7DC08A),
+      'Serviço' => const Color(0xFFE3C46B),
+      'Mão de obra' => const Color(0xFFF2A7C3),
+      'Material' => const Color(0xFFC3A6E8),
+      _ => const Color(0xFFD5D7DE),
+    };

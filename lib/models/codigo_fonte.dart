@@ -161,6 +161,10 @@ class RepositorioGithub {
   /// Endereço do site no GitHub Pages, quando ele foi ligado.
   final String? pagesUrl;
 
+  /// Mudanças salvas ("Salvar versão" sem enviar) que ainda não viraram
+  /// commit no GitHub. Sobem depois, um commit por mudança.
+  final List<String> commitsPendentes;
+
   const RepositorioGithub({
     required this.url,
     this.owner,
@@ -170,6 +174,7 @@ class RepositorioGithub {
     this.commitSha,
     this.publicadoEm,
     this.pagesUrl,
+    this.commitsPendentes = const [],
   });
 
   factory RepositorioGithub.fromJson(Map<String, dynamic> json) {
@@ -185,6 +190,10 @@ class RepositorioGithub {
       commitSha: lerTextoOpcional(json['commit_sha']),
       publicadoEm: lerData(json['publicado_em']),
       pagesUrl: lerTextoOpcional(json['pages_url']),
+      commitsPendentes: [
+        for (final c in lerLista(json['commits_pendentes']))
+          if (c is String) c else if (lerMapa(c) != null) lerTextoOpcional(lerMapa(c)!['titulo']) ?? 'Mudança',
+      ],
     );
   }
 
@@ -219,6 +228,7 @@ class RepositorioGithub {
       commitSha: commitSha,
       publicadoEm: DateTime.now().toUtc(),
       pagesUrl: pagesUrl,
+      commitsPendentes: commitsPendentes,
     );
   }
 

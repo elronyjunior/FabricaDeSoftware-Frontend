@@ -228,7 +228,8 @@ void main() {
         expect(find.text('Código-Fonte - Loja'), findsOneWidget);
         expect(find.text('Gerado por IA — revise antes de usar'), findsOneWidget);
         expect(find.byKey(const Key('btn-publicar')), findsOneWidget);
-        expect(find.byTooltip('Gerar nova versão'), findsOneWidget);
+        // Gerar nova versão, tela cheia e excluir ficam no "⋯".
+        expect(find.byKey(const Key('menu-mais-estudio')), findsOneWidget);
         expect(find.byType(EstudioCodigoScreen), findsOneWidget);
         expect(urlsAbertas, isEmpty);
       }, aba: 'Estúdio');
@@ -304,7 +305,9 @@ void main() {
 
     testWidgets('excluir avisa que o repositório no GitHub não é apagado', (tester) async {
       await _comTela(tester, _Backend(), () async {
-        await tester.tap(_acao('Excluir versão'));
+        await tester.tap(find.byKey(const Key('menu-mais-estudio')));
+        await _assentar(tester);
+        await tester.tap(find.byKey(const Key('menu-btn-excluir-versao')));
         await _assentar(tester);
 
         expect(find.textContaining('não será apagado'), findsOneWidget);
@@ -319,7 +322,9 @@ void main() {
       final backend = _Backend();
 
       await _comTela(tester, backend, () async {
-        await tester.tap(find.byKey(const Key('btn-gerar-versao')));
+        await tester.tap(find.byKey(const Key('menu-mais-estudio')));
+        await _assentar(tester);
+        await tester.tap(find.byKey(const Key('menu-btn-gerar-versao')));
         await _assentar(tester);
 
         expect(find.byType(ModalGerarCodigoIA), findsOneWidget);

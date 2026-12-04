@@ -85,6 +85,15 @@ class UsuariosProvider with ChangeNotifier {
       }
       notifyListeners();
     } catch (e) {
+      // O banco recusa quando o usuário ainda está ligado a projetos
+      // (responsável ou quem criou). O texto técnico do Postgres não ajuda.
+      final texto = (e is ApiException ? e.message : e.toString()).toLowerCase();
+      if (texto.contains('chave estrangeira') || texto.contains('foreign key')) {
+        throw ApiException(
+          'Não foi possível excluir: este usuário ainda é responsável por projetos (ou os criou). '
+          'Troque o responsável desses projetos e tente de novo.',
+        );
+      }
       throw _erroAcao(e, 'Não foi possível excluir o usuário.');
     }
   }

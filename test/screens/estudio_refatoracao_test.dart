@@ -243,8 +243,15 @@ void main() {
 
     expect(api.selecoes, ['tudo']);
     expect(find.byKey(const Key('revisao-refatoracao')), findsNothing);
-    expect(find.byKey(const Key('btn-salvar-refatoracao')), findsOneWidget);
+    // Botão com seta: enviar ao GitHub (um commit por mudança) vem primeiro;
+    // "Salvar versão" fica na lista da seta.
+    expect(find.byKey(const Key('btn-publicar-mudancas')), findsOneWidget);
+    expect(find.text('Enviar ao GitHub (1)'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('seta-btn-publicar-mudancas')));
+    await tester.pumpAndSettle();
     expect(find.text('Salvar versão (1)'), findsOneWidget);
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
 
     // Tocar no registro abre o arquivo, já com o conteúdo novo.
     await _verNoChat(tester, find.byKey(const Key('chat-registro-alteracao-lib/main.dart')));
@@ -361,7 +368,9 @@ void main() {
     await _tocarNoChat(tester, 'aceitar-tudo');
     await _esperar(tester);
 
-    await tester.tap(find.byKey(const Key('btn-salvar-refatoracao')));
+    await tester.tap(find.byKey(const Key('seta-btn-publicar-mudancas')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('menu-btn-salvar-refatoracao')));
     await tester.pumpAndSettle();
     expect(find.text('Commit 1: Valida e-mail'), findsOneWidget);
 

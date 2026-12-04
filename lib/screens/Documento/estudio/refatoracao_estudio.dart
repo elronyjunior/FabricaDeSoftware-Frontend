@@ -304,8 +304,8 @@ class ControleRefatoracao extends ChangeNotifier {
       _estado = await _api.aplicarProposta(sessao.id, aberta.id, selecao);
       await _atualizarCopia(sessao, aceitos);
       _fecharProposta(arquivosAceitos: [for (final a in aceitos) a.caminho]);
-      _responder('Pronto, apliquei. ' 'Toque em "Publicar novamente" para enviar ao GitHub (um commit por mudança) '
-          'ou em "Salvar versão" para salvar sem enviar.');
+      _responder('Pronto, apliquei. ' 'Use "Enviar ao GitHub" para mandar agora (um commit por mudança) '
+          'ou "Salvar versão" para guardar e enviar depois.');
       _renovarPrazo();
       return null;
     } catch (erro) {
@@ -392,8 +392,8 @@ class ControleRefatoracao extends ChangeNotifier {
       conteudos[caminho] = conteudo;
       removidos.remove(caminho);
       versaoCopia++;
-      _responder('Edição manual registrada. ' 'Toque em "Publicar novamente" para enviar ao GitHub (um commit por mudança) '
-          'ou em "Salvar versão" para salvar sem enviar.', arquivos: [caminho]);
+      _responder('Edição manual registrada. ' 'Use "Enviar ao GitHub" para mandar agora (um commit por mudança) '
+          'ou "Salvar versão" para guardar e enviar depois.', arquivos: [caminho]);
       _renovarPrazo();
       return null;
     } catch (erro) {

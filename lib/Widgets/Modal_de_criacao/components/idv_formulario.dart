@@ -1006,6 +1006,10 @@ class PeriodoIdv extends StatefulWidget {
   State<PeriodoIdv> createState() => _PeriodoIdvState();
 }
 
+/// Dias entre o início e o fim do período (e a prévia ao passar o mouse).
+const _corFaixaPeriodo = Color(0xFFE4E8FB);
+const _raioFaixa = Radius.circular(10);
+
 class _PeriodoIdvState extends State<PeriodoIdv> {
   bool _aberto = false;
   late DateTime _mes;
@@ -1240,18 +1244,32 @@ class _PeriodoIdvState extends State<PeriodoIdv> {
             Positioned.fill(
               top: 4,
               bottom: 4,
+              // stretch: sem filho, a ColoredBox teria altura zero (a faixa
+              // não aparecia).
               child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  // Começo e fim de cada linha (domingo/sábado, 1º e
+                  // último dia do mês) com a ponta arredondada.
                   Expanded(
-                      child: ColoredBox(
-                          color: faixaEsquerda
-                              ? CoresIdv.azulSuave
-                              : Colors.transparent)),
+                      child: DecoratedBox(
+                          decoration: BoxDecoration(
+                              color: faixaEsquerda
+                                  ? _corFaixaPeriodo
+                                  : Colors.transparent,
+                              borderRadius: dia.weekday == DateTime.sunday || dia.day == 1
+                                  ? const BorderRadius.horizontal(left: _raioFaixa)
+                                  : null))),
                   Expanded(
-                      child: ColoredBox(
-                          color: faixaDireita
-                              ? CoresIdv.azulSuave
-                              : Colors.transparent)),
+                      child: DecoratedBox(
+                          decoration: BoxDecoration(
+                              color: faixaDireita
+                                  ? _corFaixaPeriodo
+                                  : Colors.transparent,
+                              borderRadius: dia.weekday == DateTime.saturday ||
+                                      dia.day == DateTime(dia.year, dia.month + 1, 0).day
+                                  ? const BorderRadius.horizontal(right: _raioFaixa)
+                                  : null))),
                 ],
               ),
             ),

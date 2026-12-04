@@ -69,6 +69,11 @@ abstract class RefatoracaoApi {
   Future<ResultadoRefatoracao> concluir(String sessaoId, {required bool publicar});
   Future<void> descartar(String sessaoId);
 
+  /// Envia ao GitHub as mudanças salvas sem enviar desta versão (um commit
+  /// por mudança, em ordem). Sem sessão aberta.
+  Future<ResultadoRefatoracao> enviarPendentes(int documentoId) =>
+      throw UnimplementedError('enviarPendentes');
+
   Duration get intervaloPolling => const Duration(seconds: 2);
 
   /// Um pedido reescreve até 12 arquivos; passado isso, algo travou.
@@ -208,6 +213,12 @@ class RefatoracaoService extends RefatoracaoApi {
   Future<ResultadoRefatoracao> concluir(String sessaoId, {required bool publicar}) async {
     final resposta = await _http.post('${_sessao(sessaoId)}/concluir', {'publicar': publicar});
     return ResultadoRefatoracao.fromJson(_ok(resposta, 'Não foi possível concluir a refatoração.'));
+  }
+
+  @override
+  Future<ResultadoRefatoracao> enviarPendentes(int documentoId) async {
+    final resposta = await _http.post('/refatoracao/documento/$documentoId/enviar-pendentes', const <String, dynamic>{});
+    return ResultadoRefatoracao.fromJson(_ok(resposta, 'Não foi possível enviar os commits ao GitHub.'));
   }
 
   @override
