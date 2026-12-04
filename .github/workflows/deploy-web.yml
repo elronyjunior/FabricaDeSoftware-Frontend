@@ -1,0 +1,56 @@
+name: Deploy web
+
+# A cada merge na main, compila o site já apontando para /api (endereço usado
+# no servidor da AWS) e guarda os arquivos prontos na branch "deploy-web".
+# O servidor confere essa branch de tempos em tempos e se atualiza sozinho
+# (script docs/aws/atualizar.sh). A branch tem sempre um único commit.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: deploy-web
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: '3.35.7'
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout do código
+        uses: actions/checkout@v4
+
+      - name: Configurar Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Instalar dependências
+        run: flutter pub get
+
+      - name: Rodar testes antes de publicar
+        run: flutter test
+
+      - name: Compilar para web apontando para /api
+        run: flutter build web --release --dart-define=API_URL=/api
+
+      - name: Publicar na branch deploy-web
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git worktree add --orphan -b deploy-web ../site
+          cp -r build/web/. ../site/
+          echo "$GITHUB_SHA" > ../site/VERSAO
+          cd ../site
+          git add -A
+          git commit -q -m "Site compilado de ${GITHUB_SHA::7}"
+          git push -f origin deploy-web
+          echo "Publicado: ${GITHUB_SHA::7}" >> "$GITHUB_STEP_SUMMARY"
