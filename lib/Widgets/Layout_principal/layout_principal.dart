@@ -194,6 +194,21 @@ final ValueNotifier<bool> menuLateralAberto = ValueNotifier<bool>(false);
 /// aberto, a prévia some.
 final ValueNotifier<int> dialogosAbertos = ValueNotifier<int>(0);
 
+/// Quantos menus suspensos (seta, "⋯", versões) estão abertos. O menu é
+/// desenhado por cima da prévia, mas o iframe pegaria o clique: enquanto
+/// algum está aberto, a prévia continua à vista e para de receber cliques.
+final ValueNotifier<int> menusAbertos = ValueNotifier<int>(0);
+
+/// Marca um menu suspenso como aberto até [menu] terminar.
+Future<T> comMenuAberto<T>(Future<T> menu) async {
+  menusAbertos.value++;
+  try {
+    return await menu;
+  } finally {
+    menusAbertos.value--;
+  }
+}
+
 /// O menu lateral já ligado às rotas do app.
 class MenuLateral extends StatelessWidget {
   const MenuLateral({super.key, this.sempreAberta = false, this.aoNavegar});

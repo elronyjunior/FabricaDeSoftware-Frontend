@@ -4,6 +4,7 @@
 // que a pessoa aceita toda, em parte ou recusa; o que é aceito vira uma
 // "mudança" (um commit vX.Y.Z ao concluir).
 
+import 'package:fabrica_software_app/models/codigo_fonte.dart';
 import 'package:fabrica_software_app/utils/json_tolerante.dart';
 
 /// Arquivo da cópia de trabalho (sem o conteúdo, que vem sob demanda).
@@ -406,6 +407,7 @@ class ResultadoRefatoracao {
   /// Falha no GitHub (a versão nova foi salva mesmo assim).
   final String? erroGithub;
   final String? repositorioUrl;
+  final RepositorioGithub? repositorio;
 
   const ResultadoRefatoracao({
     required this.documentoId,
@@ -413,6 +415,7 @@ class ResultadoRefatoracao {
     this.commits = const [],
     this.erroGithub,
     this.repositorioUrl,
+    this.repositorio,
   });
 
   factory ResultadoRefatoracao.fromJson(Map<String, dynamic> json) {
@@ -427,6 +430,7 @@ class ResultadoRefatoracao {
       ],
       erroGithub: lerTextoOpcional(github?['erro']),
       repositorioUrl: lerTextoOpcional(repo?['url']),
+      repositorio: RepositorioGithub.tryParse(repo),
     );
   }
 }

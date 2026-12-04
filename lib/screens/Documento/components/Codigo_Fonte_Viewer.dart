@@ -10,6 +10,7 @@ import 'package:fabrica_software_app/models/codigo_fonte.dart';
 import 'package:fabrica_software_app/models/refatoracao.dart';
 import 'package:fabrica_software_app/screens/Documento/components/Publicar_GitHub_Dialog.dart';
 import 'package:fabrica_software_app/screens/Documento/estudio/analise_codigo.dart';
+import 'package:fabrica_software_app/screens/Documento/estudio/botoes_estudio.dart';
 import 'package:fabrica_software_app/screens/Documento/estudio/quadro_html.dart';
 import 'package:fabrica_software_app/screens/Documento/estudio/refatoracao_estudio.dart';
 import 'package:fabrica_software_app/screens/Documento/components/moldura_documento.dart';
@@ -83,6 +84,10 @@ class CodigoFonteViewer extends StatefulWidget {
   /// ícones, antes dos botões de publicação.
   final Widget? acaoExcluir;
 
+  /// Ações pouco usadas da barra (modo [embutido]): ficam no menu "⋯"
+  /// (tela cheia, gerar do zero, excluir versão...).
+  final List<OpcaoEstudio> acoesMenu;
+
   /// Chamado quando a publicação no GitHub muda o repositório do código.
   final ValueChanged<RepositorioGithub>? aoPublicar;
 
@@ -111,6 +116,7 @@ class CodigoFonteViewer extends StatefulWidget {
     this.embutido = false,
     this.acoesExtras = const [],
     this.acaoExcluir,
+    this.acoesMenu = const [],
     this.aoPublicar,
     this.aceitaPages = false,
     this.tipoProjeto,
@@ -350,6 +356,34 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
     }
   }
 
+  bool _enviandoSalvos = false;
+
+  /// Envia as mudanças salvas sem enviar (um commit por mudança).
+  Future<void> _enviarSalvos() async {
+    if (_enviandoSalvos) return;
+    setState(() => _enviandoSalvos = true);
+    try {
+      final resultado = await (widget.refatoracaoApi ?? RefatoracaoService()).enviarPendentes(widget.documentoId);
+      if (!mounted) return;
+      final repositorio = resultado.repositorio;
+      if (repositorio != null) {
+        setState(() => _repositorio = repositorio);
+        widget.aoPublicar?.call(repositorio);
+      }
+      if (resultado.erroGithub != null) {
+        avisar(context, resultado.erroGithub!);
+      } else {
+        final n = resultado.commits.length;
+        avisar(context, n == 1 ? '1 commit enviado ao GitHub.' : '$n commits enviados ao GitHub.',
+            tipo: TipoAviso.sucesso);
+      }
+    } catch (erro) {
+      if (mounted) avisar(context, mensagemDeErro(erro));
+    } finally {
+      if (mounted) setState(() => _enviandoSalvos = false);
+    }
+  }
+
   Future<void> _abrirRepositorio(RepositorioGithub repositorio) async {
     final aberto = await abrirUrlSegura(repositorio.url, abrir: widget.abrirUrl);
     if (!aberto && mounted) avisar(context, 'Não foi possível abrir o repositório.');
@@ -404,17 +438,11 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
   /// esquerda e as ações (versão, gerar, excluir, publicação) à direita;
   /// em tela estreita as ações descem para a linha de baixo.
   Widget _buildBarraFerramentas() {
-    final site =
-        _repositorio?.publicado == true && arquivoUrlAbrivel(_repositorio!.pagesUrl) ? _repositorio!.pagesUrl : null;
+    // O site no ar (GitHub Pages) é o mesmo, publicada ou não esta versão.
+    final site = arquivoUrlAbrivel(_repositorio?.pagesUrl) ? _repositorio!.pagesUrl : null;
+    final menu = [..._opcoesRepositorio(site), ...widget.acoesMenu];
     final acoes = [
       ...widget.acoesExtras,
-      if (site != null)
-        BotaoIconeIdv(
-          key: const Key('btn-ver-site'),
-          dica: 'Ver site',
-          icone: FontAwesomeIcons.globe,
-          aoTocar: () => _abrirSite(site),
-        ),
       if (widget.acaoExcluir != null) widget.acaoExcluir!,
       if (widget.embutido)
         BotaoIconeIdv(
@@ -424,16 +452,9 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
           cor: _assistenteVisivel ? StyleProjetos.laranja : null,
           aoTocar: () => setState(() => _assistenteAberto = !_assistenteVisivel),
         ),
-      if ((_refatoracao?.mudancas.length ?? 0) > 0)
-        BotaoPrincipalIdv(
-          key: const Key('btn-salvar-refatoracao'),
-          rotulo: 'Salvar versão (${_refatoracao!.mudancas.length})',
-          icone: FontAwesomeIcons.floppyDisk,
-          carregando: _refatoracao!.ocupado && _refatoracao!.proposta == null,
-          aoTocar: _salvarRefatoracao,
-        ),
+      if (menu.isNotEmpty) MenuMaisEstudio(opcoes: menu),
       const SizedBox(width: 6),
-      _buildAcoesPublicacao(compacta: true),
+      _buildBotaoEnviar(),
     ];
     return LayoutBuilder(
       key: const Key('cabecalho-codigo-embutido'),
@@ -620,7 +641,7 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
         ChatMensagem(texto: 'Versão nova salva.', deUsuario: false),
       ];
       if (!mounted) return;
-      avisar(context, 'Mudança salva numa versão nova. Use "Publicar novamente" para enviar ao GitHub.',
+      avisar(context, 'Mudança salva numa versão nova. Quando quiser, use "Enviar ao GitHub" na barra.',
           tipo: TipoAviso.sucesso);
       _abaDasVersoesNovas[resultado.documentoId] = _aba;
       widget.aoNovaVersao?.call(resultado.documentoId);
@@ -1198,6 +1219,92 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
     }
     if (codigo.geradoEm != null) partes.add('gerado em ${formatarDataHora(codigo.geradoEm)}');
     return partes.join(' · ');
+  }
+
+  /// "Ver repositório" e "Ver site" (no menu "⋯").
+  List<OpcaoEstudio> _opcoesRepositorio(String? site) {
+    final repositorio = _repositorio;
+    if (repositorio == null || !repositorio.urlAbrivel) return const [];
+    return [
+        OpcaoEstudio(
+          chave: repositorio.publicado ? 'btn-ver-repositorio' : 'btn-abrir-repositorio',
+          rotulo: 'Ver repositório',
+          descricao: repositorio.nomeCompleto,
+          icone: FontAwesomeIcons.github,
+          aoTocar: () => _abrirRepositorio(repositorio),
+        ),
+        if (site != null)
+          OpcaoEstudio(
+            chave: 'btn-ver-site',
+            rotulo: 'Ver site',
+            descricao: 'GitHub Pages',
+            icone: FontAwesomeIcons.globe,
+            aoTocar: () => _abrirSite(site),
+          ),
+    ];
+  }
+
+  /// Salvar e publicar num botão só, com seta. Com mudança aceita e não
+  /// enviada, a primeira opção é sempre enviar ao GitHub um commit por
+  /// mudança (se a versão base já foi publicada); "Salvar versão" vem depois.
+  Widget _buildBotaoEnviar() {
+    final controle = _refatoracao;
+    final pendentes = controle?.mudancas.length ?? 0;
+    final repositorio = _repositorio;
+    final publicarTudo = OpcaoEstudio(
+      chave: repositorio == null ? 'btn-publicar' : 'btn-publicar-novamente',
+      rotulo: repositorio == null ? 'Publicar no GitHub' : 'Publicar novamente',
+      descricao: repositorio == null ? 'Cria o repositório com esta versão' : 'Envia esta versão inteira num commit novo',
+      icone: repositorio == null ? FontAwesomeIcons.github : FontAwesomeIcons.rotateRight,
+      aoTocar: _publicar,
+    );
+    final salvos = repositorio?.commitsPendentes.length ?? 0;
+    if (controle == null || pendentes == 0) {
+      // Mudanças salvas antes, sem enviar: sobem uma a uma.
+      if (salvos > 0 && repositorio!.publicado) {
+        return BotaoDivididoEstudio(
+          carregando: _enviandoSalvos,
+          opcoes: [
+            OpcaoEstudio(
+              chave: 'btn-enviar-salvos',
+              rotulo: 'Enviar ao GitHub ($salvos)',
+              descricao: salvos == 1 ? 'A mudança salva vai em 1 commit' : 'Um commit por mudança salva',
+              icone: FontAwesomeIcons.github,
+              aoTocar: _enviarSalvos,
+            ),
+            OpcaoEstudio(
+              chave: 'btn-publicar-novamente',
+              rotulo: 'Enviar tudo num commit só',
+              descricao: 'A versão inteira num commit novo',
+              icone: FontAwesomeIcons.rotateRight,
+              aoTocar: _publicar,
+            ),
+          ],
+        );
+      }
+      return BotaoDivididoEstudio(opcoes: [publicarTudo]);
+    }
+    final podeCommitar = controle.sessao?.podePublicar == true;
+    return BotaoDivididoEstudio(
+      carregando: controle.ocupado && controle.proposta == null,
+      opcoes: [
+        if (podeCommitar)
+          OpcaoEstudio(
+            chave: 'btn-publicar-mudancas',
+            rotulo: 'Enviar ao GitHub (${pendentes + salvos})',
+            descricao: pendentes == 1 ? 'Envia ao GitHub em 1 commit' : 'Envia ao GitHub, um commit por mudança',
+            icone: FontAwesomeIcons.github,
+            aoTocar: _publicarMudancas,
+          ),
+        OpcaoEstudio(
+          chave: 'btn-salvar-refatoracao',
+          rotulo: 'Salvar versão ($pendentes)',
+          descricao: 'Salva sem enviar ao GitHub',
+          icone: FontAwesomeIcons.floppyDisk,
+          aoTocar: _salvarRefatoracao,
+        ),
+      ],
+    );
   }
 
   /// Três estados dos botões de publicação:

@@ -22,12 +22,14 @@ class _QuadroHtmlState extends State<_QuadroHtml> {
     super.initState();
     menuLateralAberto.addListener(_mostrarOuEsconder);
     dialogosAbertos.addListener(_mostrarOuEsconder);
+    menusAbertos.addListener(_mostrarOuEsconder);
   }
 
   @override
   void dispose() {
     menuLateralAberto.removeListener(_mostrarOuEsconder);
     dialogosAbertos.removeListener(_mostrarOuEsconder);
+    menusAbertos.removeListener(_mostrarOuEsconder);
     super.dispose();
   }
 
@@ -36,6 +38,8 @@ class _QuadroHtmlState extends State<_QuadroHtml> {
   /// pelo CSS, para o iframe não recarregar nem perder o que foi digitado.
   void _mostrarOuEsconder() {
     _quadro?.style.visibility = menuLateralAberto.value || dialogosAbertos.value > 0 ? 'hidden' : 'visible';
+    // Menu suspenso por cima: o clique vai para o menu, não para o site.
+    _quadro?.style.pointerEvents = menusAbertos.value > 0 ? 'none' : 'auto';
   }
 
   @override

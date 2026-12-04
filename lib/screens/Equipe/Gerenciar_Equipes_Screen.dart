@@ -450,7 +450,7 @@ class _ProjetoEquipeState extends State<_ProjetoEquipe> {
                                   : '${membros.length} pessoas',
                           fundo: membros.isEmpty
                               ? StyleProjetos.tinta(0x14)
-                              : const Color(0xFFA9B4F0),
+                              : const Color(0xFFFFB27A),
                           // "Sem equipe" sobre fundo translúcido: texto na
                           // cor do tema (no escuro, o azul-escuro sumia).
                           corTexto:
