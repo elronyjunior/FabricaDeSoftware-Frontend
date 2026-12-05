@@ -32,9 +32,10 @@ O passo a passo completo, com todos os comandos validados, está no [Tutorial de
 
 **Integrantes.**
 
-| Nome | Papel |
-| --- | --- |
-| _preencher_ | _preencher_ |
+- Mike Willy Franguelli
+- Ronaldo Araujo Silva Junior
+- Isabella Ferreira Gomes da Silva
+- Thomas Lourenço Lopes de Castro
 
 **Repositórios.**
 
@@ -100,10 +101,11 @@ O detalhamento, com todos os comandos e resultados esperados, está no [tutorial
 5. Criar `backend/.env` a partir do `.env.example` e o `.env` da raiz (senhas geradas com `openssl rand`, permissão 600).
 6. Criar o `docker-compose.yml` (db, backend e web, com logs `awslogs`), subir o banco e aplicar `backend/db/schema.sql`.
 7. Subir o backend (`docker compose up -d --build backend`), com swap de 2 GiB para o build.
-8. No computador de desenvolvimento, gerar `flutter build web --release` a partir da `main`, com `baseUrl = '/api'`, e enviar `build/web` para a EC2 com `scp`.
+8. Primeira publicação do site: gerar `flutter build web --release --dart-define=API_URL=/api` a partir da `main` e enviar `build/web` para a EC2 com `scp`. Depois disso, o site é publicado automaticamente (item 12).
 9. Criar `nginx/default.conf` e subir tudo com `docker compose up -d`.
 10. Criar o API Gateway (HTTP API com integração HTTP_PROXY para o Elastic IP) e exigir no Nginx o cabeçalho secreto enviado por ele.
 11. Configurar o backup (`backup.sh` + cron + bucket S3) e testar o restore.
+12. Ativar a atualização automática (`atualizar.sh` no cron a cada 10 minutos, ver [CI/CD](#4-cicd)). A partir daí, todo merge na `main` entra no ar sozinho.
 
 ### Arquivos de configuração na EC2
 
@@ -113,8 +115,13 @@ O detalhamento, com todos os comandos e resultados esperados, está no [tutorial
 | `~/fabrica-de-software/nginx/default.conf` | Servidor do Flutter Web, proxy de `/api` e verificação do cabeçalho secreto |
 | `~/fabrica-de-software/.env` e `backend/.env` | Variáveis de ambiente e segredos (fora do Git, permissão 600) |
 | `~/fabrica-de-software/backup.sh` | Backup do banco para o S3 |
+| `~/fabrica-de-software/atualizar.sh` | Atualização automática do backend e do site (cópia de `docs/aws/atualizar.sh`) |
 
 O conteúdo de cada arquivo (sem os segredos) está no tutorial.
+
+### Infraestrutura como código
+
+Nesta implantação a infraestrutura foi criada pelo console e pela CLI, com todos os passos registrados no tutorial, para poder ser recriada do zero. O repositório do backend já tem templates **CloudFormation** em [`infra/cloudformation/`](https://github.com/elronyjunior/FabricaDeSoftware-Backend/tree/main/infra/cloudformation) para a arquitetura de produção (VPC, RDS PostgreSQL, Secrets Manager, ECR, ECS Fargate com ALB e auto-scaling, S3 + CloudFront, OIDC do GitHub Actions e SQS). Eles não foram aplicados no AWS Academy porque dependem de recursos bloqueados ou limitados no laboratório (CloudFront, criação de roles e provedor OIDC).
 
 ---
 
@@ -221,8 +228,12 @@ A role não teria `s3:DeleteObject` (um invasor na EC2 não conseguiria apagar b
 
 ### Pontos a melhorar no código (documentados para a equipe do backend)
 
+O detalhamento de cada item (problema, pedido e exemplo) está em [`docs/backend/backend-recursos-quantidade-cobranca.md`](../backend/backend-recursos-quantidade-cobranca.md#aws-ajustes-do-back-pedidos-no-pi-de-computação-em-nuvem-04122026).
+
+- **O token JWT é gravado no log a cada login** (`controllers/auth/authController.js`). Como os logs vão para o CloudWatch, a linha precisa ser removida; registrar só o id do usuário.
+- Os logs não têm nível: o backend usa `console.log` / `console.error` soltos. A proposta é um logger simples que escreve uma linha JSON com `nivel` (`INFO`, `WARN`, `ERROR`), para filtrar no CloudWatch Logs Insights com `filter nivel = "ERROR"`.
 - Senhas de usuários são gravadas sem hash: devem passar a usar `bcrypt` ou `argon2`.
-- Não há rota de health check: criar `GET /api/health` (status da API e do banco).
+- Não há rota de health check: criar `GET /api/health`, sem autenticação, respondendo `{ "status": "UP", "version": "...", "banco": "UP" }` (ou 503 com `DOWN`). Enquanto ela não existe, o teste de saúde é `GET /api/usuarios` respondendo 401.
 
 ---
 
@@ -247,7 +258,7 @@ fields @timestamp, @message
 | limit 20
 ```
 
-Os logs não registram senhas, tokens nem o conteúdo dos `.env`.
+Os logs não devem registrar senhas, tokens nem o conteúdo dos `.env`. Hoje há uma exceção no backend, o token gerado no login, já apontada em [Pontos a melhorar](#pontos-a-melhorar-no-código-documentados-para-a-equipe-do-backend). O deploy automático também registra cada atualização, rollback ou versão pulada em `~/atualizar.log` na EC2.
 
 ### Métricas e saúde da aplicação
 
@@ -298,6 +309,21 @@ fabrica_restore_teste -> tabelas | usuarios: 17 | 1
 
 Os números iguais confirmam que o backup contém toda a estrutura e os dados. O banco de teste foi apagado em seguida.
 
+### Recuperação de desastre (se a EC2 inteira for perdida)
+
+| Peça | Onde está a cópia | Como volta |
+| --- | --- | --- |
+| Código | GitHub (frontend e backend) | `git clone` |
+| Site compilado | Branch `deploy-web` no GitHub | Baixado pelo `atualizar.sh` |
+| Banco | S3, um `pg_dump` por hora, guardado por 7 dias | Restore da seção acima |
+| Configuração | Tutorial em PDF (compose, Nginx, scripts) | Recriar os arquivos |
+| Segredos | Somente na EC2 | Gerar novos (`openssl rand`) e atualizar o cabeçalho no API Gateway |
+| HTTPS | API Gateway, que não depende da EC2 | Apontar a integração para o novo Elastic IP (ou reassociar o mesmo) |
+
+- **RPO (perda máxima de dados):** até 1 hora, o intervalo do backup.
+- **RTO (tempo para voltar):** cerca de 1 hora, seguindo o tutorial numa EC2 nova.
+- **Produção:** RDS Multi-AZ com point-in-time recovery, AWS Backup com cópia para outra região e a infraestrutura recriada pelos templates CloudFormation, o que reduz o RTO para minutos.
+
 ---
 
 ## 8. Ambientes (DEV, HML e PROD)
@@ -319,7 +345,7 @@ A configuração fica fora do código e muda por ambiente:
 | HML | Stack separada (outra EC2, banco e API Gateway com stage `hml`) | Branch `develop` |
 | PROD | Stack atual | Tags `vX.Y.Z` na `main` |
 
-**Ponto a melhorar:** a URL da API do Flutter está fixa em `lib/config/api_config.dart`. O ideal é recebê-la no build (`--dart-define=API_URL=...`), para gerar builds por ambiente sem alterar código.
+A URL da API do Flutter não fica fixa no código: `lib/config/api_config.dart` lê `API_URL` no build (`--dart-define=API_URL=/api`) e, sem ela, usa `http://localhost:3000/api`. O workflow `deploy-web.yml` gera o build de produção com `/api`, e um ambiente de homologação usaria outro valor, sem alterar código.
 
 ---
 
@@ -377,6 +403,22 @@ Estimativa **fora do AWS Academy**, região us-east-1, preços sob demanda. Os v
 
 **Maior custo:** a **EC2**, seguida do IPv4 público. Os serviços cobrados por uso (API Gateway, S3, CloudWatch) ficam abaixo de 1 USD nesse volume.
 
+**Cenário maior:** 10.000 usuários por mês, 100 mil chamadas de API, 500 mil operações no banco e 10 GB de armazenamento, ainda com a arquitetura atual.
+
+| Serviço | Uso estimado | Custo mensal (USD) |
+| --- | --- | --- |
+| EC2 t3.small (2 GiB, para Nginx + API + banco com mais acessos) | 730 h | ~ 15,20 |
+| EBS gp3 | 30 GB | ~ 2,40 |
+| IPv4 público (Elastic IP) | 730 h | ~ 3,65 |
+| API Gateway (HTTP API) | 100 mil requisições | ~ 0,10 |
+| CloudWatch Logs | ~ 5 GB ingeridos e armazenados | ~ 2,70 |
+| CloudWatch Alarms | 2 alarmes | ~ 0,20 |
+| S3 (backups) | ~ 10 GB com versionamento | ~ 0,25 |
+| Transferência de dados | < 100 GB (o site tem poucos MB e fica em cache no navegador) | 0,00 (franquia mensal) |
+| **Total** | | **~ 25 USD/mês** |
+
+As 500 mil operações no banco não geram custo extra, porque o PostgreSQL roda dentro da EC2. Na arquitetura de produção da seção 10, o custo sobe principalmente por **RDS** (db.t4g.micro, ~ 12 USD), **Application Load Balancer** (~ 16 USD) e **NAT Gateway** (~ 33 USD), em troca de alta disponibilidade e escala automática.
+
 A API da Anthropic (Claude) é cobrada à parte, por tokens, e pode superar o custo da infraestrutura conforme o uso das funções de IA.
 
 ---
@@ -393,7 +435,7 @@ A API da Anthropic (Claude) é cobrada à parte, por tokens, e pode superar o cu
 | Bucket S3 | `fabrica-software-backups-CONTA` |
 | Alarmes | `fabrica-ec2-cpu-alta`, `fabrica-api-erros-5xx` |
 
-Tags recomendadas para todos os recursos: `Project=FabricaSoftware`, `Environment=prod`, `Owner=<equipe>`.
+Os nomes seguem o padrão `fabrica-software` / `fabrica-<função>`. Tags recomendadas para todos os recursos (não aplicadas no laboratório): `Project=FabricaSoftware`, `Environment=prod`, `Team=<equipe>`. Em produção, elas permitem filtrar custos por projeto e ambiente no Cost Explorer.
 
 ---
 
@@ -407,7 +449,9 @@ Tags recomendadas para todos os recursos: `Project=FabricaSoftware`, `Environmen
 | **Disponibilidade** | EC2 desligada ao fim de cada sessão (~4 h) | Site fora do ar até o próximo Start Lab | Instância 24/7, ou Auto Scaling Group com health check e recuperação automática |
 | **Timeout** | API Gateway espera no máximo 30 s | Gerações de IA longas falham | CloudFront (até 180 s) ou processamento assíncrono com SQS |
 | **Credenciais da CLI** | Credenciais temporárias copiadas de AWS Details | Expiram a cada sessão, e o arquivo padrão do terminal do lab é somente leitura | Login por SSO/OIDC, sem credenciais copiadas |
-| **CD** | Deploy manual | Sem credenciais permanentes nem OIDC | GitHub Actions + OIDC + ECR + SSM Run Command |
+| **CD** | Automático por *pull*: o GitHub Actions publica o site na branch `deploy-web`, e a EC2 busca as novidades a cada 10 min (`atualizar.sh`), com backup antes e rollback automático | Sem credenciais permanentes nem OIDC, o GitHub não consegue acessar a AWS | GitHub Actions + OIDC + ECR + SSM Run Command (ou ECS), disparado no merge |
+| **Infraestrutura como código** | Criada pelo console e pela CLI, com os passos no tutorial | CloudFront, roles e provedor OIDC, usados pelos templates, são bloqueados | Templates CloudFormation do backend (`infra/cloudformation/`) |
+| **Health check** | Teste de `GET /api/usuarios` (espera 401) | O backend ainda não tem rota própria | `GET /api/health`, usado pelo ALB e pelo deploy |
 | **Acesso administrativo** | SSH (porta 22) para o IPv4 do administrador e EC2 Instance Connect | — | AWS Systems Manager Session Manager, sem porta 22 aberta |
 | **Segredos** | `.env` com permissão 600 na EC2 | — | AWS Secrets Manager ou SSM Parameter Store, com rotação |
 | **Banco** | PostgreSQL em container na mesma EC2 | — | Amazon RDS (Multi-AZ, backups automáticos, point-in-time recovery) |

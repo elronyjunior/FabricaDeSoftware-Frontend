@@ -1136,3 +1136,41 @@ Painel **Conexões** com as integrações que o código usa (GitHub, API do What
 - com pendentes e sem mudança aberta, mostra "Enviar ao GitHub (n)" → `enviar-pendentes`, e pela seta "Enviar tudo num commit só";
 - com mudanças na sessão, "Enviar ao GitHub (sessão + salvas)" → `concluir { publicar: true }`;
 - "Ver site" aparece sempre que existe `pages_url`, mesmo numa versão salva sem enviar (o site no ar é o mesmo).
+
+# AWS: ajustes do back pedidos no PI de Computação em Nuvem (04/12/2026)
+
+Contexto: o projeto está publicado na AWS (EC2 + Docker + API Gateway HTTPS) e os logs dos containers vão para o **CloudWatch Logs** (grupo `/fabrica-software/backend`). O Notion do professor pede logs sem dados sensíveis, logs com nível e uma rota de health check. Estes itens também estão listados no [`docs/aws/README.md`](../aws/README.md) (seção 5, "Pontos a melhorar no código").
+
+## 1. Token JWT sendo gravado no log (prioridade alta)
+
+**Sintoma:** `controllers/auth/authController.js:42` faz `console.log('Token gerado:', token)`. A cada login o token completo vai para o CloudWatch, e quem lê os logs consegue se passar pelo usuário enquanto o token valer.
+
+**Pedido:** remover essa linha. Se quiser registrar o login, logar só o id do usuário: `console.info('[INFO] Login realizado', { usuarioId: usuario.id })`. Procurar outros `console.log` com `token`, `senha`, `password`, `Authorization` ou o corpo inteiro da requisição (`req.body`) e tirar.
+
+## 2. Logs com nível (INFO / WARN / ERROR)
+
+**Hoje:** cerca de 30 arquivos usam `console.log` / `console.error` soltos, sem padrão. No CloudWatch fica difícil filtrar só os erros.
+
+**Pedido (o mais simples):** criar `utils/logger.js` com três funções que escrevem uma linha JSON por evento:
+```js
+const log = (nivel) => (mensagem, dados = {}) =>
+  console[nivel === 'ERROR' ? 'error' : 'log'](JSON.stringify({ nivel, mensagem, ...dados, data: new Date().toISOString() }));
+module.exports = { info: log('INFO'), warn: log('WARN'), error: log('ERROR') };
+```
+e trocar os `console.*` por `logger.info(...)`, `logger.warn(...)`, `logger.error(...)`. Nunca passar senha, token ou credenciais em `dados`. Com JSON, o CloudWatch Logs Insights filtra direto: `filter nivel = "ERROR"`.
+
+## 3. Rota de health check
+
+**Hoje:** não existe. Para saber se a API está no ar, o deploy automático testa `GET /api/usuarios` esperando 401.
+
+**Pedido:** `GET /api/health`, **sem autenticação**, que confere o banco com `SELECT 1`:
+- tudo certo → **200** `{ "status": "UP", "version": "<version do package.json>", "banco": "UP" }`
+- banco fora → **503** `{ "status": "DOWN", "banco": "DOWN" }`
+
+Não devolver detalhes do erro nem variáveis de ambiente. Quando existir, o `atualizar.sh` da EC2 e o README passam a usar essa rota (é só texto, o front ajusta).
+
+## 4. Senhas sem hash
+
+**Hoje:** a senha do usuário é gravada como texto no banco.
+
+**Pedido:** usar `bcrypt` (`bcrypt.hash(senha, 12)` no cadastro e na troca de senha, `bcrypt.compare` no login). Para as contas que já existem, migrar no próximo login: se a senha gravada não começar com `$2`, comparar em texto, e se bater, gravar o hash no lugar.
