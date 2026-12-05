@@ -878,8 +878,10 @@ void main() {
       return ResultadoPublicacao(repositorio: base.repositorio, publicados: base.publicados, pages: pages);
     }
 
+    // O Pages já vem ligado: só toca se alguém tiver desligado.
     Future<void> ligarPages(WidgetTester tester) async {
       await tester.ensureVisible(find.byKey(const Key('switch-pages')));
+      if (tester.widget<SwitchListTile>(find.byKey(const Key('switch-pages'))).value) return;
       await tester.tap(find.byKey(const Key('switch-pages')));
       await tester.pump();
     }
@@ -895,16 +897,14 @@ void main() {
       expect(api.publicacoes.single['pages'], isFalse);
     });
 
-    testWidgets('projeto com tela: opção desligada por padrão e aviso só com repositório privado', (tester) async {
+    testWidgets('projeto com tela: opção ligada por padrão e aviso só com repositório privado', (tester) async {
       final api = GithubApiFalsa()..publicacoesResposta.add(publicacaoComSucessoDeTeste());
       await _abrir(tester, api, aceitaPages: true);
 
       expect(find.text('Publicar como site (GitHub Pages)'), findsOneWidget);
-      expect(tester.widget<SwitchListTile>(find.byKey(const Key('switch-pages'))).value, isFalse);
-      expect(find.byKey(const Key('aviso-pages-privado')), findsNothing);
+      expect(tester.widget<SwitchListTile>(find.byKey(const Key('switch-pages'))).value, isTrue);
 
-      // Privado (padrão) + Pages: avisa.
-      await ligarPages(tester);
+      // Privado (padrão) + Pages (padrão): avisa.
       expect(find.byKey(const Key('aviso-pages-privado')), findsOneWidget);
       expect(find.textContaining('o Pages só funciona em repositório público'), findsOneWidget);
       expect(find.textContaining('desmarque "Repositório privado"'), findsOneWidget);

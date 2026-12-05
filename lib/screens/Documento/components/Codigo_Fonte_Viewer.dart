@@ -157,6 +157,10 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
   bool? _assistenteAberto;
   int _recarregar = 0;
 
+  /// O GitHub Pages manda cache de 10 min: cada abertura/recarga da prévia do
+  /// site leva um carimbo novo na URL para buscar a versão publicada agora.
+  int _carimboSite = DateTime.now().millisecondsSinceEpoch;
+
   /// Refatoração pelo assistente (só no estúdio) e a cópia de trabalho que
   /// já está na tela.
   ControleRefatoracao? _refatoracao;
@@ -177,6 +181,14 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
   /// Com proposta aberta, a prévia já mostra o que está marcado nela (ver
   /// como fica antes de aceitar).
   PreviaMontada get _previa => _previaCache ??= montarPrevia(codigoComProposta(_codigo, _refatoracao).arquivos);
+
+  /// Código que precisa ser compilado (React, Flutter...) não roda na prévia
+  /// local; se já está no GitHub Pages, a prévia mostra o site publicado.
+  String? get _siteNoAr {
+    if (_previa.html != null) return null;
+    final url = _repositorio?.pagesUrl;
+    return arquivoUrlAbrivel(url) ? url : null;
+  }
 
   /// Proposta aberta e o que está marcado; muda -> a prévia é montada de novo.
   String _propostaNaTela = '';
@@ -811,7 +823,7 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
   /// há uma página estática para abrir; as rotas, em projetos de API; os
   /// detalhes, quando há o que mostrar.
   List<_AbaEstudio> get _abasEstudio => [
-        if (temPrevia(_visualizacao) && _previa.html != null) _AbaEstudio.previa,
+        if (temPrevia(_visualizacao) && (_previa.html != null || _siteNoAr != null)) _AbaEstudio.previa,
         if (_visualizacao == VisualizacaoProjeto.api) _AbaEstudio.rotas,
         _AbaEstudio.codigo,
         if (_temDetalhes || widget.embutido) _AbaEstudio.visao,
@@ -887,7 +899,12 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
 
   Widget _buildBarraUrl() {
     final previa = _previa;
-    final texto = previa.html != null ? 'prévia local · ${previa.arquivo}' : 'prévia ao vivo indisponível';
+    final site = _siteNoAr;
+    final texto = previa.html != null
+        ? 'prévia local · ${previa.arquivo}'
+        : site != null
+            ? 'site publicado (atualiza 1 a 2 min depois de enviar ao GitHub; use recarregar) · ${site.replaceFirst(RegExp('^https?://'), '')}'
+            : 'prévia ao vivo indisponível';
     return Container(
       height: 36,
       padding: const EdgeInsets.only(left: 12),
@@ -897,7 +914,7 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
         border: Border.all(color: CoresIdv.borda),
       ),
       child: Row(children: [
-        Icon(previa.html != null ? FontAwesomeIcons.lock : FontAwesomeIcons.circleInfo,
+        Icon(previa.html != null || site != null ? FontAwesomeIcons.lock : FontAwesomeIcons.circleInfo,
             size: 11, color: CoresIdv.textoSecundario),
         const SizedBox(width: 8),
         Expanded(
@@ -910,7 +927,12 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
         IconButton(
           tooltip: 'Recarregar prévia',
           visualDensity: VisualDensity.compact,
-          onPressed: previa.html == null ? null : () => setState(() => _recarregar++),
+          onPressed: previa.html == null && site == null
+              ? null
+              : () => setState(() {
+                    _recarregar++;
+                    _carimboSite = DateTime.now().millisecondsSinceEpoch;
+                  }),
           icon: Icon(Icons.refresh_rounded, size: 18, color: CoresIdv.textoSecundario),
         ),
       ]),
@@ -919,9 +941,12 @@ class _CodigoFonteViewerState extends State<CodigoFonteViewer> {
 
   Widget _buildPrevia() {
     final previa = _previa;
-    final quadro = previa.html == null
-        ? null
-        : quadroHtml(previa.html!, key: ValueKey('previa-$_recarregar-${_dispositivo.name}'));
+    final site = _siteNoAr;
+    final quadro = previa.html != null
+        ? quadroHtml(previa.html!, key: ValueKey('previa-$_recarregar-${_dispositivo.name}'))
+        : site != null
+            ? quadroSite('$site${site.contains('?') ? '&' : '?'}v=$_carimboSite', key: ValueKey('site-$_carimboSite-${_dispositivo.name}'))
+            : null;
     final conteudo = quadro ??
         _SemPrevia(
           motivo: previa.html != null

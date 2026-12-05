@@ -1113,8 +1113,10 @@ void main() {
   });
 
   group('GitHub Pages (projetos com tela)', () {
+    // O Pages já vem ligado: só toca se alguém tiver desligado.
     Future<void> ligarPages(WidgetTester tester) async {
       await tester.ensureVisible(find.byKey(const Key('publicar-pages')));
+      if (tester.widget<Switch>(find.byKey(const Key('publicar-pages'))).value) return;
       await tester.tap(find.byKey(const Key('publicar-pages')));
       await tester.pump();
     }
@@ -1150,9 +1152,8 @@ void main() {
       await _escolherDestino(tester, 'Repositório novo');
 
       expect(find.byKey(const Key('publicar-pages')), findsOneWidget);
-      expect(find.byKey(const Key('aviso-pages-privado')), findsNothing);
-
-      await ligarPages(tester);
+      // Ligado por padrão: com o repositório privado (padrão), já avisa.
+      expect(tester.widget<Switch>(find.byKey(const Key('publicar-pages'))).value, isTrue);
       expect(find.byKey(const Key('aviso-pages-privado')), findsOneWidget);
       expect(find.textContaining('o Pages só funciona em repositório'), findsOneWidget);
 
