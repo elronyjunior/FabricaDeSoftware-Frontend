@@ -6,9 +6,14 @@ import 'package:web/web.dart' as web;
 /// sem acesso ao token, aos cookies nem à página principal).
 Widget? quadroHtml(String html, {Key? key}) => _QuadroHtml(key: key, html: html);
 
+/// iframe com `src` para o site no GitHub Pages (outra origem: continua sem
+/// acesso ao token, aos cookies nem à página do app).
+Widget? quadroSite(String url, {Key? key}) => _QuadroHtml(key: key, url: url);
+
 class _QuadroHtml extends StatefulWidget {
-  const _QuadroHtml({super.key, required this.html});
-  final String html;
+  const _QuadroHtml({super.key, this.html, this.url});
+  final String? html;
+  final String? url;
 
   @override
   State<_QuadroHtml> createState() => _QuadroHtmlState();
@@ -48,8 +53,16 @@ class _QuadroHtmlState extends State<_QuadroHtml> {
       tagName: 'iframe',
       onElementCreated: (elemento) {
         final quadro = elemento as web.HTMLIFrameElement;
-        quadro.setAttribute('sandbox', 'allow-scripts allow-forms');
-        quadro.setAttribute('srcdoc', widget.html);
+        final url = widget.url;
+        if (url != null) {
+          // O site publicado é de outra origem (github.io): ele precisa da
+          // própria origem para carregar os arquivos e o localStorage.
+          quadro.setAttribute('sandbox', 'allow-scripts allow-forms allow-same-origin allow-popups');
+          quadro.setAttribute('src', url);
+        } else {
+          quadro.setAttribute('sandbox', 'allow-scripts allow-forms');
+          quadro.setAttribute('srcdoc', widget.html ?? '');
+        }
         quadro.style
           ..border = '0'
           ..width = '100%'

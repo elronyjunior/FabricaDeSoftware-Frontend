@@ -97,7 +97,7 @@ class _PublicarGithubDialogState extends State<PublicarGithubDialog> {
   bool _desconectando = false;
 
   bool _privado = true;
-  bool _pages = false;
+  bool _pages = true; // Projeto com tela: a prévia no Pages já vem pedida.
   bool _publicando = false;
   String? _erroNome; // 409 nome_em_uso
   String? _erroPublicacao;

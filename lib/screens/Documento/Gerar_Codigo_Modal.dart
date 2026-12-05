@@ -111,7 +111,7 @@ class _ModalGerarCodigoIAState extends State<ModalGerarCodigoIA> {
   // Destino no GitHub
   _Destino _destino = _Destino.sistema;
   bool _privado = true;
-  bool _pages = false;
+  bool _pages = true; // Projeto com tela: a prévia no Pages já vem pedida.
   bool _nomeRepoEditado = false;
   bool _carregandoGithub = true;
   GithubStatus? _githubStatus;
