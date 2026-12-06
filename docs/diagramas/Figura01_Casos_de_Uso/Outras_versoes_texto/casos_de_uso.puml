@@ -1,0 +1,98 @@
+@startuml casos_de_uso
+' Figura 1 - Diagrama de Casos de Uso
+' Abrir em: https://www.planttext.com  ou  https://www.plantuml.com/plantuml
+' (draw.io: Organizar > Inserir > Avançado > PlantUML)
+left to right direction
+skinparam packageStyle rectangle
+skinparam usecase {
+  BackgroundColor #EAF2FB
+  BorderColor #1F4E79
+}
+skinparam usecase<<IA>> {
+  BackgroundColor #EFEAFA
+  BorderColor #5B3A8C
+}
+
+actor "Visitante" as Visitante
+actor "Usuário" as Usuario
+actor "Firebase Auth\n(Google)" as Firebase
+actor "IA Claude\n(Anthropic)" as Claude
+actor "GitHub" as GitHub
+actor "Google Drive,\nDocs e Sheets" as Google
+
+rectangle "Sistema Fábrica de Software" {
+  package "Acesso ao sistema" {
+    usecase "Cadastrar conta" as UC01
+    usecase "Fazer login" as UC02
+    usecase "Recuperar senha" as UC03
+    usecase "Entrar com conta Google" as UC04
+  }
+  package "Projetos" {
+    usecase "Gerenciar projetos" as UC05
+    usecase "Filtrar projetos" as UC06
+    usecase "Criar projeto" as UC07
+    usecase "Levantar requisitos com IA" as UC08 <<IA>>
+    usecase "Gerar diagrama de casos de uso com IA" as UC09 <<IA>>
+    usecase "Estimar orçamento com IA" as UC10 <<IA>>
+    usecase "Visualizar painel do projeto" as UC11
+  }
+  package "Documentos do projeto" {
+    usecase "Gerenciar documentos do projeto" as UC12
+    usecase "Gerar documento com IA" as UC13 <<IA>>
+    usecase "Gerar código-fonte com IA" as UC14 <<IA>>
+    usecase "Visualizar e editar documento" as UC15
+    usecase "Publicar código no GitHub" as UC16
+  }
+  package "Cadastros e equipe" {
+    usecase "Gerenciar clientes" as UC17
+    usecase "Gerenciar usuários" as UC18
+    usecase "Gerenciar tecnologias" as UC19
+    usecase "Gerenciar equipe e recursos" as UC20
+  }
+  package "Treinamentos e testes" {
+    usecase "Gerenciar treinamentos" as UC21
+    usecase "Controlar presença" as UC22
+    usecase "Gerenciar testes do projeto" as UC23
+  }
+  package "Relatórios" {
+    usecase "Consultar relatórios" as UC24
+  }
+}
+
+Visitante --> UC01
+Visitante --> UC02
+Visitante --> UC03
+
+Usuario --> UC05
+Usuario --> UC07
+Usuario --> UC11
+Usuario --> UC12
+Usuario --> UC15
+Usuario --> UC17
+Usuario --> UC18
+Usuario --> UC19
+Usuario --> UC20
+Usuario --> UC21
+Usuario --> UC23
+Usuario --> UC24
+
+UC04 .> UC02 : <<extend>>
+UC06 .> UC05 : <<extend>>
+UC08 .> UC07 : <<extend>>
+UC09 .> UC07 : <<extend>>
+UC10 .> UC07 : <<extend>>
+UC13 .> UC12 : <<extend>>
+UC14 .> UC12 : <<extend>>
+UC16 .> UC15 : <<extend>>
+UC22 .> UC21 : <<extend>>
+
+UC04 -- Firebase
+UC08 -- Claude
+UC09 -- Claude
+UC10 -- Claude
+UC13 -- Claude
+UC14 -- Claude
+UC16 -- GitHub
+UC13 -- Google
+UC22 -- Google
+@enduml

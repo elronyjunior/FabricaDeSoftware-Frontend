@@ -1,0 +1,84 @@
+@startuml classes_codigo_fonte
+' Apêndice C - Classes do código-fonte gerado (conteudo_json do documento Código-Fonte)
+' Abrir em: https://www.planttext.com  ou  https://www.plantuml.com/plantuml
+' (draw.io: Organizar > Inserir > Avançado > PlantUML)
+skinparam classAttributeIconSize 0
+hide circle
+hide empty members
+skinparam class {
+  BackgroundColor #FFFFFF
+  BorderColor #1F4E79
+  BackgroundColor<<json>> #EAF5EA
+  BorderColor<<json>> #2E7D32
+  BackgroundColor<<enumeration>> #FDF1E3
+  BorderColor<<enumeration>> #C77700
+}
+
+class Documento {
+  + id: int?
+  + tipo: String?
+  + ...
+}
+
+class CodigoFonte <<json>> {
+  + titulo: String
+  + stack: List<String>
+  + resumoArquitetura: String
+  + convencoes: List<String>
+  + camadas: List<CamadaCodigo>
+  + arquivos: List<ArquivoCodigo>
+  + repositorio: RepositorioGithub?
+  + geradoEm: DateTime?
+  --
+  + fromJson(json: Map): CodigoFonte
+  + totalArquivos: int
+  + publicado: bool
+}
+
+class CamadaCodigo <<json>> {
+  + nome: String
+  + arquivos: List<String>
+  --
+  + fromJson(json: Map): CamadaCodigo
+}
+
+class RepositorioGithub <<json>> {
+  + url: String
+  + owner: String?
+  + nome: String
+  + branch: String?
+  + commitSha: String?
+  + publicadoEm: DateTime?
+  + pagesUrl: String?
+  + commitsPendentes: List<String>
+  --
+  + fromJson(json: Map): RepositorioGithub
+  + tryParse(json): RepositorioGithub?
+  + comoPublicado(): RepositorioGithub
+  + nomeCompleto: String
+}
+
+class ArquivoCodigo <<json>> {
+  + caminho: String
+  + linguagem: String?
+  + descricao: String?
+  + conteudo: String
+  + status: StatusArquivoCodigo
+  + aviso: String?
+  + erro: String?
+  --
+  + fromJson(json: Map): ArquivoCodigo
+}
+
+enum StatusArquivoCodigo <<enumeration>> {
+  ok
+  truncado
+  falhou
+}
+
+Documento ..> CodigoFonte : «conteudo_json» (documento do tipo Código-Fonte)
+CodigoFonte "1" *-- "0..*" CamadaCodigo : camadas
+CodigoFonte "1" *-- "0..*" ArquivoCodigo : arquivos
+CodigoFonte "1" o-- "0..1" RepositorioGithub : repositorio
+ArquivoCodigo ..> StatusArquivoCodigo
+@enduml

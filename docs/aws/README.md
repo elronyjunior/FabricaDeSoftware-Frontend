@@ -228,7 +228,7 @@ A role não teria `s3:DeleteObject` (um invasor na EC2 não conseguiria apagar b
 
 ### Pontos a melhorar no código (documentados para a equipe do backend)
 
-O detalhamento de cada item (problema, pedido e exemplo) está em [`docs/backend/backend-recursos-quantidade-cobranca.md`](../backend/backend-recursos-quantidade-cobranca.md#aws-ajustes-do-back-pedidos-no-pi-de-computação-em-nuvem-04122026).
+O detalhamento de cada item (problema, pedido e exemplo) está em [`docs/proximos-passos.md`](../proximos-passos.md#aws-ajustes-do-back-pedidos-no-pi-de-computação-em-nuvem-04122026).
 
 - **O token JWT é gravado no log a cada login** (`controllers/auth/authController.js`). Como os logs vão para o CloudWatch, a linha precisa ser removida; registrar só o id do usuário.
 - Os logs não têm nível: o backend usa `console.log` / `console.error` soltos. A proposta é um logger simples que escreve uma linha JSON com `nivel` (`INFO`, `WARN`, `ERROR`), para filtrar no CloudWatch Logs Insights com `filter nivel = "ERROR"`.
