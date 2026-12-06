@@ -1,0 +1,107 @@
+@startuml diagrama_de_atividades
+' Figura 6 - Diagrama de Atividades: criação de projeto
+' Abrir em: https://www.planttext.com  ou  https://www.plantuml.com/plantuml
+' (draw.io: Organizar > Inserir > Avançado > PlantUML)
+skinparam activity {
+  BackgroundColor #EAF2FB
+  BorderColor #1F4E79
+  DiamondBackgroundColor #FFF6E0
+  DiamondBorderColor #C77700
+}
+
+|Usuário|
+start
+:Clicar em **Novo projeto**;
+|Aplicativo (Flutter)|
+:Abrir painel de criação com 5 abas;
+|Usuário|
+:Preencher aba **Informações**: nome, tipo,
+cliente, tecnologias e escopo;
+
+if (Gerar requisitos com IA?) then (sim)
+  |Aplicativo (Flutter)|
+  :Enviar escopo do projeto;
+  |API (Node.js)|
+  :POST /api/ai/gerar-requisitos;
+  |IA Claude|
+  :Gerar lista de requisitos a partir do escopo;
+  |Aplicativo (Flutter)|
+  :Listar requisitos sugeridos para revisão;
+else (não)
+  |Usuário|
+  :Cadastrar requisitos manualmente;
+endif
+|Usuário|
+:Revisar requisitos (pelo menos 1);
+
+if (Gerar diagrama de casos de uso?\n(aba opcional)) then (sim)
+  |Aplicativo (Flutter)|
+  :Solicitar diagrama de casos de uso;
+  |API (Node.js)|
+  :POST /api/ai/gerar-diagrama-caso-uso;
+  |IA Claude|
+  :Gerar diagrama em código Mermaid;
+  |API (Node.js)|
+  :Renderizar imagem do diagrama (mermaid.ink);
+  |Aplicativo (Flutter)|
+  :Exibir diagrama gerado;
+  |Usuário|
+  while (Ajustar o diagrama pelo chat?) is (sim)
+    |API (Node.js)|
+    :POST /api/ai/refinar-diagrama-caso-uso;
+    |IA Claude|
+    :Ajustar diagrama conforme o pedido;
+    |API (Node.js)|
+    :Renderizar imagem do diagrama (mermaid.ink);
+    |Aplicativo (Flutter)|
+    :Exibir diagrama gerado;
+    |Usuário|
+  endwhile (não)
+else (não)
+endif
+
+|Usuário|
+:Montar equipe (pelo menos 1 pessoa) e
+alocar recursos;
+:Definir período e orçamento do projeto;
+
+if (Estimar orçamento com IA?) then (sim)
+  |Aplicativo (Flutter)|
+  :Enviar período e dados do projeto;
+  |API (Node.js)|
+  :POST /api/ai/estimar-orcamento;
+  |IA Claude|
+  :Estimar orçamento do projeto;
+  |Aplicativo (Flutter)|
+  :Preencher orçamento sugerido;
+else (não)
+endif
+
+repeat
+  |Usuário|
+  :Clicar em **Criar projeto**;
+  |Aplicativo (Flutter)|
+  if (Abas obrigatórias preenchidas e válidas?) then (sim)
+    |API (Node.js)|
+    :POST /api/projetos (gravar projeto);
+    :Vincular tecnologias, equipe, recursos e
+    requisitos (tabelas associativas);
+    if (Diagrama de casos de uso foi gerado?) then (sim)
+      :Salvar diagrama como documento do projeto;
+    else (não)
+    endif
+    |Aplicativo (Flutter)|
+    if (Projeto criado com sucesso?) then (sim)
+      :Fechar painel e exibir "Projeto criado!";
+      stop
+    else (não)
+      |Usuário|
+      :Ver aviso de erro e tentar novamente;
+    endif
+  else (não)
+    :Abrir a aba pendente e exibir aviso;
+    |Usuário|
+    :Corrigir os dados da aba indicada;
+  endif
+repeat while (tentar novamente)
+@enduml

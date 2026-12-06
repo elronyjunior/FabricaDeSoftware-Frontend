@@ -1,0 +1,70 @@
+%% Figura 1 - Diagrama de Casos de Uso (versão Mermaid)
+%% O Mermaid não tem diagrama de casos de uso próprio: atores viram nós e casos de uso viram elipses (stadium).
+%% Abrir em: https://mermaid.live
+flowchart LR
+  Visitante(["👤 Visitante"])
+  Usuario(["👤 Usuário"])
+  Firebase(["👤 Firebase Auth (Google)"])
+  Claude(["👤 IA Claude (Anthropic)"])
+  GitHub(["👤 GitHub"])
+  Google(["👤 Google Drive, Docs e Sheets"])
+
+  subgraph Sistema["Sistema Fábrica de Software"]
+    subgraph Acesso["Acesso ao sistema"]
+      UC01(["Cadastrar conta"])
+      UC02(["Fazer login"])
+      UC03(["Recuperar senha"])
+      UC04(["Entrar com conta Google"])
+    end
+    subgraph Projetos["Projetos"]
+      UC05(["Gerenciar projetos"])
+      UC06(["Filtrar projetos"])
+      UC07(["Criar projeto"])
+      UC08(["Levantar requisitos com IA"]):::ia
+      UC09(["Gerar diagrama de casos de uso com IA"]):::ia
+      UC10(["Estimar orçamento com IA"]):::ia
+      UC11(["Visualizar painel do projeto"])
+    end
+    subgraph Docs["Documentos do projeto"]
+      UC12(["Gerenciar documentos do projeto"])
+      UC13(["Gerar documento com IA"]):::ia
+      UC14(["Gerar código-fonte com IA"]):::ia
+      UC15(["Visualizar e editar documento"])
+      UC16(["Publicar código no GitHub"])
+    end
+    subgraph Cadastros["Cadastros e equipe"]
+      UC17(["Gerenciar clientes"])
+      UC18(["Gerenciar usuários"])
+      UC19(["Gerenciar tecnologias"])
+      UC20(["Gerenciar equipe e recursos"])
+    end
+    subgraph TT["Treinamentos e testes"]
+      UC21(["Gerenciar treinamentos"])
+      UC22(["Controlar presença"])
+      UC23(["Gerenciar testes do projeto"])
+    end
+    subgraph Rel["Relatórios"]
+      UC24(["Consultar relatórios"])
+    end
+  end
+
+  Visitante --- UC01 & UC02 & UC03
+  Usuario --- UC05 & UC07 & UC11 & UC12 & UC15 & UC17 & UC18 & UC19 & UC20 & UC21 & UC23 & UC24
+
+  UC04 -. "«extend»" .-> UC02
+  UC06 -. "«extend»" .-> UC05
+  UC08 -. "«extend»" .-> UC07
+  UC09 -. "«extend»" .-> UC07
+  UC10 -. "«extend»" .-> UC07
+  UC13 -. "«extend»" .-> UC12
+  UC14 -. "«extend»" .-> UC12
+  UC16 -. "«extend»" .-> UC15
+  UC22 -. "«extend»" .-> UC21
+
+  UC04 --- Firebase
+  UC08 & UC09 & UC10 & UC13 & UC14 --- Claude
+  UC16 --- GitHub
+  UC13 & UC22 --- Google
+
+  classDef default fill:#EAF2FB,stroke:#1F4E79,color:#000
+  classDef ia fill:#EFEAFA,stroke:#5B3A8C,color:#000

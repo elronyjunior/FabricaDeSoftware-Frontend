@@ -57,7 +57,7 @@ A **Fábrica de Software** centraliza esse ciclo numa única plataforma e usa IA
 
 ## 2. Arquitetura
 
-![Arquitetura do software](docs/diagramas/png/Figura02_Arquitetura.png)
+![Arquitetura do software](docs/diagramas/imagens/Figura02_Arquitetura_do_Software.png)
 
 O app é organizado em camadas:
 
@@ -119,7 +119,7 @@ Plataformas: **Web** (Chrome/Edge), **Android** e **Windows**.
 | Proposta aberta e mudanças ainda não enviadas | Memória do back-end (sessão) | Expira após 2 horas sem uso, no máximo 5 sessões por usuário, e some se o back-end reiniciar. |
 | Versões do código | Banco (`documentos`, tipo Código-Fonte) | As mudanças aceitas e edições manuais viram uma versão nova ao tocar em **Enviar ao GitHub** ou **Salvar versão** (botão laranja com seta). O seletor de versões (ícone de relógio) mostra a atual, a aberta e as que estão no GitHub. |
 | Regras de negócio alteradas pela IA | Banco (`requisitos` e `requisitos_projeto`) | Aparecem na aba **Requisitos** do projeto. Se o requisito é usado por outro projeto, nasce um requisito novo, ligado só a este. |
-| Código no GitHub | Repositório do usuário | **Enviar ao GitHub** (primeira opção do botão com seta) envia um commit `vX.Y.Z` por mudança aceita, em ordem, no mesmo repositório. **Salvar versão** guarda sem enviar; enviar depois as mudanças salvas, uma por commit, depende do back (ver `docs/backend`). Se a sessão for expirar (1h50 sem uso) com mudança não enviada, o app publica sozinho para não perder; sem repositório, salva a versão. |
+| Código no GitHub | Repositório do usuário | **Enviar ao GitHub** (primeira opção do botão com seta) envia um commit `vX.Y.Z` por mudança aceita, em ordem, no mesmo repositório. **Salvar versão** guarda sem enviar; enviar depois as mudanças salvas, uma por commit, depende do back (ver [`docs/proximos-passos.md`](docs/proximos-passos.md)). Se a sessão for expirar (1h50 sem uso) com mudança não enviada, o app publica sozinho para não perder; sem repositório, salva a versão. |
 
 ---
 
@@ -180,16 +180,16 @@ Plataformas: **Web** (Chrome/Edge), **Android** e **Windows**.
 
 ## 8. Diagramas
 
-Os diagramas estão em [`docs/diagramas/`](docs/diagramas) em PNG, [draw.io](docs/diagramas/drawio) (editável no [draw.io Desktop](https://github.com/jgraph/drawio-desktop/releases) ou em [app.diagrams.net](https://app.diagrams.net)) e [Mermaid](docs/diagramas/mermaid) (texto, abre em [mermaid.live](https://mermaid.live)).
+Os diagramas estão em [`docs/diagramas/`](docs/diagramas), uma pasta por figura da monografia, com o arquivo original editável ([draw.io](https://app.diagrams.net) ou [brModelo](https://github.com/chcandido/brModelo/releases)), versões em texto (PlantUML, Mermaid, DBML e SQL) e as imagens em [`docs/diagramas/imagens`](docs/diagramas/imagens). Como abrir cada um está no [`LEIA-ME`](docs/diagramas/LEIA-ME.md). As telas do sistema estão em [`docs/telas/`](docs/telas).
 
 ### Casos de uso
-![Diagrama de casos de uso](docs/diagramas/png/Figura01_Casos_de_Uso.png)
+![Diagrama de casos de uso](docs/diagramas/imagens/Figura01_Diagrama_de_Casos_de_Uso.png)
 
 ### Diagrama de classes (modelos de `lib/models`)
-![Diagrama de classes](docs/diagramas/png/Figura05_Diagrama_de_Classes.png)
+![Diagrama de classes](docs/diagramas/imagens/Figura05_Diagrama_de_Classes.png)
 
 ### Diagrama de atividades — criação de projeto
-![Diagrama de atividades](docs/diagramas/png/Figura06_Diagrama_de_Atividades.png)
+![Diagrama de atividades](docs/diagramas/imagens/Figura06_Diagrama_de_Atividades.png)
 
 Os modelos conceitual e lógico do banco de dados (draw.io e brModelo) estão no repositório do [backend](https://github.com/elronyjunior/FabricaDeSoftware-Backend).
 

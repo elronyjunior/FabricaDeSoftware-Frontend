@@ -1,0 +1,191 @@
+@startchen modelo_conceitual
+left to right direction
+' Figura 3 - Modelo Conceitual (notação de Peter Chen, a mesma do brModelo)
+' Abrir em: https://www.planttext.com  ou  https://www.plantuml.com/plantuml
+' Cardinalidades no formato (mín,máx), como no brModelo.
+
+entity "USUÁRIO" as USUARIO {
+  id <<key>>
+  nome
+  email
+  senha
+  nivel
+  telefone
+  foto_url
+}
+entity "CONEXÃO GITHUB" as CONEXAO_GITHUB {
+  github_user_id
+  github_login
+  access_token_enc
+  scope
+  conectado_em
+  atualizado_em
+}
+entity LOG {
+  id <<key>>
+  nome_tabela
+  nome_campo
+  chave_primaria_registro
+  chave_secundaria_registro
+  tipo_acao
+  valor_antigo
+  valor_novo
+  data_hora
+}
+entity "ENDEREÇO" as ENDERECO {
+  id <<key>>
+  logradouro
+  cep
+  numero
+  bairro
+  cidade
+  estado
+  pais
+  complemento
+}
+entity CLIENTE {
+  id <<key>>
+  razao_social
+  cnpj
+  email
+  telefone
+  setor
+  contato
+  data_criacao
+}
+entity PROJETO {
+  id <<key>>
+  nome_projeto
+  descricao
+  tipo
+  modelo_projeto
+  metodologia
+  escopo
+  data_inicio
+  data_final_previsto
+  data_final
+  complexidade
+  orcamento_estimado
+  data_criacao
+}
+entity TECNOLOGIA {
+  id <<key>>
+  nome
+  categoria
+  descricao
+}
+entity CONTRIBUIDOR {
+  id <<key>>
+  nome
+  email
+  telefone
+  cargo
+  empresa
+  ativo
+}
+entity REQUISITO {
+  id <<key>>
+  tipo
+  descricao
+  observacoes
+}
+entity RECURSO {
+  id <<key>>
+  nome
+  tipo
+  disponivel
+  descricao
+  data_criacao
+}
+entity TREINAMENTO {
+  id <<key>>
+  nome
+  descricao
+  tipo_treinamento
+  data_inicio
+  data_termino
+  duracao_horas
+  instrutor
+}
+entity DOCUMENTO {
+  id <<key>>
+  tipo
+  descricao
+  arquivo_url
+  nome_do_arquivo
+  conteudo_json
+  data_criacao
+  data_aprovacao
+}
+entity TESTE {
+  id <<key>>
+  nome
+  descricao
+  situacao
+}
+
+relationship "possui" as possui_github {
+}
+relationship "registra" as registra {
+}
+relationship "localiza-se" as localiza_se {
+}
+relationship "solicita" as solicita {
+}
+relationship "cria" as cria {
+}
+relationship "é responsável por" as e_responsavel_por {
+}
+relationship "utiliza" as utiliza {
+  data_aprovacao
+}
+relationship "participa" as participa {
+  data_inicio
+  data_fim
+}
+relationship "contém" as contem {
+  codigo_requisito
+  prioridade
+  data_aprovacao
+}
+relationship "aloca" as aloca {
+  custo_hora
+  data_alocacao
+  data_desalocacao
+  quantidade
+  tipo_cobranca
+}
+relationship "possui" as possui_documento {
+}
+relationship "possui" as possui_teste {
+}
+relationship "baseia-se em" as baseia_se_em {
+}
+
+USUARIO -(1,1)- possui_github
+possui_github -(0,1)- CONEXAO_GITHUB
+USUARIO -(0,1)- registra
+registra -(0,N)- LOG
+CLIENTE -(0,N)- localiza_se
+localiza_se -(0,1)- ENDERECO
+CLIENTE -(1,1)- solicita
+solicita -(0,N)- PROJETO
+USUARIO -(1,1)- cria
+cria -(0,N)- PROJETO
+USUARIO -(0,1)- e_responsavel_por
+e_responsavel_por -(0,N)- PROJETO
+PROJETO -(0,N)- utiliza
+utiliza -(0,N)- TECNOLOGIA
+PROJETO -(0,N)- participa
+participa -(1,N)- CONTRIBUIDOR
+PROJETO -(1,N)- contem
+contem -(1,N)- REQUISITO
+PROJETO -(0,N)- aloca
+aloca -(0,N)- RECURSO
+PROJETO -(1,1)- possui_documento
+possui_documento -(0,N)- DOCUMENTO
+PROJETO -(1,1)- possui_teste
+possui_teste -(0,N)- TESTE
+DOCUMENTO -(0,1)- baseia_se_em
+baseia_se_em -(0,N)- TREINAMENTO
+@endchen

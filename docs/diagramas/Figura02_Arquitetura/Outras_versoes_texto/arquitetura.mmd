@@ -1,0 +1,50 @@
+%% Figura 2 - Arquitetura do Software
+%% Abrir em: https://mermaid.live   (draw.io: Organizar > Inserir > Avançado > Mermaid)
+flowchart LR
+  U(["👤 Usuário"])
+
+  subgraph APP["Aplicativo Flutter (Dart) — Web · Android"]
+    direction TB
+    A1["<b>Telas e componentes</b><br/>screens/ · Widgets/ (Material Design)"]
+    A2["<b>Gerência de estado</b><br/>providers/ (pacote provider)"]
+    A3["<b>Serviços HTTP</b><br/>services/ (pacote http) · token JWT salvo<br/>com shared_preferences"]
+    A4["<b>Modelos</b><br/>models/ (fromJson / toJson)"]
+    A1 --> A2 --> A3
+    A3 -. usa .-> A4
+  end
+
+  subgraph API["API REST — Node.js 20 + Express 5 (contêiner Docker)"]
+    direction TB
+    B1["<b>Rotas</b> /api/* (app.js) · CORS · JSON"]
+    B2["<b>Autenticação</b> — middleware authenticateToken (JWT)"]
+    B3["<b>Controllers</b><br/>projetos, clientes, usuários, documentos, requisitos,<br/>tecnologias, recursos, treinamentos, testes,<br/>relatórios, IA, código e GitHub"]
+    B4["<b>Serviços</b><br/>ai/ (Claude, prompts, fila de jobs) · codegen/<br/>documentos/ (Google Docs e Drive) · github/<br/>googleSheetsService (lista de presença)"]
+    B5["<b>Acesso a dados</b> — db.js (node-postgres)"]
+    B1 --> B2 --> B3 --> B4 --> B5
+  end
+
+  DB[("<b>PostgreSQL</b><br/>17 tabelas")]
+
+  subgraph EXT["Serviços externos"]
+    direction TB
+    E1["<b>Anthropic Claude API</b><br/>requisitos, casos de uso, orçamento,<br/>documentos e código-fonte"]
+    E2["<b>Google Drive / Docs / Sheets</b><br/>documentos gerados e lista de presença"]
+    E3["<b>GitHub API</b><br/>OAuth e publicação de repositórios"]
+    E4["<b>mermaid.ink</b><br/>renderização de diagramas (PNG)"]
+    E5["<b>Firebase Authentication</b><br/>login com conta Google"]
+  end
+
+  U -- interage --> A1
+  A3 <-- "HTTPS · REST/JSON<br/>Bearer JWT" --> B1
+  B5 <-- SQL --> DB
+  B4 --> E1 & E2 & E3 & E4 & E5
+  APP -- "firebase_auth (login Google, só Web) —<br/>token trocado por JWT na API" --> E5
+
+  classDef app fill:#EAF2FB,stroke:#1F4E79,color:#000
+  classDef api fill:#EAF5EA,stroke:#2E7D32,color:#000
+  classDef ext fill:#FDF1E3,stroke:#C77700,color:#000
+  classDef db fill:#E3ECF7,stroke:#1F4E79,color:#000
+  class A1,A2,A3 app
+  class B1,B2,B3,B4,B5 api
+  class E1,E2,E3,E4,E5 ext
+  class DB db

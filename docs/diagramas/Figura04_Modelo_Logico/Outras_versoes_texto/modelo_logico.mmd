@@ -1,0 +1,189 @@
+%% Figura 4 - Modelo Lógico / Apêndice A
+%% Abrir em: https://mermaid.live
+erDiagram
+  clientes {
+    bigint id PK
+    varchar(255) razao_social
+    varchar(18) cnpj UK
+    varchar(255) email
+    varchar(20) telefone
+    varchar(100) setor
+    varchar(255) contato
+    timestamptz data_criacao
+    bigint endereco_id FK
+  }
+  contribuidores {
+    bigint id PK
+    varchar(255) nome
+    varchar(255) email UK
+    varchar(20) telefone
+    varchar(100) cargo
+    varchar(255) empresa
+    boolean ativo
+  }
+  contribuidores_projeto {
+    bigint contribuidor_id PK,FK
+    bigint projeto_id PK,FK
+    date data_inicio
+    date data_fim
+  }
+  documentos {
+    bigint id PK
+    varchar(100) tipo
+    text descricao
+    text arquivo_url
+    varchar(255) nome_do_arquivo
+    timestamptz data_criacao
+    timestamptz data_aprovacao
+    bigint projeto_id FK
+    bigint aprovado_por_id FK
+    jsonb conteudo_json
+  }
+  enderecos {
+    bigint id PK
+    varchar(255) logradouro
+    varchar(9) cep
+    varchar(20) numero
+    varchar(100) bairro
+    varchar(100) cidade
+    varchar(2) estado
+    varchar(50) pais
+    text complemento
+  }
+  logs {
+    bigint id PK
+    varchar(100) nome_tabela
+    varchar(100) nome_campo
+    varchar(255) chave_primaria_registro
+    varchar(255) chave_secundaria_registro
+    varchar(10) tipo_acao
+    text valor_antigo
+    text valor_novo
+    timestamptz data_hora
+    bigint modificado_por_id FK
+  }
+  projetos {
+    bigint id PK
+    varchar(255) nome_projeto
+    text descricao
+    varchar(100) modelo_projeto
+    varchar(100) metodologia
+    text escopo
+    date data_inicio
+    date data_final_previsto
+    date data_final
+    complexidade_projeto complexidade
+    numeric(18-2) orcamento_estimado
+    timestamptz data_criacao
+    bigint cliente_id FK
+    bigint responsavel_id FK
+    bigint criado_por_id FK
+    varchar(50) tipo
+  }
+  recursos {
+    bigint id PK
+    varchar(255) nome
+    varchar(100) tipo
+    boolean disponivel
+    text descricao
+    timestamptz data_criacao
+    bigint criado_por_id FK
+  }
+  recursos_projeto {
+    bigint recurso_id PK,FK
+    bigint projeto_id PK,FK
+    numeric(10-2) custo_hora
+    date data_alocacao
+    date data_desalocacao
+    integer quantidade
+    varchar(10) tipo_cobranca
+  }
+  requisitos {
+    bigint id PK
+    varchar(100) tipo
+    text descricao
+    text observacoes
+  }
+  requisitos_projeto {
+    bigint requisito_id PK,FK
+    bigint projeto_id PK,FK
+    varchar(50) codigo_requisito UK
+    prioridade_requisito prioridade
+    timestamptz data_aprovacao
+    bigint aprovado_por_id FK
+    bigint criado_por_id FK
+  }
+  tecnologias {
+    bigint id PK
+    varchar(255) nome
+    varchar(100) categoria
+    text descricao
+  }
+  tecnologias_projeto {
+    bigint tecnologia_id PK,FK
+    bigint projeto_id PK,FK
+    timestamptz data_aprovacao
+    bigint aprovado_por_id FK
+  }
+  testes {
+    bigint id PK
+    varchar(255) nome
+    text descricao
+    bigint projeto_id FK
+    varchar(50) situacao
+  }
+  treinamentos {
+    bigint id PK
+    varchar(255) nome
+    text descricao
+    varchar(100) tipo_treinamento
+    timestamptz data_inicio
+    timestamptz data_termino
+    integer duracao_horas
+    varchar(255) instrutor
+    bigint projeto_id FK
+    bigint criado_por_id FK
+    bigint documento_id FK
+  }
+  usuarios {
+    bigint id PK
+    varchar(255) nome
+    varchar(255) email UK
+    text senha
+    nivel_usuario nivel
+    varchar(20) telefone
+    text foto_url
+  }
+  usuario_github {
+    bigint usuario_id PK,FK
+    bigint github_user_id
+    varchar(255) github_login
+    text access_token_enc
+    text scope
+    timestamptz conectado_em
+    timestamptz atualizado_em
+  }
+  enderecos |o--o{ clientes : "endereco_id"
+  contribuidores ||--o{ contribuidores_projeto : "contribuidor_id"
+  projetos ||--o{ contribuidores_projeto : "projeto_id"
+  projetos ||--o{ documentos : "projeto_id"
+  usuarios |o--o{ documentos : "aprovado_por_id"
+  usuarios |o--o{ logs : "modificado_por_id"
+  clientes ||--o{ projetos : "cliente_id"
+  usuarios |o--o{ projetos : "responsavel_id"
+  usuarios ||--o{ projetos : "criado_por_id"
+  usuarios |o--o{ recursos : "criado_por_id"
+  recursos ||--o{ recursos_projeto : "recurso_id"
+  projetos ||--o{ recursos_projeto : "projeto_id"
+  requisitos ||--o{ requisitos_projeto : "requisito_id"
+  projetos ||--o{ requisitos_projeto : "projeto_id"
+  usuarios |o--o{ requisitos_projeto : "aprovado_por_id"
+  usuarios |o--o{ requisitos_projeto : "criado_por_id"
+  tecnologias ||--o{ tecnologias_projeto : "tecnologia_id"
+  projetos ||--o{ tecnologias_projeto : "projeto_id"
+  usuarios |o--o{ tecnologias_projeto : "aprovado_por_id"
+  projetos ||--o{ testes : "projeto_id"
+  projetos ||--o{ treinamentos : "projeto_id"
+  usuarios |o--o{ treinamentos : "criado_por_id"
+  documentos |o--o{ treinamentos : "documento_id"
+  usuarios ||--o| usuario_github : "usuario_id"

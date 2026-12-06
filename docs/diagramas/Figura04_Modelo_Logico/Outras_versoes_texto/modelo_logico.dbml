@@ -1,0 +1,242 @@
+// Figura 4 - Modelo Lógico / Apêndice A
+// Abrir em: https://dbdiagram.io  (apague o exemplo do editor e cole este conteúdo)
+// Gerado a partir de FabricaDeSoftware-Backend/db/schema.sql
+
+Enum complexidade_projeto {
+  baixa
+  media
+  alta
+}
+
+Enum prioridade_requisito {
+  baixa
+  media
+  alta
+  critica
+}
+
+Enum nivel_usuario {
+  USUARIO
+  MASTER
+  ADMINISTRADOR
+}
+
+Table clientes {
+  id bigint [pk]
+  razao_social varchar(255) [not null]
+  cnpj varchar(18) [not null, unique]
+  email varchar(255) [not null]
+  telefone varchar(20)
+  setor varchar(100)
+  contato varchar(255)
+  data_criacao timestamptz [default: `now()`]
+  endereco_id bigint
+}
+
+Table contribuidores {
+  id bigint [pk]
+  nome varchar(255) [not null]
+  email varchar(255) [not null, unique]
+  telefone varchar(20)
+  cargo varchar(100)
+  empresa varchar(255)
+  ativo boolean [default: true]
+}
+
+Table contribuidores_projeto {
+  contribuidor_id bigint [not null]
+  projeto_id bigint [not null]
+  data_inicio date [not null]
+  data_fim date
+
+  indexes {
+    (contribuidor_id, projeto_id) [pk]
+  }
+}
+
+Table documentos {
+  id bigint [pk]
+  tipo varchar(100)
+  descricao text
+  arquivo_url text [not null]
+  nome_do_arquivo varchar(255) [not null]
+  data_criacao timestamptz [default: `now()`]
+  data_aprovacao timestamptz
+  projeto_id bigint [not null]
+  aprovado_por_id bigint
+  conteudo_json jsonb
+}
+
+Table enderecos {
+  id bigint [pk]
+  logradouro varchar(255) [not null]
+  cep varchar(9) [not null]
+  numero varchar(20)
+  bairro varchar(100)
+  cidade varchar(100) [not null]
+  estado varchar(2) [not null]
+  pais varchar(50) [not null]
+  complemento text
+}
+
+Table logs {
+  id bigint [pk]
+  nome_tabela varchar(100) [not null]
+  nome_campo varchar(100)
+  chave_primaria_registro varchar(255) [not null]
+  chave_secundaria_registro varchar(255)
+  tipo_acao varchar(10) [not null]
+  valor_antigo text
+  valor_novo text
+  data_hora timestamptz [default: `now()`]
+  modificado_por_id bigint
+}
+
+Table projetos {
+  id bigint [pk]
+  nome_projeto varchar(255) [not null]
+  descricao text
+  modelo_projeto varchar(100)
+  metodologia varchar(100)
+  escopo text
+  data_inicio date
+  data_final_previsto date
+  data_final date
+  complexidade complexidade_projeto
+  orcamento_estimado numeric(18,2)
+  data_criacao timestamptz [default: `now()`]
+  cliente_id bigint [not null]
+  responsavel_id bigint
+  criado_por_id bigint [not null]
+  tipo varchar(50) [default: 'OUTROS']
+}
+
+Table recursos {
+  id bigint [pk]
+  nome varchar(255) [not null]
+  tipo varchar(100) [not null]
+  disponivel boolean [default: true]
+  descricao text
+  data_criacao timestamptz [default: `now()`]
+  criado_por_id bigint
+}
+
+Table recursos_projeto {
+  recurso_id bigint [not null]
+  projeto_id bigint [not null]
+  custo_hora numeric(10,2)
+  data_alocacao date [not null]
+  data_desalocacao date
+  quantidade integer [not null, default: 1, note: '>= 1']
+  tipo_cobranca varchar(10) [not null, default: 'hora', note: 'hora, mes ou unico']
+
+  indexes {
+    (recurso_id, projeto_id) [pk]
+  }
+}
+
+Table requisitos {
+  id bigint [pk]
+  tipo varchar(100) [not null]
+  descricao text [not null]
+  observacoes text
+}
+
+Table requisitos_projeto {
+  requisito_id bigint [not null]
+  projeto_id bigint [not null]
+  codigo_requisito varchar(50) [unique]
+  prioridade prioridade_requisito
+  data_aprovacao timestamptz
+  aprovado_por_id bigint
+  criado_por_id bigint
+
+  indexes {
+    (requisito_id, projeto_id) [pk]
+  }
+}
+
+Table tecnologias {
+  id bigint [pk]
+  nome varchar(255) [not null]
+  categoria varchar(100)
+  descricao text
+}
+
+Table tecnologias_projeto {
+  tecnologia_id bigint [not null]
+  projeto_id bigint [not null]
+  data_aprovacao timestamptz
+  aprovado_por_id bigint
+
+  indexes {
+    (tecnologia_id, projeto_id) [pk]
+  }
+}
+
+Table testes {
+  id bigint [pk]
+  nome varchar(255) [not null]
+  descricao text
+  projeto_id bigint [not null]
+  situacao varchar(50) [default: 'pendente']
+}
+
+Table treinamentos {
+  id bigint [pk]
+  nome varchar(255) [not null]
+  descricao text
+  tipo_treinamento varchar(100)
+  data_inicio timestamptz
+  data_termino timestamptz
+  duracao_horas integer
+  instrutor varchar(255)
+  projeto_id bigint [not null]
+  criado_por_id bigint
+  documento_id bigint
+}
+
+Table usuarios {
+  id bigint [pk]
+  nome varchar(255) [not null]
+  email varchar(255) [not null, unique]
+  senha text
+  nivel nivel_usuario [not null]
+  telefone varchar(20)
+  foto_url text
+}
+
+Table usuario_github {
+  usuario_id bigint [pk]
+  github_user_id bigint [not null]
+  github_login varchar(255) [not null]
+  access_token_enc text [not null]
+  scope text
+  conectado_em timestamptz [not null, default: `now()`]
+  atualizado_em timestamptz [not null, default: `now()`]
+}
+
+Ref: clientes.endereco_id > enderecos.id
+Ref: contribuidores_projeto.contribuidor_id > contribuidores.id
+Ref: contribuidores_projeto.projeto_id > projetos.id
+Ref: documentos.projeto_id > projetos.id
+Ref: documentos.aprovado_por_id > usuarios.id
+Ref: logs.modificado_por_id > usuarios.id
+Ref: projetos.cliente_id > clientes.id
+Ref: projetos.responsavel_id > usuarios.id
+Ref: projetos.criado_por_id > usuarios.id
+Ref: recursos.criado_por_id > usuarios.id
+Ref: recursos_projeto.recurso_id > recursos.id
+Ref: recursos_projeto.projeto_id > projetos.id
+Ref: requisitos_projeto.requisito_id > requisitos.id
+Ref: requisitos_projeto.projeto_id > projetos.id
+Ref: requisitos_projeto.aprovado_por_id > usuarios.id
+Ref: requisitos_projeto.criado_por_id > usuarios.id
+Ref: tecnologias_projeto.tecnologia_id > tecnologias.id
+Ref: tecnologias_projeto.projeto_id > projetos.id
+Ref: tecnologias_projeto.aprovado_por_id > usuarios.id
+Ref: testes.projeto_id > projetos.id
+Ref: treinamentos.projeto_id > projetos.id
+Ref: treinamentos.criado_por_id > usuarios.id
+Ref: treinamentos.documento_id > documentos.id
+Ref: usuario_github.usuario_id - usuarios.id

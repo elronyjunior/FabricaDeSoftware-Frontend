@@ -1,0 +1,337 @@
+@startuml diagrama_de_classes
+' Figura 5 / Apêndice B - Diagrama de Classes (modelos do aplicativo Flutter)
+' Abrir em: https://www.planttext.com  ou  https://www.plantuml.com/plantuml
+' (draw.io: Organizar > Inserir > Avançado > PlantUML)
+skinparam classAttributeIconSize 0
+hide circle
+hide empty members
+skinparam class {
+  BackgroundColor #FFFFFF
+  BorderColor #1F4E79
+  BackgroundColor<<json>> #EAF5EA
+  BorderColor<<json>> #2E7D32
+  BackgroundColor<<enumeration>> #FDF1E3
+  BorderColor<<enumeration>> #C77700
+}
+
+class Usuario {
+  + id: int?
+  + nome: String
+  + email: String
+  + nivel: String?
+  + telefone: String?
+  + senha: String?
+  + fotoUrl: String?
+  --
+  + fromJson(json: Map): Usuario
+  + toJson(): Map<String, dynamic>
+}
+
+class Log {
+  + id: int?
+  + nomeTabela: String
+  + nomeCampo: String?
+  + chavePrimariaRegistro: String
+  + chaveSecundariaRegistro: String?
+  + tipoAcao: String
+  + valorAntigo: String?
+  + valorNovo: String?
+  + dataHora: DateTime?
+  + modificadoPorId: int?
+  --
+  + fromJson(json: Map): Log
+  + toJson(): Map<String, dynamic>
+  + copyWith(...): Log
+}
+
+class Endereco {
+  + id: int?
+  + logradouro: String
+  + cep: String
+  + numero: String?
+  + bairro: String?
+  + cidade: String
+  + estado: String
+  + pais: String
+  + complemento: String?
+  --
+  + fromJson(json: Map): Endereco
+  + toJson(): Map<String, dynamic>
+  + copyWith(...): Endereco
+}
+
+class Cliente {
+  + id: int?
+  + razaoSocial: String
+  + cnpj: String
+  + email: String
+  + telefone: String?
+  + setor: String?
+  + contato: String?
+  + dataCriacao: DateTime?
+  + enderecoId: int?
+  --
+  + fromJson(json: Map): Cliente
+  + toJson(): Map<String, dynamic>
+  + copyWith(...): Cliente
+}
+
+class Projeto {
+  + id: int?
+  + nomeProjeto: String
+  + descricao: String?
+  + tipo: String?
+  + modeloProjeto: String?
+  + metodologia: String?
+  + escopo: String?
+  + dataInicio: DateTime?
+  + dataFinalPrevisto: DateTime?
+  + dataFinal: DateTime?
+  + complexidade: ComplexidadeProjeto?
+  + orcamentoEstimado: double?
+  + dataCriacao: DateTime?
+  + clienteId: int
+  + clienteNome: String?
+  + responsavelId: int?
+  + criadoPorId: int
+  --
+  + fromJson(json: Map): Projeto
+  + toJson(): Map<String, dynamic>
+}
+
+class TecnologiaProjeto {
+  + tecnologiaId: int
+  + projetoId: int
+  + dataAprovacao: DateTime?
+  + aprovadoPorId: int?
+  --
+  + fromJson(json: Map): TecnologiaProjeto
+  + toJson(): Map<String, dynamic>
+  + copyWith(...): TecnologiaProjeto
+}
+
+class Tecnologia {
+  + id: int?
+  + nome: String
+  + categoria: String?
+  + descricao: String?
+  --
+  + fromJson(json: Map): Tecnologia
+  + toJson(): Map<String, dynamic>
+  + copyWith(...): Tecnologia
+}
+
+class RequisitoProjeto {
+  + requisitoId: int
+  + projetoId: int
+  + codigoRequisito: String?
+  + prioridade: PrioridadeRequisito?
+  + dataAprovacao: DateTime?
+  + aprovadoPorId: int?
+  + criadoPorId: int?
+  --
+  + fromJson(json: Map): RequisitoProjeto
+  + toJson(): Map<String, dynamic>
+  + copyWith(...): RequisitoProjeto
+}
+
+class Requisito {
+  + id: int?
+  + tipo: String
+  + descricao: String
+  + observacoes: String?
+  --
+  + fromJson(json: Map): Requisito
+  + toJson(): Map<String, dynamic>
+  + copyWith(...): Requisito
+}
+
+class RecursoProjeto {
+  + recursoId: int
+  + projetoId: int
+  + custoHora: double?
+  + dataAlocacao: DateTime
+  + dataDesalocacao: DateTime?
+  + quantidade: int
+  + cobranca: CobrancaRecurso
+  --
+  + fromJson(json: Map): RecursoProjeto
+  + toJson(): Map<String, dynamic>
+  + copyWith(...): RecursoProjeto
+}
+
+class Recurso {
+  + id: int?
+  + nome: String
+  + tipo: String
+  + disponivel: bool
+  + descricao: String?
+  + dataCriacao: DateTime?
+  + criadoPorId: int?
+  --
+  + fromJson(json: Map): Recurso
+  + toJson(): Map<String, dynamic>
+  + copyWith(...): Recurso
+}
+
+class Teste {
+  + id: int?
+  + nome: String
+  + descricao: String?
+  + projetoId: int
+  + situacao: String
+  --
+  + fromJson(json: Map): Teste
+  + toJson(): Map<String, dynamic>
+  + copyWith(...): Teste
+}
+
+class Contribuidor {
+  + id: int?
+  + nome: String
+  + email: String
+  + cargo: String?
+  + empresa: String?
+  + ativo: bool
+  --
+  + fromJson(json: Map): Contribuidor
+  + toJson(): Map<String, dynamic>
+}
+
+class ContribuidorProjeto {
+  + id: int?
+  + projetoId: int
+  + contribuidorId: int
+  + dataInicio: String?
+  --
+  + fromJson(json: Map): ContribuidorProjeto
+  + toJson(): Map<String, dynamic>
+}
+
+class Treinamento {
+  + id: int?
+  + nome: String
+  + descricao: String?
+  + tipoTreinamento: String?
+  + dataInicio: DateTime?
+  + dataTermino: DateTime?
+  + duracaoHoras: int?
+  + instrutor: String?
+  + projetoId: int
+  + criadoPorId: int?
+  + documentoId: int?
+  --
+  + fromJson(json: Map): Treinamento
+  + toJson(): Map<String, dynamic>
+  + copyWith(...): Treinamento
+}
+
+class Documento {
+  + id: int?
+  + tipo: String?
+  + descricao: String?
+  + arquivoUrl: String
+  + nomeDoArquivo: String
+  + dataCriacao: DateTime?
+  + dataAprovacao: DateTime?
+  + projetoId: int
+  + aprovadoPorId: int?
+  --
+  + fromJson(json: Map): Documento
+  + toJson(): Map<String, dynamic>
+  + copyWith(...): Documento
+}
+
+class DocumentoMetadata <<json>> {
+  + projeto: String?
+  + autor: String?
+  + objetivo: String?
+  --
+  + fromJson(json: Map): DocumentoMetadata
+  + toJson(): Map<String, dynamic>
+}
+
+class DocumentoConteudo <<json>> {
+  + titulo: String
+  + tipoDocumento: String?
+  + versao: String?
+  + metadata: DocumentoMetadata
+  + sumarioExecutivo: String?
+  + secoes: List<SecaoDocumento>
+  + tabelas: List<TabelaDocumento>
+  + conclusao: String?
+  --
+  + fromJson(json: Map): DocumentoConteudo
+  + toJson(): Map<String, dynamic>
+  + buscarPorLocalId(id: int): SecaoDocumento?
+  + adicionarSecaoIrma(id: int): void
+  + adicionarSubsecao(id: int): void
+  + removerSecao(id: int): void
+}
+
+class SecaoDocumento <<json>> {
+  + titulo: String
+  + nivel: int
+  + conteudo: String
+  + itens: List<String>
+  + subsecoes: List<SecaoDocumento>
+  + localId: int
+  --
+  + fromJson(json: Map): SecaoDocumento
+  + toJson(): Map<String, dynamic>
+}
+
+class TabelaDocumento <<json>> {
+  + titulo: String?
+  + cabecalhos: List<String>
+  + linhas: List<List<String>>
+  --
+  + fromJson(json: Map): TabelaDocumento
+  + toJson(): Map<String, dynamic>
+}
+
+enum ComplexidadeProjeto <<enumeration>> {
+  baixa
+  media
+  alta
+}
+
+enum PrioridadeRequisito <<enumeration>> {
+  baixa
+  media
+  alta
+  critica
+}
+
+enum CobrancaRecurso <<enumeration>> {
+  hora
+  mes
+  unico
+}
+
+Usuario "0..1" -- "0..*" Log : modificadoPor
+Usuario "1" -- "0..*" Projeto : criadoPor
+Usuario "0..1" -- "0..*" Projeto : responsavel
+Endereco "0..1" -- "0..*" Cliente
+Cliente "1" -- "0..*" Projeto
+Projeto "1" -- "0..*" TecnologiaProjeto
+Tecnologia "1" -- "0..*" TecnologiaProjeto
+Projeto "1" -- "0..*" RequisitoProjeto
+Requisito "1" -- "0..*" RequisitoProjeto
+Projeto "1" -- "0..*" RecursoProjeto
+Recurso "1" -- "0..*" RecursoProjeto
+Projeto "1" -- "0..*" Teste
+Contribuidor "1" -- "0..*" ContribuidorProjeto
+Projeto "1" -- "0..*" ContribuidorProjeto
+Projeto "1" -- "0..*" Treinamento
+Projeto "1" -- "0..*" Documento
+Documento "0..1" -- "0..*" Treinamento
+Projeto ..> ComplexidadeProjeto
+RequisitoProjeto ..> PrioridadeRequisito
+RecursoProjeto ..> CobrancaRecurso
+Documento ..> DocumentoConteudo : «conteudo_json»
+DocumentoConteudo "1" *-- "1" DocumentoMetadata
+DocumentoConteudo "1" *-- "0..*" SecaoDocumento
+SecaoDocumento "1" *-- "0..*" SecaoDocumento : subsecoes
+DocumentoConteudo "1" *-- "0..*" TabelaDocumento
+@enduml
