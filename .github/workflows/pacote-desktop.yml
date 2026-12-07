@@ -25,6 +25,17 @@ on:
         required: false
         type: string
         default: ''
+  # Nos PRs que mexem no app de desktop: só compila e gera os artefatos.
+  pull_request:
+    paths:
+      - 'instalador/**'
+      - 'lib/instalador/**'
+      - 'lib/main.dart'
+      - 'pubspec.yaml'
+      - 'windows/**'
+      - 'macos/**'
+      - 'linux/**'
+      - '.github/workflows/pacote-desktop.yml'
   workflow_dispatch:
     inputs:
       tag:
@@ -42,6 +53,10 @@ on:
 
 permissions:
   contents: write
+
+concurrency:
+  group: pacote-desktop-${{ github.ref }}-${{ inputs.tag }}
+  cancel-in-progress: true
 
 env:
   FLUTTER_VERSION: '3.35.7'
@@ -61,7 +76,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ inputs.tag }}
-          REF_FRONT: ${{ inputs.ref_front }}
+          # Num PR, o front é o próprio código do PR.
+          REF_FRONT: ${{ inputs.ref_front || github.event.pull_request.head.sha }}
           REF_BACK: ${{ inputs.ref_back }}
         run: |
           ultima() { gh release view -R "$1" --json tagName -q .tagName 2>/dev/null || echo main; }
