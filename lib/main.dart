@@ -25,15 +25,23 @@ import 'screens/Gerenciar_Projetos/Gerenciar_projetos.dart';
 
 import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
-void main() async { 
-  
-  // --- MUDANÇA 2: Garanta que o Flutter está pronto
-  WidgetsFlutterBinding.ensureInitialized(); 
+// Desktop: assistente de instalação/desinstalação. Web: lê o endereço da API.
+import 'instalador/entrada_web.dart'
+    if (dart.library.io) 'instalador/entrada_io.dart';
 
-  // --- MUDANÇA 3: Inicialize o Firebase
-  await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
-  );
+void main(List<String> args) async {
+  // --- MUDANÇA 2: Garanta que o Flutter está pronto
+  WidgetsFlutterBinding.ensureInitialized();
+
+  // --- MUDANÇA 3: Inicialize o Firebase. No Linux não existe Firebase:
+  // o app abre sem ele (só o login com Google fica indisponível).
+  try {
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
+  } catch (e) {
+    debugPrint('Firebase indisponível nesta plataforma: $e');
+  }
 
   // Tema salvo (claro/escuro) antes de desenhar a primeira tela.
   await TemaApp.carregar();
@@ -41,7 +49,14 @@ void main() async {
   // Token recusado pelo servidor: sai da conta e volta ao login.
   BaseApiService.aoSessaoExpirada = tratarSessaoExpirada;
 
-  // Seu código original
+  // Primeira abertura no desktop: o assistente instala o servidor e só
+  // depois abre o sistema.
+  if (await iniciarInstalador(args, abrirApp)) return;
+  abrirApp();
+}
+
+/// Abre o sistema (login, projetos...).
+void abrirApp() {
   runApp(
     MultiProvider(
       providers:[

@@ -8,7 +8,7 @@ import 'package:http/http.dart' as http;
 
 import '../helpers/http_falso.dart';
 
-const _base = '${ApiConfig.baseUrl}/ai/gerar-codigo';
+final _base = '${ApiConfig.baseUrl}/ai/gerar-codigo';
 
 /// Serviço com polling acelerado (1 ms) para os testes não esperarem 2 s.
 CodigoService _servico({

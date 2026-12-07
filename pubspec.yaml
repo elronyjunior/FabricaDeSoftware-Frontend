@@ -43,6 +43,7 @@ dependencies:
   # Importar lista de participantes (.docx é um zip; seletor de arquivo na web)
   archive: ^4.0.9
   web: ^1.1.1
+  file_selector: ^1.1.0
 
 dev_dependencies:
   flutter_test:

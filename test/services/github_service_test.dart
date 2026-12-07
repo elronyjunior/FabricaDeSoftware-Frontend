@@ -6,7 +6,7 @@ import 'package:http/http.dart' as http;
 
 import '../helpers/http_falso.dart';
 
-const _base = ApiConfig.baseUrl;
+final _base = ApiConfig.baseUrl;
 
 Map<String, dynamic> _repositorioPublicado() => {
       'url': 'https://github.com/maria/loja-virtual',

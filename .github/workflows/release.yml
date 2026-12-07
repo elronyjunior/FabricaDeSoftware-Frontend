@@ -1,7 +1,8 @@
 name: Release
 
 # Ao criar uma tag de versão (ex.: git tag v1.4.0 && git push origin v1.4.0),
-# compila o app e cria um Release no GitHub com o APK e o site em .zip.
+# compila o app e cria um Release no GitHub com o APK, o site em .zip e o
+# app de desktop (Windows/macOS/Linux) já com o servidor (back-end) dentro.
 on:
   push:
     tags: ['v*']
@@ -64,3 +65,12 @@ jobs:
           tag_name: ${{ github.event.inputs.tag || github.ref_name }}
           generate_release_notes: true
           files: dist/*
+
+  # App de desktop (Windows, macOS, Linux) com o servidor dentro. Usa a
+  # última release do back-end (ou a main, se ainda não houver).
+  desktop:
+    needs: release
+    uses: ./.github/workflows/pacote-desktop.yml
+    with:
+      tag: ${{ github.event.inputs.tag || github.ref_name }}
+      ref_front: ${{ github.event.inputs.tag || github.ref_name }}
