@@ -159,11 +159,11 @@ jobs:
           repository: ${{ env.REPO_FRONT }}
           ref: ${{ needs.versoes.outputs.front }}
 
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: servidor
           path: _servidor
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: site
           path: _site
@@ -249,12 +249,12 @@ jobs:
     if: inputs.tag != ''
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: pacote-*
           merge-multiple: true
           path: dist
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: servidor
           path: _servidor
