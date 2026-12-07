@@ -36,6 +36,7 @@ on:
       - 'macos/**'
       - 'linux/**'
       - '.github/workflows/pacote-desktop.yml'
+      - '.github/workflows/release.yml'
   workflow_dispatch:
     inputs:
       tag:
@@ -143,7 +144,7 @@ jobs:
       matrix:
         include:
           - so: windows
-            runner: windows-latest
+            runner: windows-2022  # VS 2022 (o windows-latest traz um VS que o Flutter 3.35 não reconhece)
           - so: macos
             runner: macos-latest
           - so: linux
