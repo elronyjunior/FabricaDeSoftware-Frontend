@@ -6,7 +6,7 @@ import 'package:http/http.dart' as http;
 
 import '../helpers/http_falso.dart';
 
-const _base = ApiConfig.baseUrl;
+final _base = ApiConfig.baseUrl;
 
 RefatoracaoService _servico() => RefatoracaoService(intervaloPolling: const Duration(milliseconds: 1));
 

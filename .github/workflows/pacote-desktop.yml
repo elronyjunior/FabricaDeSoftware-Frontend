@@ -1,0 +1,270 @@
+name: Pacote desktop
+
+# Gera o app de desktop (Windows, macOS e Linux) já com o servidor dentro:
+# cada pacote leva o código do back-end (servidor/) e a versão web (site/),
+# e o assistente de instalação do app cria tudo (Docker local ou AWS).
+#
+# É chamado pelo release.yml deste repositório E pelo release.yml do
+# back-end. Quem chama passa a sua própria tag: os arquivos entram no
+# release de quem chamou. A outra metade vem da última release do outro
+# repositório (ou da main, se ainda não houver release).
+on:
+  workflow_call:
+    inputs:
+      tag:
+        description: Release (no repositório que chamou) que recebe os arquivos
+        required: true
+        type: string
+      ref_front:
+        description: Tag/branch do front (vazio = última release)
+        required: false
+        type: string
+        default: ''
+      ref_back:
+        description: Tag/branch do back (vazio = última release)
+        required: false
+        type: string
+        default: ''
+  # Nos PRs que mexem no app de desktop: só compila e gera os artefatos.
+  pull_request:
+    paths:
+      - 'instalador/**'
+      - 'lib/instalador/**'
+      - 'lib/main.dart'
+      - 'pubspec.yaml'
+      - 'windows/**'
+      - 'macos/**'
+      - 'linux/**'
+      - '.github/workflows/pacote-desktop.yml'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Release que recebe os arquivos (vazio = só gerar os artefatos)
+        required: false
+        default: ''
+      ref_front:
+        description: Tag/branch do front (vazio = última release)
+        required: false
+        default: ''
+      ref_back:
+        description: Tag/branch do back (vazio = última release)
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pacote-desktop-${{ github.ref }}-${{ inputs.tag }}
+  cancel-in-progress: true
+
+env:
+  FLUTTER_VERSION: '3.35.7'
+  REPO_FRONT: elronyjunior/FabricaDeSoftware-Frontend
+  REPO_BACK: elronyjunior/FabricaDeSoftware-Backend
+
+jobs:
+  versoes:
+    name: Versões do front e do back
+    runs-on: ubuntu-latest
+    outputs:
+      front: ${{ steps.v.outputs.front }}
+      back: ${{ steps.v.outputs.back }}
+      versao: ${{ steps.v.outputs.versao }}
+    steps:
+      - id: v
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+          # Num PR, o front é o próprio código do PR.
+          REF_FRONT: ${{ inputs.ref_front || github.event.pull_request.head.sha }}
+          REF_BACK: ${{ inputs.ref_back }}
+        run: |
+          ultima() { gh release view -R "$1" --json tagName -q .tagName 2>/dev/null || echo main; }
+          front="${REF_FRONT:-$(ultima "$REPO_FRONT")}"
+          back="${REF_BACK:-$(ultima "$REPO_BACK")}"
+          versao="${TAG:-dev}"; versao="${versao#v}"
+          echo "front=$front" >> "$GITHUB_OUTPUT"
+          echo "back=$back" >> "$GITHUB_OUTPUT"
+          echo "versao=$versao" >> "$GITHUB_OUTPUT"
+          echo "Front: $front | Back: $back | Versão do pacote: $versao"
+
+  servidor:
+    name: Servidor e site
+    needs: versoes
+    runs-on: ubuntu-latest
+    steps:
+      - name: Código do front
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.REPO_FRONT }}
+          ref: ${{ needs.versoes.outputs.front }}
+
+      - name: Código do back
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.REPO_BACK }}
+          ref: ${{ needs.versoes.outputs.back }}
+          path: _back
+
+      - name: Preparar o servidor (sem .env)
+        run: bash instalador/preparar-servidor.sh _back _servidor
+
+      - name: Configurar Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      # O endereço real da API é lido do configuracao.json que o assistente
+      # publica no bucket; /api é o padrão quando o site e a API dividem o
+      # mesmo domínio (CloudFront).
+      - name: Versão web
+        run: |
+          flutter pub get
+          flutter build web --release --dart-define=API_URL=/api
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: servidor
+          path: _servidor
+          include-hidden-files: true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: site
+          path: build/web
+
+  desktop:
+    name: App ${{ matrix.so }}
+    needs: [versoes, servidor]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - so: windows
+            runner: windows-latest
+          - so: macos
+            runner: macos-latest
+          - so: linux
+            runner: ubuntu-latest
+    runs-on: ${{ matrix.runner }}
+    env:
+      VERSAO: ${{ needs.versoes.outputs.versao }}
+    steps:
+      - name: Código do front
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.REPO_FRONT }}
+          ref: ${{ needs.versoes.outputs.front }}
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: servidor
+          path: _servidor
+      - uses: actions/download-artifact@v4
+        with:
+          name: site
+          path: _site
+
+      - name: Dependências do Linux
+        if: matrix.so == 'linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libstdc++-12-dev
+
+      - name: Configurar Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          channel: stable
+          cache: true
+
+      - name: Compilar
+        shell: bash
+        run: |
+          flutter config --enable-${{ matrix.so }}-desktop
+          flutter pub get
+          flutter build ${{ matrix.so }} --release
+
+      - name: Empacotar (Windows)
+        if: matrix.so == 'windows'
+        shell: pwsh
+        run: |
+          $rel = "build\windows\x64\runner\Release"
+          Copy-Item -Recurse _servidor "$rel\servidor"
+          Copy-Item -Recurse _site "$rel\site"
+          # Runtime do Visual C++ junto do app (nem todo Windows tem).
+          foreach ($dll in 'msvcp140.dll','vcruntime140.dll','vcruntime140_1.dll') {
+            Copy-Item "$env:WINDIR\System32\$dll" $rel
+          }
+          if (-not (Test-Path "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe")) {
+            choco install innosetup -y --no-progress
+          }
+          New-Item -ItemType Directory -Force dist | Out-Null
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" `
+            "/DVersao=$env:VERSAO" "/DOrigem=$((Resolve-Path $rel).Path)" `
+            "/DSaida=$((Resolve-Path dist).Path)" instalador\windows\fabrica.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Get-ChildItem dist
+
+      - name: Empacotar (macOS)
+        if: matrix.so == 'macos'
+        run: |
+          APP="pacote/Fábrica de Software.app"
+          mkdir -p pacote dist
+          cp -R build/macos/Build/Products/Release/fabrica_software_app.app "$APP"
+          cp -R _servidor "$APP/Contents/Resources/servidor"
+          cp -R _site "$APP/Contents/Resources/site"
+          # Assinatura ad-hoc (sem conta paga da Apple): o pacote mudou.
+          codesign --force --deep --sign - "$APP"
+          cp instalador/macos/*.command pacote/
+          chmod +x pacote/*.command
+          ln -s /Applications pacote/Aplicativos
+          hdiutil create -volname "Fábrica de Software" -srcfolder pacote \
+            -ov -format UDZO "dist/FabricaDeSoftware-macOS-$VERSAO.dmg"
+
+      - name: Empacotar (Linux)
+        if: matrix.so == 'linux'
+        run: |
+          B=build/linux/x64/release/bundle
+          cp -r _servidor "$B/servidor"
+          cp -r _site "$B/site"
+          cp instalador/linux/*.sh "$B/"
+          chmod +x "$B"/*.sh "$B/fabrica_software_app"
+          cp web/icons/Icon-512.png "$B/icone.png"
+          mkdir -p dist
+          tar -C build/linux/x64/release --transform 's,^bundle,fabrica-software,' \
+            -czf "dist/FabricaDeSoftware-Linux-x64-$VERSAO.tar.gz" bundle
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pacote-${{ matrix.so }}
+          path: dist/*
+
+  publicar:
+    name: Anexar ao release
+    needs: [versoes, desktop]
+    if: inputs.tag != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: pacote-*
+          merge-multiple: true
+          path: dist
+      - uses: actions/download-artifact@v4
+        with:
+          name: servidor
+          path: _servidor
+      - name: Servidor avulso (.zip)
+        env:
+          BACK: ${{ needs.versoes.outputs.back }}
+        run: (cd _servidor && zip -qr "../dist/FabricaDeSoftware-Servidor-${BACK}.zip" .)
+      - name: Enviar para o release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ inputs.tag }}
+        run: |
+          ls -la dist
+          gh release upload "$TAG" dist/* --clobber -R "${{ github.repository }}"
